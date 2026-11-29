@@ -4,6 +4,7 @@ const bannerDevice = (() => {
   const hostedOrigin = "https://nsuntch-ui.github.io";
   const hostedPath = "/banner-studio/";
   const color = /^#[0-9a-f]{6}$/i;
+  const transitionFields = { color, enterMs: /^\d+$/, holdMs: /^\d+$/, animatedExit: /^(true|false)$/ };
   const effects = {
     marquee: { color },
     gradient: { start: color, end: color,
@@ -18,7 +19,13 @@ const bannerDevice = (() => {
       sineSpeed: /^\d+$/, sineWidth: /^\d+$/, sineDepth: /^\d+$/, counterSpeed: /^\d+$/, counterStrength: /^\d+$/ },
     cipher: { color, scrambleColor: color, cipherSymbols: /^(symbols|hex|digits)$/,
       cipherOrder: /^(forward|reverse|outside-in)$/, decodeMs: /^\d+$/, holdMs: /^\d+$/, scrambleRate: /^\d+$/ },
+    "drop-bounce": { ...transitionFields, dropLanding: /^(soft|firm)$/, dropOrder: /^(left|right|together)$/ },
+    curtain: { ...transitionFields, curtainAxis: /^(sides|top-bottom)$/, seamGlow: /^(true|false)$/ },
   };
+
+  function isTransition(effect) {
+    return effect === "drop-bounce" || effect === "curtain";
+  }
 
   function address(value) {
     try {
@@ -85,7 +92,7 @@ const bannerDevice = (() => {
         config.message.length > 64 || !/^[A-Za-z0-9 .,!?*:\-]*$/.test(config.message) ||
         typeof config.enabled !== "boolean" || !range(config.brightness, 0, 100) ||
         (config.allCaps !== undefined && typeof config.allCaps !== "boolean") ||
-        !range(motion.speed, 0, config.effect === "typewriter" ? 0 : 100) ||
+        !range(motion.speed, 0, config.effect === "typewriter" || isTransition(config.effect) ? 0 : 100) ||
         !["left", "right", "bounce"].includes(motion.direction) ||
         !["left", "center", "right"].includes(motion.alignment) ||
         (features.includes("repeat") &&
@@ -107,6 +114,9 @@ const bannerDevice = (() => {
         (config.effect === "sine-wave" && (!range(settings.sineSpeed, 0, 60) ||
           !range(settings.sineWidth, 12, 64) || !range(settings.sineDepth, 0, 2) ||
           !range(settings.counterSpeed, 0, 60) || !range(settings.counterStrength, 0, 100))) ||
+        (isTransition(config.effect) && (!interval(settings.enterMs, 500, 3000) ||
+          !interval(settings.holdMs, 500, 10000) || typeof settings.animatedExit !== "boolean")) ||
+        (config.effect === "curtain" && typeof settings.seamGlow !== "boolean") ||
         (config.effect === "cipher" && (!interval(settings.decodeMs, 750, 6000) ||
           !interval(settings.holdMs, 500, 10000) || !range(settings.scrambleRate, 2, 10) ||
           (features.includes("cipher-position-reveal") &&
@@ -211,5 +221,5 @@ const bannerDevice = (() => {
     }).then(checkState);
   }
 
-  return { address, fields, validKey, handoff, appLink, claim, localNetworkGranted, pair, get, put };
+  return { address, fields, isTransition, validKey, handoff, appLink, claim, localNetworkGranted, pair, get, put };
 })();

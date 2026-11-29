@@ -89,8 +89,8 @@ const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, wave
   cipherGate: 32, cipherAccent: false };
 const choiceBindings = [];
 const palettePresets = [];
-const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher"];
-const secondsSettings = ["pulseMs", "decodeMs", "holdMs"];
+const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain"];
+const secondsSettings = ["pulseMs", "decodeMs", "enterMs", "holdMs"];
 
 let activeEffect;
 let draft = readEditor();
@@ -252,6 +252,9 @@ function startAnimation(state) {
     scramblePhase: 0,
     typed: 0,
     holdTime: 0,
+    transitionPhase: paused ? "hold" : "enter",
+    transitionProgress: 0,
+    transitionHoldAge: 0,
   };
 }
 
@@ -955,6 +958,8 @@ function advanceAnimation(state, elapsed) {
       advanceCipher(state.settings, elapsed);
       if (animation.cipherProgress < previous) animation.cipherAges.fill(-1);
     }
+  } else if (bannerDevice.isTransition(state.effect)) {
+    advanceTransition(state.settings, elapsed);
   }
   if (state.motion.speed > 0) {
     if (state.motion.repeat === "pause" && state.motion.direction !== "bounce") {
@@ -983,6 +988,30 @@ function advanceAnimation(state, elapsed) {
       includeCipherTravel(travel, animation.textX, leftward ? -1 : 1);
     }
     updateCipherLocks(state, elapsed, travel);
+  }
+}
+
+function advanceTransition(settings, elapsed) {
+  const duration = { enter: settings.enterMs / 1000, hold: settings.holdMs / 1000,
+    exit: settings.enterMs / 1000, gap: 0.25 };
+  const next = { enter: "hold", hold: settings.animatedExit ? "exit" : "gap", exit: "gap", gap: "enter" };
+  if (!settings.animatedExit && animation.transitionPhase === "exit") {
+    animation.transitionPhase = "gap";
+    animation.transitionProgress = 0;
+  }
+  while (elapsed > 0) {
+    const phase = animation.transitionPhase;
+    const remaining = (1 - animation.transitionProgress) * duration[phase];
+    const step = Math.min(elapsed, remaining);
+    if (phase === "hold") animation.transitionHoldAge += step;
+    if (elapsed < remaining) {
+      animation.transitionProgress += step / duration[phase];
+      return;
+    }
+    elapsed -= step;
+    animation.transitionPhase = next[phase];
+    animation.transitionProgress = 0;
+    if (animation.transitionPhase === "hold") animation.transitionHoldAge = 0;
   }
 }
 
@@ -1098,6 +1127,54 @@ function drawCipher(text, left, light, state) {
   drawText(shown, left, (_, __, position) => colors[position], light);
 }
 
+function dropOffset(settings, index, first, last, phase, progress) {
+  if (phase === "hold") return 0;
+  if (phase === "exit") return Math.round(8 * progress ** 2);
+  const staggered = settings.dropOrder !== "together" && last > first;
+  const rank = settings.dropOrder === "right" ? last - index : index - first;
+  const step = staggered ? Math.max(0, Math.min(1, (progress - 0.45 * rank / (last - first)) / 0.55)) : progress;
+  if (settings.dropLanding === "firm") return Math.round(-8 * (1 - step ** 2));
+  if (step < 0.72) return Math.round(-8 * (1 - (step / 0.72) ** 2));
+  return Math.round(-1.7 * Math.sin(Math.PI * (step - 0.72) / 0.28));
+}
+
+function drawTransition(text, left, light, effect, settings) {
+  const phase = animation.transitionPhase;
+  if (phase === "gap") return;
+  const progress = animation.transitionProgress;
+  const color = rgb(settings.color);
+  const drop = effect === "drop-bounce";
+  const from = Math.max(0, left);
+  const to = Math.min(width, left + textWidth(text));
+  const first = Math.max(0, Math.ceil((-4 - left) / 6));
+  const last = Math.min(text.length - 1, Math.floor((width - 1 - left) / 6));
+  const sides = settings.curtainAxis === "sides";
+  const seam = sides ? Math.floor((from + to) / 2) : 3;
+  const distance = sides ? Math.max(seam - from, to - seam) : 5;
+  const retreat = phase === "enter" ? 1 - progress : phase === "exit" ? progress : 0;
+  const shift = Math.round(distance * retreat ** 2);
+  const glow = settings.seamGlow && phase === "hold"
+    ? 0.25 * Math.max(0, 1 - animation.transitionHoldAge / 0.2) : 0;
+  const accent = color.map((channel, index) => channel + ([255, 205, 142][index] - channel) * glow);
+
+  for (let index = first; index <= last; index++) {
+    const glyph = bannerFont[text[index]] ?? bannerFont["?"];
+    const dy = drop ? dropOffset(settings, index, first, last, phase, progress) : 0;
+    for (let column = 0; column < glyph.length; column++) {
+      const x = left + 6 * index + column;
+      if (x < from || x >= to) continue;
+      const px = !drop && sides ? x + (x < seam ? -shift : shift) : x;
+      if (px < from || px >= to) continue;
+      for (let y = 0; y < 7; y++) {
+        if (!(glyph[column] & (1 << y))) continue;
+        const py = !drop && !sides ? y + (y < seam ? -shift : shift) : y + dy;
+        const position = sides ? x : y;
+        pixel(px, py, position === seam - 1 || position === seam ? accent : color, light);
+      }
+    }
+  }
+}
+
 function drawEffect(text, state) {
   const { settings, effect } = state;
   const light = state.brightness / 100;
@@ -1156,6 +1233,10 @@ function drawEffect(text, state) {
   }
   if (effect === "cipher") {
     drawCipher(text, left, light, state);
+    return;
+  }
+  if (bannerDevice.isTransition(effect)) {
+    drawTransition(text, left, light, effect, settings);
     return;
   }
 

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=970b2ed70d41">
+  <link rel="stylesheet" href="styles.css?v=678b2b984e1f">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=9feb03d8e02d"></script>
-  <script defer src="editor.js?v=00c513e0a18a"></script>
+  <script defer src="device.js?v=e14ba25618af"></script>
+  <script defer src="editor.js?v=4a2419de4d42"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -63,6 +63,8 @@
             <label><input type="radio" name="effect" value="multi-color"><span class="effect-card"><span class="effect-sample sample-multi-color" aria-hidden="true"><span>H</span><span>E</span><span>L</span><span>L</span><span>O</span></span><strong>Multi-Color</strong><small>Custom palette</small></span></label>
             <label><input type="radio" name="effect" value="sine-wave"><span class="effect-card"><span class="effect-sample sample-sine-wave" aria-hidden="true"><span>W</span><span>A</span><span>V</span><span>E</span></span><strong>Sine Wave</strong><small>Rippling text</small></span></label>
             <label><input type="radio" name="effect" value="cipher"><span class="effect-card"><span class="effect-sample sample-cipher" aria-hidden="true">HE<span>*?0</span></span><strong>Cipher</strong><small>Decode text</small></span></label>
+            <label><input type="radio" name="effect" value="drop-bounce"><span class="effect-card"><span class="effect-sample sample-drop-bounce" aria-hidden="true"><span>D</span><span>R</span>OP</span><strong>Drop Bounce</strong><small>Falling letters</small></span></label>
+            <label><input type="radio" name="effect" value="curtain"><span class="effect-card"><span class="effect-sample sample-curtain" aria-hidden="true"><span>HE</span><span>LLO</span></span><strong>Curtain</strong><small>Sliding halves</small></span></label>
           </fieldset>
         </section>
       </section>
@@ -266,6 +268,44 @@
               <label id="cipher-accent-field" class="toggle compact-toggle" hidden>
                 <span>Color lock</span><input id="cipher-accent" data-setting="cipherAccent" type="checkbox">
               </label>
+            </div>
+
+            <div data-effect-panel="drop-bounce" hidden>
+              <div data-choice-label="Landing">
+                <select id="drop-landing" data-setting="dropLanding" hidden><option value="soft">Soft bounce</option><option value="firm">Firm landing</option></select>
+              </div>
+              <div data-choice-label="Arrival order">
+                <select id="drop-order" data-setting="dropOrder" hidden><option value="left">Left first</option><option value="right">Right first</option><option value="together">Together</option></select>
+              </div>
+              <label class="swatch">Text color<input data-setting="color" type="color" value="#a7e8ff"></label>
+              <div class="range-control">
+                <div class="control-label"><label for="drop-enter">Drop time</label><output for="drop-enter">1.25 s</output></div>
+                <input id="drop-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="drop-hold">Hold text</label><output for="drop-hold">2.5 s</output></div>
+                <input id="drop-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
+              </div>
+              <label class="toggle compact-toggle"><span>Drop away on exit</span><input data-setting="animatedExit" type="checkbox" checked></label>
+            </div>
+
+            <div data-effect-panel="curtain" hidden>
+              <div data-choice-label="Join from">
+                <select id="curtain-axis" data-setting="curtainAxis" hidden><option value="sides">Left and right</option><option value="top-bottom">Top and bottom</option></select>
+              </div>
+              <label class="swatch">Text color<input data-setting="color" type="color" value="#f5bfdf"></label>
+              <div class="range-control">
+                <div class="control-label"><label for="curtain-enter">Slide time</label><output for="curtain-enter">1.25 s</output></div>
+                <input id="curtain-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="curtain-hold">Hold text</label><output for="curtain-hold">2.5 s</output></div>
+                <input id="curtain-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
+              </div>
+              <div class="transition-toggles">
+                <label class="toggle compact-toggle"><span>Slide apart on exit</span><input data-setting="animatedExit" type="checkbox" checked></label>
+                <label class="toggle compact-toggle"><span>Seam glow</span><input data-setting="seamGlow" type="checkbox"></label>
+              </div>
             </div>
           </div>
         </section>

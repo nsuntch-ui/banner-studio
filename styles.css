@@ -239,7 +239,9 @@ input { accent-color: var(--accent); }
 .swatch, .toggle { display: flex; align-items: center; justify-content: space-between; min-height: 44px; gap: .45rem; font-weight: 600; }
 .swatch input { width: 48px; height: 38px; border: 1px solid var(--line); border-radius: .5rem; padding: 3px; background: var(--surface); cursor: pointer; }
 [data-effect-panel="sine-wave"] .swatch input,
-[data-effect-panel="cipher"] .swatch input { flex: 0 0 44px; height: 44px; }
+[data-effect-panel="cipher"] .swatch input,
+[data-effect-panel="drop-bounce"] .swatch input,
+[data-effect-panel="curtain"] .swatch input { flex: 0 0 44px; height: 44px; }
 .palette-swatches {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 2.75rem), 1fr));
@@ -299,6 +301,7 @@ input { accent-color: var(--accent); }
 .compact-toggle { justify-content: flex-start; width: fit-content; padding-inline: .35rem; gap: .5rem; cursor: pointer; }
 .compact-toggle input { margin: 0; }
 .display-toggles { display: flex; flex-wrap: wrap; gap: .2rem 1rem; padding-top: .28rem; border-top: 1px solid var(--line); }
+.transition-toggles { display: flex; flex-wrap: wrap; gap: .1rem .6rem; }
 
 .effect-picker { min-width: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.8rem), 1fr)); gap: .65rem; }
 .effect-picker label { position: relative; display: flex; cursor: pointer; min-width: 0; }
@@ -326,6 +329,12 @@ input { accent-color: var(--accent); }
 .sample-sine-wave span:nth-child(4) { transform: translateY(.2em); }
 .sample-cipher { color: #bbffe4; }
 .sample-cipher span { color: #80b4d2; }
+.sample-drop-bounce { color: #a7e8ff; }
+.sample-drop-bounce span { display: inline-block; }
+.sample-drop-bounce span:first-child { transform: translateY(-.24em); color: #73b4d4; }
+.sample-drop-bounce span:nth-child(2) { transform: translateY(-.12em); }
+.sample-curtain { color: #f5bfdf; }
+.sample-curtain span + span { border-inline-start: 1px solid #a55e8e; margin-inline-start: .14em; padding-inline-start: .14em; }
 .sample-marquee { color: #bdfb89; }
 .sample-marquee span { color: #77af55; }
 .sample-gradient { background: linear-gradient(100deg, #182739, #322143); color: #edc2fd; }
