@@ -43,6 +43,9 @@ const sineCounterFields = document.querySelector("#sine-counter-fields");
 const cipherGateField = document.querySelector("#cipher-gate-field");
 const cipherTimedControls = document.querySelector("#cipher-timed-controls");
 const cipherAccentField = document.querySelector("#cipher-accent-field");
+const typingRhythmField = document.querySelector("#typing-rhythm-field");
+const typingExitField = document.querySelector("#typing-exit-field");
+const typingCursorColorField = document.querySelector("#typing-cursor-color-field");
 const multiColorCount = document.querySelector("#multi-color-count");
 const extraSwatches = ["third", "fourth", "fifth"].map(slot => document.querySelector("#multi-color-" + slot));
 const multiColorPattern = document.querySelector("#multi-color-pattern");
@@ -86,7 +89,7 @@ const motionByEffect = new Map(effectPanels.map(panel => [panel.dataset.effectPa
   repeat: "continuous", pauseMs: 1500,
 }]));
 const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, waveAnchor: "text",
-  cipherGate: 32, cipherAccent: false };
+  cipherGate: 32, cipherAccent: false, typingRhythm: "robotic", typingExit: "restart" };
 const choiceBindings = [];
 const palettePresets = [];
 const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain"];
@@ -250,8 +253,11 @@ function startAnimation(state) {
     cipherAges: Array(64).fill(-1),
     cipherUsingGate: false,
     scramblePhase: 0,
-    typed: 0,
-    holdTime: 0,
+    typingCount: 1,
+    typingStage: "typing",
+    typingProgress: 0,
+    typingCycle: 0,
+    typingMistakeUsed: false,
     transitionPhase: paused ? "hold" : "enter",
     transitionProgress: 0,
     transitionHoldAge: 0,
@@ -326,7 +332,9 @@ function setControls(config) {
   activeEffect = undefined;
   const panel = effectPanels.find(section => section.dataset.effectPanel === config.effect);
   for (const input of panel.querySelectorAll("[data-setting]")) {
-    const value = config.settings[input.dataset.setting] ?? effectDefaults[input.dataset.setting] ?? input.defaultValue;
+    const setting = input.dataset.setting;
+    const fallback = setting === "cursorColor" ? config.settings.color : effectDefaults[setting];
+    const value = config.settings[setting] ?? fallback ?? input.defaultValue;
     if (input.type === "checkbox") input.checked = value;
     else input.value = value;
   }
@@ -442,6 +450,7 @@ function updateEditor() {
   const canRainbow = !device || features.includes("marquee-rainbow");
   const canColorPulse = !device || features.includes("gradient-color-pulse");
   const canAnchorWave = !device || features.includes("rainbow-wave-anchor");
+  const canStyleTyping = !device || features.includes("typewriter-style");
   if (gradientPulseOption) {
     gradientPulseOption.hidden = !canColorPulse;
     gradientPulseOption.disabled = !canColorPulse;
@@ -456,6 +465,12 @@ function updateEditor() {
     if (!canAnchorWave) waveAnchor.value = "text";
   }
   draft = readEditor();
+  if (typingRhythmField) typingRhythmField.hidden = !canStyleTyping;
+  if (typingExitField) typingExitField.hidden = !canStyleTyping;
+  if (typingCursorColorField) typingCursorColorField.hidden = !canStyleTyping || draft.settings.cursor === "hidden";
+  if (draft.effect === "typewriter" && !canStyleTyping) {
+    Object.assign(draft.settings, { typingRhythm: "robotic", typingExit: "restart", cursorColor: draft.settings.color });
+  }
   const positionReveal = draft.effect === "cipher" && draft.motion.speed > 0 && supportsCipherPosition();
   if (cipherGateField) cipherGateField.hidden = !positionReveal;
   if (cipherTimedControls) cipherTimedControls.hidden = positionReveal;
@@ -569,6 +584,7 @@ function updateEditor() {
     animation.cipherUsingGate = usesCipherGate(display);
     animation.cipherAges.fill(-1);
   }
+  if (display.effect === "typewriter") syncTypewriter(display);
   canvas.setAttribute("aria-label", `64 by 8 preview, ${display.enabled ? display.message : "display off"}`);
   paint();
 }
@@ -968,16 +984,7 @@ function advanceAnimation(state, elapsed) {
       advanceScroll(state, elapsed, travel);
     }
   } else if (state.effect === "typewriter" && state.message.length > 0) {
-    if (animation.typed < state.message.length) {
-      animation.typed = Math.min(state.message.length, animation.typed + elapsed * state.settings.speed);
-      animation.holdTime = 0;
-    } else {
-      animation.holdTime += elapsed;
-      if (animation.holdTime >= 1.5) {
-        animation.typed = 0;
-        animation.holdTime = 0;
-      }
-    }
+    advanceTypewriter(state, elapsed);
   }
   if (cipher && animation.passWait === null) {
     if (positionReveal && state.motion.direction !== "bounce") {
@@ -988,6 +995,97 @@ function advanceAnimation(state, elapsed) {
       includeCipherTravel(travel, animation.textX, leftward ? -1 : 1);
     }
     updateCipherLocks(state, elapsed, travel);
+  }
+}
+
+function setTypingStage(stage) {
+  animation.typingStage = stage;
+  animation.typingProgress = 0;
+}
+
+function restartTyping() {
+  animation.typingCycle = (animation.typingCycle + 1) % 256;
+  animation.typingCount = 1;
+  animation.typingMistakeUsed = false;
+  setTypingStage("typing");
+}
+
+function syncTypewriter({ message: text, settings }) {
+  if (!text.length) {
+    animation.typingCount = 1;
+    animation.typingMistakeUsed = false;
+    setTypingStage("typing");
+    return;
+  }
+  animation.typingCount = Math.min(animation.typingCount, text.length);
+  const stage = animation.typingStage;
+  const pendingLetter = text[animation.typingCount] ?? "";
+  if ((stage === "wrong" || stage === "correction") &&
+      (settings.typingRhythm !== "human" || !/^[a-z]$/i.test(pendingLetter))) {
+    setTypingStage("typing");
+  } else if ((stage === "erasing" || stage === "gap") && settings.typingExit !== "backspace") {
+    restartTyping();
+  } else if (stage === "hold" && animation.typingCount < text.length) {
+    setTypingStage("typing");
+  }
+  if (animation.typingStage === "typing" && animation.typingCount >= text.length) setTypingStage("hold");
+}
+
+function typingDuration(stage, settings, hash, previous) {
+  const speed = settings.speed;
+  switch (stage) {
+    case "wrong": return Math.max(0.14, 0.9 / speed);
+    case "correction": return Math.max(0.09, 0.65 / speed);
+    case "hold": return 1.5;
+    case "erasing": return 0.65 / speed;
+    case "gap": return 0.25;
+    default: {
+      if (settings.typingRhythm !== "human") return 1 / speed;
+      const punctuation = /[.,!?]/.test(previous ?? "") ? 1.1 : 0;
+      return (0.75 + (hash % 11) * 0.05 + punctuation) / speed;
+    }
+  }
+}
+
+function advanceTypewriter(state, elapsed) {
+  const { message: text, settings } = state;
+  syncTypewriter(state);
+  while (elapsed > 0) {
+    const stage = animation.typingStage;
+    const count = animation.typingCount;
+    const hash = (count * 73 + animation.typingCycle * 37) % 101;
+    const duration = typingDuration(stage, settings, hash, text[count - 1]);
+    const remaining = Math.max(0, (1 - animation.typingProgress) * duration);
+    if (elapsed < remaining) {
+      animation.typingProgress += elapsed / duration;
+      return;
+    }
+    elapsed -= remaining;
+    switch (stage) {
+      case "typing":
+        if (settings.typingRhythm === "human" && !animation.typingMistakeUsed &&
+            count >= 1 && hash % 10 === 5 && /^[a-z]$/i.test(text[count])) {
+          animation.typingMistakeUsed = true;
+          setTypingStage("wrong");
+          break;
+        }
+        // A completed correction enters the intended letter just like a normal keystroke.
+      case "correction":
+        animation.typingCount++;
+        setTypingStage(animation.typingCount >= text.length ? "hold" : "typing");
+        break;
+      case "wrong": setTypingStage("correction"); break;
+      case "hold":
+        if (settings.typingExit === "backspace") setTypingStage("erasing");
+        else restartTyping();
+        break;
+      case "erasing":
+        animation.typingCount--;
+        setTypingStage(animation.typingCount ? "erasing" : "gap");
+        break;
+      case "gap": restartTyping(); break;
+    }
+    syncTypewriter(state);
   }
 }
 
@@ -1175,6 +1273,35 @@ function drawTransition(text, left, light, effect, settings) {
   }
 }
 
+const keyboardRows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+
+function nearbyLetter(letter) {
+  const lower = letter.toLowerCase();
+  const row = keyboardRows.find(keys => keys.includes(lower));
+  if (!row) return letter;
+  const index = row.indexOf(lower);
+  const wrong = row[index === row.length - 1 ? index - 1 : index + 1];
+  return letter === lower ? wrong : wrong.toUpperCase();
+}
+
+function drawTypewriter(text, left, light, settings) {
+  if (animation.typingStage === "gap") return;
+  const count = Math.min(text.length, animation.typingCount);
+  let revealed = text.slice(0, count);
+  if (animation.typingStage === "wrong" && count < text.length) revealed += nearbyLetter(text[count]);
+  const color = rgb(settings.color);
+  drawText(revealed, left, () => color, light);
+  if (settings.cursor === "hidden" || animation.time % 0.8 >= 0.45) return;
+  const cursor = { block: [0x7f, 0x7f, 0x7f], underline: [0x40, 0x40, 0x40], star: bannerFont["*"] }[settings.cursor];
+  const cursorStart = left + revealed.length * 6;
+  const cursorColor = rgb(settings.cursorColor ?? settings.color);
+  cursor.forEach((column, offset) => {
+    for (let y = 0; y < 7; y++) {
+      if (column & (1 << y)) pixel(cursorStart + offset, y, cursorColor, light);
+    }
+  });
+}
+
 function drawEffect(text, state) {
   const { settings, effect } = state;
   const light = state.brightness / 100;
@@ -1240,19 +1367,7 @@ function drawEffect(text, state) {
     return;
   }
 
-  const visible = Math.min(text.length, Math.floor(animation.typed) + 1);
-  const revealed = text.slice(0, visible);
-  const color = rgb(settings.color);
-  drawText(revealed, left, () => color, light);
-  if (settings.cursor !== "hidden" && animation.time % 0.8 < 0.45) {
-    const cursor = { block: [0x7f, 0x7f, 0x7f], underline: [0x40, 0x40, 0x40], star: bannerFont["*"] }[settings.cursor];
-    const cursorStart = left + visible * 6;
-    cursor.forEach((column, offset) => {
-      for (let y = 0; y < 7; y++) {
-        if (column & (1 << y)) pixel(cursorStart + offset, y, color, light);
-      }
-    });
-  }
+  drawTypewriter(text, left, light, settings);
 }
 
 function paint() {
