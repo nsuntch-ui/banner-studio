@@ -245,9 +245,14 @@ input { accent-color: var(--accent); }
 [data-effect-panel="curtain"] .swatch input { flex: 0 0 44px; height: 44px; }
 .palette-swatches {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 2.75rem), 1fr));
-  gap: .45rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
+  gap: .55rem .45rem;
   margin-top: .35rem;
+}
+.palette-slot {
+  min-width: 0;
+  display: grid;
+  gap: .25rem;
 }
 .palette-swatch {
   min-width: 0;
@@ -257,6 +262,32 @@ input { accent-color: var(--accent); }
   font-size: .77rem;
   text-align: center;
   cursor: pointer;
+}
+.palette-move {
+  display: flex;
+  gap: .25rem;
+}
+.palette-move button {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--input-border);
+  border-radius: .5rem;
+  background: var(--raised);
+  color: var(--ink);
+  font: inherit;
+  font-size: .95rem;
+  line-height: 1;
+}
+.palette-move button:hover:not(:disabled) {
+  border-color: var(--highlight-border);
+  background: var(--raised-hover);
+  color: var(--selected-ink);
+}
+.palette-move button:disabled {
+  opacity: .35;
+  cursor: default;
 }
 .palette-swatch input {
   width: 100%;

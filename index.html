@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=db306ce84478">
+  <link rel="stylesheet" href="styles.css?v=c37ea9affdec">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=099a29b55fc7"></script>
-  <script defer src="editor.js?v=4bda94d083d0"></script>
+  <script defer src="device.js?v=5f9d5f300cf8"></script>
+  <script defer src="editor.js?v=10a25ea7f643"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -145,6 +145,10 @@
                 <div class="control-label"><label for="wave-speed">Wave speed</label><output for="wave-speed">24 cycles/min</output></div>
                 <input id="wave-speed" data-setting="waveSpeed" data-unit=" cycles/min" type="range" min="0" max="60" value="24">
               </div>
+              <div id="wave-offset-field" class="range-control">
+                <div class="control-label"><label for="wave-offset">Shift colors</label><output for="wave-offset">0°</output></div>
+                <input id="wave-offset" data-setting="waveOffset" data-unit="°" type="range" min="0" max="360" step="5" value="0">
+              </div>
               <div class="range-control">
                 <div class="control-label"><label for="wave-width">Wave width</label><output for="wave-width">32 px</output></div>
                 <input id="wave-width" data-setting="waveWidth" data-unit=" px" type="range" min="8" max="64" value="32">
@@ -170,11 +174,41 @@
               <fieldset class="choices">
                 <legend>Palette</legend>
                 <div class="palette-swatches">
-                  <label class="palette-swatch"><input data-setting="color1" type="color" value="#ffcc73"><span>Color 1</span></label>
-                  <label class="palette-swatch"><input data-setting="color2" type="color" value="#ff789f"><span>Color 2</span></label>
-                  <label class="palette-swatch" id="multi-color-third"><input data-setting="color3" type="color" value="#70b7ff"><span>Color 3</span></label>
-                  <label class="palette-swatch" id="multi-color-fourth" hidden><input data-setting="color4" type="color" value="#b995ff"><span>Color 4</span></label>
-                  <label class="palette-swatch" id="multi-color-fifth" hidden><input data-setting="color5" type="color" value="#76e3bf"><span>Color 5</span></label>
+                  <div class="palette-slot">
+                    <label class="palette-swatch"><input data-setting="color1" type="color" value="#ffcc73"><span>Color 1</span></label>
+                    <div class="palette-move">
+                      <button type="button" data-move-swatch="-1" aria-label="Move Color 1 left" title="Move Color 1 left" disabled>←</button>
+                      <button type="button" data-move-swatch="1" aria-label="Move Color 1 right" title="Move Color 1 right">→</button>
+                    </div>
+                  </div>
+                  <div class="palette-slot">
+                    <label class="palette-swatch"><input data-setting="color2" type="color" value="#ff789f"><span>Color 2</span></label>
+                    <div class="palette-move">
+                      <button type="button" data-move-swatch="-1" aria-label="Move Color 2 left" title="Move Color 2 left">←</button>
+                      <button type="button" data-move-swatch="1" aria-label="Move Color 2 right" title="Move Color 2 right">→</button>
+                    </div>
+                  </div>
+                  <div class="palette-slot" id="multi-color-third">
+                    <label class="palette-swatch"><input data-setting="color3" type="color" value="#70b7ff"><span>Color 3</span></label>
+                    <div class="palette-move">
+                      <button type="button" data-move-swatch="-1" aria-label="Move Color 3 left" title="Move Color 3 left">←</button>
+                      <button type="button" data-move-swatch="1" aria-label="Move Color 3 right" title="Move Color 3 right" disabled>→</button>
+                    </div>
+                  </div>
+                  <div class="palette-slot" id="multi-color-fourth" hidden>
+                    <label class="palette-swatch"><input data-setting="color4" type="color" value="#b995ff"><span>Color 4</span></label>
+                    <div class="palette-move">
+                      <button type="button" data-move-swatch="-1" aria-label="Move Color 4 left" title="Move Color 4 left">←</button>
+                      <button type="button" data-move-swatch="1" aria-label="Move Color 4 right" title="Move Color 4 right">→</button>
+                    </div>
+                  </div>
+                  <div class="palette-slot" id="multi-color-fifth" hidden>
+                    <label class="palette-swatch"><input data-setting="color5" type="color" value="#76e3bf"><span>Color 5</span></label>
+                    <div class="palette-move">
+                      <button type="button" data-move-swatch="-1" aria-label="Move Color 5 left" title="Move Color 5 left">←</button>
+                      <button type="button" data-move-swatch="1" aria-label="Move Color 5 right" title="Move Color 5 right" disabled>→</button>
+                    </div>
+                  </div>
                 </div>
               </fieldset>
               <fieldset id="multi-color-presets" class="choices">
@@ -226,6 +260,9 @@
                   <option value="wave">Wave</option><option value="ripple">Elastic Ripple</option><option value="counter">Counter Wave</option>
                 </select>
               </div>
+              <label id="sine-whole-letters-field" class="toggle compact-toggle">
+                <span>Move whole letters</span><input id="sine-whole-letters" data-setting="sineWholeLetters" type="checkbox">
+              </label>
               <div class="range-control">
                 <div class="control-label"><label for="sine-depth">Wave depth</label><output for="sine-depth">1 px</output></div>
                 <input id="sine-depth" data-setting="sineDepth" data-unit=" px" type="range" min="0" max="2" value="1">
@@ -290,6 +327,13 @@
               <label id="cipher-accent-field" class="toggle compact-toggle" hidden>
                 <span>Color lock</span><input id="cipher-accent" data-setting="cipherAccent" type="checkbox">
               </label>
+              <div id="cipher-lock-controls" class="effect-detail" hidden>
+                <label class="swatch">Lock color<input id="cipher-lock-color" data-setting="cipherLockColor" type="color" value="#bc85ff"></label>
+                <div class="range-control">
+                  <div class="control-label"><label for="cipher-lock-ms">Fade time</label><output for="cipher-lock-ms">220 ms</output></div>
+                  <input id="cipher-lock-ms" data-setting="cipherLockMs" data-unit=" ms" type="range" min="100" max="1000" step="10" value="220">
+                </div>
+              </div>
             </div>
 
             <div data-effect-panel="drop-bounce" hidden>
@@ -298,6 +342,13 @@
               </div>
               <div data-choice-label="Arrival order">
                 <select id="drop-order" data-setting="dropOrder" hidden><option value="left">Left first</option><option value="right">Right first</option><option value="together">Together</option></select>
+              </div>
+              <div id="drop-spread-field" data-choice-label="Arrival spread">
+                <select id="drop-spread" data-setting="dropSpread" hidden>
+                  <option value="tight">Tight</option>
+                  <option value="standard" selected>Standard</option>
+                  <option value="wide">Wide</option>
+                </select>
               </div>
               <label class="swatch">Text color<input data-setting="color" type="color" value="#a7e8ff"></label>
               <div class="range-control">
@@ -309,6 +360,10 @@
                 <input id="drop-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
               </div>
               <label class="toggle compact-toggle"><span>Drop away on exit</span><input data-setting="animatedExit" type="checkbox" checked></label>
+              <div id="drop-exit-field" class="range-control">
+                <div class="control-label"><label for="drop-exit">Exit time</label><output for="drop-exit">1.25 s</output></div>
+                <input id="drop-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
             </div>
 
             <div data-effect-panel="curtain" hidden>
@@ -327,6 +382,10 @@
               <div class="transition-toggles">
                 <label class="toggle compact-toggle"><span>Slide apart on exit</span><input data-setting="animatedExit" type="checkbox" checked></label>
                 <label class="toggle compact-toggle"><span>Seam glow</span><input data-setting="seamGlow" type="checkbox"></label>
+              </div>
+              <div id="curtain-exit-field" class="range-control">
+                <div class="control-label"><label for="curtain-exit">Exit time</label><output for="curtain-exit">1.25 s</output></div>
+                <input id="curtain-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
               </div>
             </div>
           </div>

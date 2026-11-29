@@ -69,12 +69,20 @@ const bannerDevice = (() => {
       data.set("typingShift", config.settings.typingShift ?? "snap");
     } else if (config.effect === "rainbow-wave") {
       data.set("waveAnchor", config.settings.waveAnchor ?? "text");
+      data.set("waveOffset", config.settings.waveOffset ?? 0);
     } else if (config.effect === "multi-color") {
       data.set("color4", config.settings.color4 ?? "#b995ff");
       data.set("color5", config.settings.color5 ?? "#76e3bf");
+    } else if (config.effect === "sine-wave") {
+      data.set("sineWholeLetters", Number(config.settings.sineWholeLetters ?? false));
     } else if (config.effect === "cipher") {
       data.set("cipherGate", config.settings.cipherGate ?? 32);
       data.set("cipherAccent", Number(config.settings.cipherAccent ?? false));
+      data.set("cipherLockColor", config.settings.cipherLockColor ?? "#bc85ff");
+      data.set("cipherLockMs", config.settings.cipherLockMs ?? 220);
+    } else if (isTransition(config.effect)) {
+      data.set("exitMs", config.settings.exitMs ?? config.settings.enterMs ?? 1250);
+      if (config.effect === "drop-bounce") data.set("dropSpread", config.settings.dropSpread ?? "standard");
     }
     return data;
   }
@@ -124,20 +132,29 @@ const bannerDevice = (() => {
         (config.effect === "rainbow-wave" && (!range(settings.waveSpeed, 0, 60) ||
           !range(settings.waveWidth, 8, 64) || !range(settings.waveSaturation, 0, 100) ||
           ((features.includes("rainbow-wave-anchor") || settings.waveAnchor !== undefined) &&
-            !["text", "display"].includes(settings.waveAnchor)))) ||
+            !["text", "display"].includes(settings.waveAnchor)) ||
+          ((features.includes("rainbow-wave-offset") || settings.waveOffset !== undefined) &&
+            (!range(settings.waveOffset, 0, 360) || settings.waveOffset % 5 !== 0)))) ||
         (config.effect === "multi-color" && (features.includes("multi-color-five")
           ? !range(settings.colorCount, 2, 5) || !color.test(settings.color4) || !color.test(settings.color5)
           : !range(settings.colorCount, 2, 3))) ||
         (config.effect === "sine-wave" && (!range(settings.sineSpeed, 0, 60) ||
           !range(settings.sineWidth, 12, 64) || !range(settings.sineDepth, 0, 2) ||
-          !range(settings.counterSpeed, 0, 60) || !range(settings.counterStrength, 0, 100))) ||
+          !range(settings.counterSpeed, 0, 60) || !range(settings.counterStrength, 0, 100) ||
+          (features.includes("sine-whole-letters") && typeof settings.sineWholeLetters !== "boolean"))) ||
         (isTransition(config.effect) && (!interval(settings.enterMs, 500, 3000) ||
-          !interval(settings.holdMs, 500, 10000) || typeof settings.animatedExit !== "boolean")) ||
+          !interval(settings.holdMs, 500, 10000) || typeof settings.animatedExit !== "boolean" ||
+          (features.includes("transition-exit-time") && !interval(settings.exitMs, 500, 3000)))) ||
+        (config.effect === "drop-bounce" && features.includes("drop-spread") &&
+          !["tight", "standard", "wide"].includes(settings.dropSpread)) ||
         (config.effect === "curtain" && typeof settings.seamGlow !== "boolean") ||
         (config.effect === "cipher" && (!interval(settings.decodeMs, 750, 6000) ||
           !interval(settings.holdMs, 500, 10000) || !range(settings.scrambleRate, 2, 10) ||
           (features.includes("cipher-position-reveal") &&
-            (!range(settings.cipherGate, 0, 63) || typeof settings.cipherAccent !== "boolean"))))) {
+            (!range(settings.cipherGate, 0, 63) || typeof settings.cipherAccent !== "boolean")) ||
+          (features.includes("cipher-lock-tuning") &&
+            (!color.test(settings.cipherLockColor) || !range(settings.cipherLockMs, 100, 1000) ||
+             settings.cipherLockMs % 10 !== 0))))) {
       throw new Error("This banner returned an unsupported display state.");
     }
     return state;
@@ -234,14 +251,22 @@ const bannerDevice = (() => {
     }
     if (!features.includes("typewriter-follow")) body.delete("typingShift");
     if (!features.includes("rainbow-wave-anchor")) body.delete("waveAnchor");
+    if (!features.includes("rainbow-wave-offset")) body.delete("waveOffset");
     if (!features.includes("multi-color-five")) {
       body.delete("color4");
       body.delete("color5");
     }
+    if (!features.includes("sine-whole-letters")) body.delete("sineWholeLetters");
     if (!features.includes("cipher-position-reveal")) {
       body.delete("cipherGate");
       body.delete("cipherAccent");
     }
+    if (!features.includes("cipher-lock-tuning")) {
+      body.delete("cipherLockColor");
+      body.delete("cipherLockMs");
+    }
+    if (!features.includes("drop-spread")) body.delete("dropSpread");
+    if (!features.includes("transition-exit-time")) body.delete("exitMs");
     body.set("instance", base.instance);
     body.set("revision", base.revision);
     return request(device.origin, "/api/v1/display", {

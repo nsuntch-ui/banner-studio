@@ -43,15 +43,22 @@ const gradientDirection = document.querySelector("#gradient-direction");
 const gradientPulseOption = document.querySelector('#gradient-direction option[value="color-pulse"]');
 const waveAnchorField = document.querySelector("#wave-anchor-field");
 const waveAnchor = document.querySelector("#wave-anchor");
+const waveOffsetField = document.querySelector("#wave-offset-field");
+const sineWholeLettersField = document.querySelector("#sine-whole-letters-field");
 const sineCounterFields = document.querySelector("#sine-counter-fields");
 const cipherGateField = document.querySelector("#cipher-gate-field");
 const cipherTimedControls = document.querySelector("#cipher-timed-controls");
 const cipherAccentField = document.querySelector("#cipher-accent-field");
+const cipherLockControls = document.querySelector("#cipher-lock-controls");
+const dropSpreadField = document.querySelector("#drop-spread-field");
+const dropExitField = document.querySelector("#drop-exit-field");
+const curtainExitField = document.querySelector("#curtain-exit-field");
 const typingRhythmField = document.querySelector("#typing-rhythm-field");
 const typingExitField = document.querySelector("#typing-exit-field");
 const typingCursorColorField = document.querySelector("#typing-cursor-color-field");
 const typingShiftField = document.querySelector("#typing-shift-field");
 const multiColorCount = document.querySelector("#multi-color-count");
+const paletteSlots = [...document.querySelectorAll('[data-effect-panel="multi-color"] .palette-slot')];
 const extraSwatches = ["third", "fourth", "fifth"].map(slot => document.querySelector("#multi-color-" + slot));
 const multiColorPattern = document.querySelector("#multi-color-pattern");
 const scrollOptions = document.querySelector("#scroll-options");
@@ -94,12 +101,13 @@ const motionByEffect = new Map(effectPanels.map(panel => [panel.dataset.effectPa
   repeat: "continuous", pauseMs: 1500,
 }]));
 const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, waveAnchor: "text",
-  cipherGate: 32, cipherAccent: false, typingRhythm: "robotic", typingExit: "restart",
-  typingShift: "snap", breathMs: 3250, breathDepth: 70 };
+  waveOffset: 0, sineWholeLetters: false, cipherGate: 32, cipherAccent: false,
+  cipherLockColor: "#bc85ff", cipherLockMs: 220, dropSpread: "standard",
+  typingRhythm: "robotic", typingExit: "restart", typingShift: "snap", breathMs: 3250, breathDepth: 70 };
 const choiceBindings = [];
 const palettePresets = [];
 const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain"];
-const secondsSettings = ["pulseMs", "breathMs", "decodeMs", "enterMs", "holdMs"];
+const secondsSettings = ["pulseMs", "breathMs", "decodeMs", "enterMs", "holdMs", "exitMs"];
 
 let activeEffect;
 let draft = readEditor();
@@ -240,6 +248,28 @@ function bindPalettePresets() {
   }
 }
 
+function bindPaletteReorder() {
+  const swatches = paletteSlots.map(slot => slot.querySelector('input[type="color"]'));
+  paletteSlots.forEach((slot, index) => {
+    for (const button of slot.querySelectorAll("[data-move-swatch]")) {
+      button.addEventListener("click", () => {
+        const delta = Number(button.dataset.moveSwatch);
+        const target = index + delta;
+        const count = Number(multiColorCount?.value ?? 3);
+        if (target < 0 || target >= count || !swatches[index] || !swatches[target]) return;
+        const moved = swatches[index].value;
+        swatches[index].value = swatches[target].value;
+        swatches[target].value = moved;
+        editor.dispatchEvent(new Event("input", { bubbles: true }));
+        const destination = paletteSlots[target];
+        const nextFocus = destination.querySelector(`[data-move-swatch="${delta}"]:not(:disabled)`) ??
+          destination.querySelector("[data-move-swatch]:not(:disabled)");
+        nextFocus?.focus();
+      });
+    }
+  });
+}
+
 function openSettings() {
   if (settingsDialog && !settingsDialog.open) settingsDialog.showModal();
 }
@@ -362,7 +392,8 @@ function setControls(config) {
   const panel = effectPanels.find(section => section.dataset.effectPanel === config.effect);
   for (const input of panel.querySelectorAll("[data-setting]")) {
     const setting = input.dataset.setting;
-    const fallback = setting === "cursorColor" ? config.settings.color : effectDefaults[setting];
+    const fallback = setting === "cursorColor" ? config.settings.color
+      : setting === "exitMs" ? config.settings.enterMs : effectDefaults[setting];
     const value = config.settings[setting] ?? fallback ?? input.defaultValue;
     if (input.type === "checkbox") input.checked = value;
     else input.value = value;
@@ -481,6 +512,11 @@ function updateEditor() {
   const canTuneBreath = !device || features.includes("gradient-breathing");
   const canPauseTurn = !device || features.includes("marquee-turn-pause");
   const canAnchorWave = !device || features.includes("rainbow-wave-anchor");
+  const canOffsetWave = !device || features.includes("rainbow-wave-offset");
+  const canWholeSine = !device || features.includes("sine-whole-letters");
+  const canTuneCipherLock = !device || features.includes("cipher-lock-tuning");
+  const canDropSpread = !device || features.includes("drop-spread");
+  const canExitTime = !device || features.includes("transition-exit-time");
   const canStyleTyping = !device || features.includes("typewriter-style");
   const canFollow = canFollowTyping();
   if (gradientPulseOption) {
@@ -496,7 +532,11 @@ function updateEditor() {
     waveAnchorField.hidden = !canAnchorWave;
     if (!canAnchorWave) waveAnchor.value = "text";
   }
+  if (waveOffsetField) waveOffsetField.hidden = !canOffsetWave;
+  if (sineWholeLettersField) sineWholeLettersField.hidden = !canWholeSine;
   draft = readEditor();
+  if (draft.effect === "rainbow-wave" && !canOffsetWave) draft.settings.waveOffset = 0;
+  if (draft.effect === "sine-wave" && !canWholeSine) draft.settings.sineWholeLetters = false;
   if (typingRhythmField) typingRhythmField.hidden = !canStyleTyping;
   if (typingExitField) typingExitField.hidden = !canStyleTyping;
   if (typingCursorColorField) typingCursorColorField.hidden = !canStyleTyping || draft.settings.cursor === "hidden";
@@ -509,6 +549,19 @@ function updateEditor() {
   if (cipherGateField) cipherGateField.hidden = !positionReveal;
   if (cipherTimedControls) cipherTimedControls.hidden = positionReveal;
   if (cipherAccentField) cipherAccentField.hidden = !supportsCipherPosition();
+  if (cipherLockControls) {
+    cipherLockControls.hidden = !supportsCipherPosition() || !canTuneCipherLock || !draft.settings.cipherAccent;
+  }
+  if (draft.effect === "cipher" && !canTuneCipherLock) {
+    Object.assign(draft.settings, { cipherLockColor: "#bc85ff", cipherLockMs: 220 });
+  }
+  if (dropSpreadField) dropSpreadField.hidden = !canDropSpread || draft.settings.dropOrder === "together";
+  if (draft.effect === "drop-bounce" && !canDropSpread) draft.settings.dropSpread = "standard";
+  if (dropExitField) dropExitField.hidden = !canExitTime || !draft.settings.animatedExit;
+  if (curtainExitField) curtainExitField.hidden = !canExitTime || !draft.settings.animatedExit;
+  if ((draft.effect === "drop-bounce" || draft.effect === "curtain") && !canExitTime) {
+    draft.settings.exitMs = draft.settings.enterMs;
+  }
   if (!canRepeat) Object.assign(draft.motion, { repeat: "continuous", pauseMs: 1500 });
   if (draft.effect === "marquee" && !canRainbow) {
     Object.assign(draft.settings, { colorMode: "solid", colorSpeed: 24 });
@@ -563,6 +616,13 @@ function updateEditor() {
   }
   extraSwatches.forEach((swatch, index) => {
     if (swatch) swatch.hidden = index + 3 > (draft.settings.colorCount ?? 0);
+  });
+  const paletteCount = Number(multiColorCount?.value ?? 3);
+  paletteSlots.forEach((slot, index) => {
+    const leftButton = slot.querySelector('[data-move-swatch="-1"]');
+    const rightButton = slot.querySelector('[data-move-swatch="1"]');
+    if (leftButton) leftButton.disabled = index === 0;
+    if (rightButton) rightButton.disabled = index >= paletteCount - 1;
   });
   if (multiColorPattern?.parentElement) multiColorPattern.parentElement.hidden = !(draft.settings.colorCount > 2);
   if (draft.effect === "multi-color") {
@@ -1232,7 +1292,7 @@ function advanceTypewriter(state, elapsed) {
 
 function advanceTransition(settings, elapsed) {
   const duration = { enter: settings.enterMs / 1000, hold: settings.holdMs / 1000,
-    exit: settings.enterMs / 1000, gap: 0.25 };
+    exit: (settings.exitMs ?? settings.enterMs) / 1000, gap: 0.25 };
   const next = { enter: "hold", hold: settings.animatedExit ? "exit" : "gap", exit: "gap", gap: "enter" };
   if (!settings.animatedExit && animation.transitionPhase === "exit") {
     animation.transitionPhase = "gap";
@@ -1258,8 +1318,9 @@ function usesCipherGate(state) {
   return state.motion.speed > 0 && supportsCipherPosition();
 }
 
-const cipherAccentSeconds = 0.22;
-const cipherAccentColor = [188, 133, 255];
+function cipherLockFadeSeconds(state) {
+  return (state.settings.cipherLockMs ?? 220) / 1000;
+}
 
 function cipherRank(order, index, count) {
   const opposite = count - 1 - index;
@@ -1269,6 +1330,7 @@ function cipherRank(order, index, count) {
 }
 
 function updateCipherLocks(state, elapsed, travel) {
+  const fadeSeconds = cipherLockFadeSeconds(state);
   const ages = animation.cipherAges;
   const gate = state.settings.cipherGate ?? 32;
   const count = travel ? 0 : state.message.replaceAll(" ", "").length;
@@ -1286,7 +1348,7 @@ function updateCipherLocks(state, elapsed, travel) {
       : cipherRank(state.settings.cipherOrder, index, count) < completed;
     if (!locked) ages[slot] = -1;
     else if (ages[slot] < 0) ages[slot] = 0;
-    else ages[slot] = Math.min(cipherAccentSeconds, ages[slot] + elapsed);
+    else ages[slot] = Math.min(fadeSeconds, ages[slot] + elapsed);
     index++;
   }
 }
@@ -1318,18 +1380,33 @@ function rainbowColor(hue) {
   });
 }
 
+function sineShiftAt(relative, settings) {
+  const fullTurn = 2 * Math.PI;
+  let wave = Math.sin(fullTurn * (relative + animation.sinePhase));
+  if (settings.sineStyle === "ripple") {
+    wave = 0.72 * wave + 0.28 * Math.sin(fullTurn * (2 * relative - animation.sinePhase));
+  }
+  return Math.round(settings.sineDepth * (0.5 + 0.5 * wave));
+}
+
 function drawSineWave(text, left, light, settings) {
   const color = rgb(settings.color);
   const shades = [];
   const shifts = [];
   const fullTurn = 2 * Math.PI;
+  if (settings.sineWholeLetters) {
+    for (let index = 0; index < text.length; index++) {
+      const glyphLeft = left + index * 6;
+      const shift = sineShiftAt((glyphLeft + 2 - left) / settings.sineWidth, settings);
+      for (let offset = 0; offset < 5; offset++) {
+        const x = glyphLeft + offset;
+        if (x >= 0 && x < width) shifts[x] = shift;
+      }
+    }
+  }
   for (let x = Math.max(0, left); x < Math.min(width, left + textWidth(text)); x++) {
     const relative = (x - left) / settings.sineWidth;
-    let wave = Math.sin(fullTurn * (relative + animation.sinePhase));
-    if (settings.sineStyle === "ripple") {
-      wave = 0.72 * wave + 0.28 * Math.sin(fullTurn * (2 * relative - animation.sinePhase));
-    }
-    shifts[x] = Math.round(settings.sineDepth * (0.5 + 0.5 * wave));
+    if (!settings.sineWholeLetters) shifts[x] = sineShiftAt(relative, settings);
     if (settings.sineStyle === "counter") {
       const mix = settings.counterStrength / 100 * (0.5 + 0.5 * Math.cos(fullTurn * (relative + animation.counterPhase)));
       shades[x] = color.map(channel => channel + (255 - channel) * mix);
@@ -1346,6 +1423,8 @@ function drawCipher(text, left, light, state) {
   const count = text.replaceAll(" ", "").length;
   const completed = Math.floor(animation.cipherProgress * count);
   const resolved = rgb(settings.color);
+  const lockColor = rgb(settings.cipherLockColor ?? "#bc85ff");
+  const fadeSeconds = cipherLockFadeSeconds(state);
   const scrambled = rgb(settings.scrambleColor);
   const pool = cipherPools[settings.cipherSymbols];
   const step = Math.floor(animation.scramblePhase);
@@ -1356,9 +1435,9 @@ function drawCipher(text, left, light, state) {
     const age = animation.cipherAges[position];
     const locked = positionReveal ? age >= 0 : cipherRank(settings.cipherOrder, index, count) < completed;
     const tint = settings.cipherAccent && supportsCipherPosition() && age >= 0
-      ? 0.8 * (1 - age / cipherAccentSeconds) : 0;
+      ? 0.8 * Math.max(0, 1 - age / fadeSeconds) : 0;
     colors[position] = !locked ? scrambled : tint
-      ? resolved.map((channel, component) => channel + (cipherAccentColor[component] - channel) * tint) : resolved;
+      ? resolved.map((channel, component) => channel + (lockColor[component] - channel) * tint) : resolved;
     const symbol = pool[(index * 7 + step) % pool.length];
     index++;
     return locked ? glyph : symbol;
@@ -1371,7 +1450,8 @@ function dropOffset(settings, index, first, last, phase, progress) {
   if (phase === "exit") return Math.round(8 * progress ** 2);
   const staggered = settings.dropOrder !== "together" && last > first;
   const rank = settings.dropOrder === "right" ? last - index : index - first;
-  const step = staggered ? Math.max(0, Math.min(1, (progress - 0.45 * rank / (last - first)) / 0.55)) : progress;
+  const spread = settings.dropSpread === "tight" ? 0.25 : settings.dropSpread === "wide" ? 0.65 : 0.45;
+  const step = staggered ? Math.max(0, Math.min(1, (progress - spread * rank / (last - first)) / (1 - spread))) : progress;
   if (settings.dropLanding === "firm") return Math.round(-8 * (1 - step ** 2));
   if (step < 0.72) return Math.round(-8 * (1 - (step / 0.72) ** 2));
   return Math.round(-1.7 * Math.sin(Math.PI * (step - 0.72) / 0.28));
@@ -1476,7 +1556,8 @@ function drawEffect(text, state) {
   if (effect === "rainbow-wave") {
     const saturation = settings.waveSaturation / 100;
     const anchor = settings.waveAnchor === "display" ? 0 : left;
-    drawText(text, left, x => rainbowColor(animation.rainbowPhase + (x - anchor) / settings.waveWidth)
+    const hueOffset = (settings.waveOffset ?? 0) / 360;
+    drawText(text, left, x => rainbowColor(animation.rainbowPhase + hueOffset + (x - anchor) / settings.waveWidth)
       .map(component => 255 + (component - 255) * saturation), light);
     return;
   }
@@ -1548,6 +1629,7 @@ function animate(timestamp) {
 
 bindChoices();
 bindPalettePresets();
+bindPaletteReorder();
 const tuningButtons = [...document.querySelectorAll("[data-panel-button]")];
 const tuningGroups = [...document.querySelectorAll("section.control-group[data-group]")];
 for (const button of tuningGroups.length ? tuningButtons : []) {
