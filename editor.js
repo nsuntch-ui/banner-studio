@@ -704,6 +704,10 @@ function updateEditor() {
     animation.cipherAges.fill(-1);
   }
   if (display.effect === "typewriter") syncTypewriter(display);
+  if (bannerDevice.isTransition(display.effect) && animation.transitionPhase === "exit" && !display.settings.animatedExit) {
+    animation.transitionPhase = "gap";
+    animation.transitionProgress = 0;
+  }
   if (turnPauseSeconds(display) === 0) {
     animation.turnHolding = false;
     animation.turnElapsed = 0;
@@ -890,7 +894,7 @@ pause.addEventListener("click", () => {
 });
 connection.addEventListener("click", () => {
   online = !online;
-  waitingForRetry = online && JSON.stringify(applied) !== JSON.stringify(draft);
+  waitingForRetry = online && !sameConfig(applied, draft);
   updateEditor();
 });
 retry.addEventListener("click", () => {
