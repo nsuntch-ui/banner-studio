@@ -73,6 +73,7 @@ const bannerDevice = (() => {
     } else if (config.effect === "multi-color") {
       data.set("color4", config.settings.color4 ?? "#b995ff");
       data.set("color5", config.settings.color5 ?? "#76e3bf");
+      data.set("colorSaturation", config.settings.colorSaturation ?? "high");
     } else if (config.effect === "sine-wave") {
       data.set("sineWholeLetters", Number(config.settings.sineWholeLetters ?? false));
     } else if (config.effect === "cipher") {
@@ -108,7 +109,8 @@ const bannerDevice = (() => {
         config.message.length > 64 || !/^[A-Za-z0-9 .,!?*:\-]*$/.test(config.message) ||
         typeof config.enabled !== "boolean" || !range(config.brightness, 0, 100) ||
         (config.allCaps !== undefined && typeof config.allCaps !== "boolean") ||
-        !range(motion.speed, 0, config.effect === "typewriter" || isTransition(config.effect) ? 0 : 100) ||
+        !range(motion.speed, 0, config.effect === "typewriter" || isTransition(config.effect) ? 0
+          : features.includes("scroll-speed-50") ? 50 : 100) ||
         !["left", "right", "bounce"].includes(motion.direction) ||
         !["left", "center", "right"].includes(motion.alignment) ||
         (features.includes("repeat") &&
@@ -135,9 +137,11 @@ const bannerDevice = (() => {
             !["text", "display"].includes(settings.waveAnchor)) ||
           ((features.includes("rainbow-wave-offset") || settings.waveOffset !== undefined) &&
             (!range(settings.waveOffset, 0, 360) || settings.waveOffset % 5 !== 0)))) ||
-        (config.effect === "multi-color" && (features.includes("multi-color-five")
+        (config.effect === "multi-color" && ((features.includes("multi-color-five")
           ? !range(settings.colorCount, 2, 5) || !color.test(settings.color4) || !color.test(settings.color5)
-          : !range(settings.colorCount, 2, 3))) ||
+          : !range(settings.colorCount, 2, 3)) ||
+          ((features.includes("multi-color-saturation") || settings.colorSaturation !== undefined) &&
+            !["low", "medium", "high"].includes(settings.colorSaturation)))) ||
         (config.effect === "sine-wave" && (!range(settings.sineSpeed, 0, 60) ||
           !range(settings.sineWidth, 12, 64) || !range(settings.sineDepth, 0, 2) ||
           !range(settings.counterSpeed, 0, 60) || !range(settings.counterStrength, 0, 100) ||
@@ -256,6 +260,7 @@ const bannerDevice = (() => {
       body.delete("color4");
       body.delete("color5");
     }
+    if (!features.includes("multi-color-saturation")) body.delete("colorSaturation");
     if (!features.includes("sine-whole-letters")) body.delete("sineWholeLetters");
     if (!features.includes("cipher-position-reveal")) {
       body.delete("cipherGate");

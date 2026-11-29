@@ -58,6 +58,7 @@ const typingExitField = document.querySelector("#typing-exit-field");
 const typingCursorColorField = document.querySelector("#typing-cursor-color-field");
 const typingShiftField = document.querySelector("#typing-shift-field");
 const multiColorCount = document.querySelector("#multi-color-count");
+const multiColorSaturationField = document.querySelector("#multi-color-saturation-field");
 const paletteSlots = [...document.querySelectorAll('[data-effect-panel="multi-color"] .palette-slot')];
 const extraSwatches = ["third", "fourth", "fifth"].map(slot => document.querySelector("#multi-color-" + slot));
 const multiColorPattern = document.querySelector("#multi-color-pattern");
@@ -101,7 +102,7 @@ const motionByEffect = new Map(effectPanels.map(panel => [panel.dataset.effectPa
   repeat: "continuous", pauseMs: 1500,
 }]));
 const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, waveAnchor: "text",
-  waveOffset: 0, sineWholeLetters: false, cipherGate: 32, cipherAccent: false,
+  waveOffset: 0, colorSaturation: "high", sineWholeLetters: false, cipherGate: 32, cipherAccent: false,
   cipherLockColor: "#bc85ff", cipherLockMs: 220, dropSpread: "standard",
   typingRhythm: "robotic", typingExit: "restart", typingShift: "snap", breathMs: 3250, breathDepth: 70 };
 const choiceBindings = [];
@@ -513,12 +514,14 @@ function updateEditor() {
   const canPauseTurn = !device || features.includes("marquee-turn-pause");
   const canAnchorWave = !device || features.includes("rainbow-wave-anchor");
   const canOffsetWave = !device || features.includes("rainbow-wave-offset");
+  const canTuneMultiSat = !device || features.includes("multi-color-saturation");
   const canWholeSine = !device || features.includes("sine-whole-letters");
   const canTuneCipherLock = !device || features.includes("cipher-lock-tuning");
   const canDropSpread = !device || features.includes("drop-spread");
   const canExitTime = !device || features.includes("transition-exit-time");
   const canStyleTyping = !device || features.includes("typewriter-style");
   const canFollow = canFollowTyping();
+  scrollSpeed.max = !device || features.includes("scroll-speed-50") ? "50" : "100";
   if (gradientPulseOption) {
     gradientPulseOption.hidden = !canColorPulse;
     gradientPulseOption.disabled = !canColorPulse;
@@ -533,9 +536,11 @@ function updateEditor() {
     if (!canAnchorWave) waveAnchor.value = "text";
   }
   if (waveOffsetField) waveOffsetField.hidden = !canOffsetWave;
+  if (multiColorSaturationField) multiColorSaturationField.hidden = !canTuneMultiSat;
   if (sineWholeLettersField) sineWholeLettersField.hidden = !canWholeSine;
   draft = readEditor();
   if (draft.effect === "rainbow-wave" && !canOffsetWave) draft.settings.waveOffset = 0;
+  if (draft.effect === "multi-color" && !canTuneMultiSat) draft.settings.colorSaturation = "high";
   if (draft.effect === "sine-wave" && !canWholeSine) draft.settings.sineWholeLetters = false;
   if (typingRhythmField) typingRhythmField.hidden = !canStyleTyping;
   if (typingExitField) typingExitField.hidden = !canStyleTyping;
@@ -945,6 +950,16 @@ showPairing.addEventListener("click", () => {
 function rgb(hex) {
   const color = Number.parseInt(hex.slice(1), 16);
   return [color >> 16, (color >> 8) & 255, color & 255];
+}
+
+function saturateRgb(channels, level) {
+  if (!level) return channels;
+  const high = Math.max(...channels);
+  const low = Math.min(...channels);
+  if (high === low) return channels;
+  const factor = level === "low" ? 0.5 : level === "medium" ? 0.8 : 1;
+  const span = high - low;
+  return channels.map(channel => Math.round(high * (1 - factor * (high - channel) / span)));
 }
 
 function pixel(x, y, color, light) {
@@ -1563,7 +1578,10 @@ function drawEffect(text, state) {
   }
   if (effect === "multi-color") {
     const count = settings.colorCount;
-    const colors = Array.from({ length: count }, (_, index) => rgb(settings["color" + (index + 1)]));
+    const saturation = !device || deviceState?.features?.includes("multi-color-saturation")
+      ? settings.colorSaturation ?? "high" : null;
+    const colors = Array.from({ length: count }, (_, index) =>
+      saturateRgb(rgb(settings["color" + (index + 1)]), saturation));
     const mirror = settings.colorPattern === "mirror";
     const period = mirror ? 2 * count - 2 : count;
     let colorIndex = -1;

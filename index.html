@@ -6,8 +6,8 @@
   <title>Banner Studio</title>
   <link rel="stylesheet" href="styles.css?v=c37ea9affdec">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=5f9d5f300cf8"></script>
-  <script defer src="editor.js?v=10a25ea7f643"></script>
+  <script defer src="device.js?v=398de7ed8093"></script>
+  <script defer src="editor.js?v=0a617856cb2a"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -246,6 +246,13 @@
                   </button>
                 </div>
               </fieldset>
+              <div id="multi-color-saturation-field" data-choice-label="Saturation">
+                <select id="multi-color-saturation" data-setting="colorSaturation" hidden>
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high" selected>High</option>
+                </select>
+              </div>
               <div data-choice-label="Apply colors">
                 <select id="multi-color-grouping" data-setting="colorGrouping" hidden><option value="letter">By letter</option><option value="word">By word</option></select>
               </div>
@@ -395,7 +402,7 @@
           <div id="motion-controls" class="control-content">
             <div id="scroll-options" class="range-control">
               <div class="control-label"><label for="scroll-speed">Scroll speed</label><output id="scroll-speed-value" for="scroll-speed">18 px/s</output></div>
-              <input id="scroll-speed" type="range" min="0" max="100" value="18">
+              <input id="scroll-speed" type="range" min="0" max="50" value="18">
             </div>
             <div id="scroll-direction-field" data-choice-label="Scroll direction">
               <select id="scroll-direction" hidden><option value="left">Left</option><option value="right">Right</option><option value="bounce">Bounce</option></select>
