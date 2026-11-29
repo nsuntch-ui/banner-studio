@@ -50,6 +50,7 @@ const cipherAccentField = document.querySelector("#cipher-accent-field");
 const typingRhythmField = document.querySelector("#typing-rhythm-field");
 const typingExitField = document.querySelector("#typing-exit-field");
 const typingCursorColorField = document.querySelector("#typing-cursor-color-field");
+const typingShiftField = document.querySelector("#typing-shift-field");
 const multiColorCount = document.querySelector("#multi-color-count");
 const extraSwatches = ["third", "fourth", "fifth"].map(slot => document.querySelector("#multi-color-" + slot));
 const multiColorPattern = document.querySelector("#multi-color-pattern");
@@ -94,7 +95,7 @@ const motionByEffect = new Map(effectPanels.map(panel => [panel.dataset.effectPa
 }]));
 const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, waveAnchor: "text",
   cipherGate: 32, cipherAccent: false, typingRhythm: "robotic", typingExit: "restart",
-  breathMs: 3250, breathDepth: 70 };
+  typingShift: "snap", breathMs: 3250, breathDepth: 70 };
 const choiceBindings = [];
 const palettePresets = [];
 const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain"];
@@ -246,7 +247,7 @@ function openSettings() {
 function startAnimation(state) {
   return {
     time: 0,
-    textX: alignedTextX(state),
+    textX: initialTextX(state),
     bounceDirection: 1,
     passWait: null,
     turnHolding: false,
@@ -324,6 +325,24 @@ function supportsFiveColors() {
 
 function supportsCipherPosition() {
   return !device || Boolean(deviceState?.features?.includes("cipher-position-reveal"));
+}
+
+function canFollowTyping() {
+  return !device || Boolean(deviceState?.features?.includes("typewriter-follow"));
+}
+
+function typingTargetX(state, count = animation.typingCount, stage = animation.typingStage) {
+  if (!canFollowTyping() || textWidth(state.message) <= width) return alignedTextX(state);
+  const visible = Math.min(state.message.length, count + (stage === "wrong" ? 1 : 0));
+  if (stage === "gap" || visible <= 0) return 0;
+  const cursor = state.settings.cursor;
+  const cursorExtra = cursor === "hidden" ? -1 : cursor === "star" ? 5 : 3;
+  const needed = visible * 6 + cursorExtra;
+  return needed > width ? width - needed : 0;
+}
+
+function initialTextX(state) {
+  return state.effect === "typewriter" ? typingTargetX(state, 1, "typing") : alignedTextX(state);
 }
 
 function supportsDraft(config) {
@@ -463,6 +482,7 @@ function updateEditor() {
   const canPauseTurn = !device || features.includes("marquee-turn-pause");
   const canAnchorWave = !device || features.includes("rainbow-wave-anchor");
   const canStyleTyping = !device || features.includes("typewriter-style");
+  const canFollow = canFollowTyping();
   if (gradientPulseOption) {
     gradientPulseOption.hidden = !canColorPulse;
     gradientPulseOption.disabled = !canColorPulse;
@@ -480,9 +500,11 @@ function updateEditor() {
   if (typingRhythmField) typingRhythmField.hidden = !canStyleTyping;
   if (typingExitField) typingExitField.hidden = !canStyleTyping;
   if (typingCursorColorField) typingCursorColorField.hidden = !canStyleTyping || draft.settings.cursor === "hidden";
+  if (typingShiftField) typingShiftField.hidden = !canFollow;
   if (draft.effect === "typewriter" && !canStyleTyping) {
     Object.assign(draft.settings, { typingRhythm: "robotic", typingExit: "restart", cursorColor: draft.settings.color });
   }
+  if (draft.effect === "typewriter" && !canFollow) draft.settings.typingShift = "snap";
   const positionReveal = draft.effect === "cipher" && draft.motion.speed > 0 && supportsCipherPosition();
   if (cipherGateField) cipherGateField.hidden = !positionReveal;
   if (cipherTimedControls) cipherTimedControls.hidden = positionReveal;
@@ -506,8 +528,12 @@ function updateEditor() {
   scrollSpeedValue.value = `${draft.motion.speed} px/s`;
   scrollSpeed.setAttribute("aria-valuetext", stationary ? "0 pixels per second, stationary" : `${draft.motion.speed} pixels per second`);
   scrollDirectionField.hidden = stationary;
-  alignmentField.hidden = !stationary;
+  const typingFollow = draft.effect === "typewriter" && canFollow && valid && textWidth(draft.message) > width;
+  alignmentField.hidden = !stationary || typingFollow;
   clipNote.hidden = !stationary || !valid || textWidth(draft.message) <= width;
+  clipNote.textContent = typingFollow
+    ? "Long messages start at the left and shift to keep new text in view."
+    : "Text outside the display is cropped.";
   const showRepeat = canRepeat && !stationary && draft.motion.direction !== "bounce";
   if (repeatOptions) repeatOptions.hidden = !showRepeat;
   if (repeatPauseField) repeatPauseField.hidden = !showRepeat || draft.motion.repeat !== "pause";
@@ -593,7 +619,12 @@ function updateEditor() {
     animation.rainbowPhase = phase - Math.floor(phase);
   }
   // At zero speed the user controls placement. Resuming starts at that position.
-  if (display.motion.speed === 0) {
+  if (display.effect === "typewriter") {
+    if (!canFollowTyping() || display.settings.typingShift !== "smooth" || textWidth(display.message) <= width) {
+      animation.textX = typingTargetX(display);
+    }
+    animation.passWait = null;
+  } else if (display.motion.speed === 0) {
     animation.textX = alignedTextX(display);
     animation.passWait = null;
   } else if (animation.passWait !== null &&
@@ -1086,18 +1117,37 @@ function setTypingStage(stage) {
   animation.typingProgress = 0;
 }
 
-function restartTyping() {
+function restartTyping(state) {
   animation.typingCycle = (animation.typingCycle + 1) % 256;
   animation.typingCount = 1;
   animation.typingMistakeUsed = false;
   setTypingStage("typing");
+  if (state) animation.textX = typingTargetX(state, 1, "typing");
 }
 
-function syncTypewriter({ message: text, settings }) {
+function updateTypingFollow(state, elapsed) {
+  const target = typingTargetX(state);
+  if (!canFollowTyping() || state.settings.typingShift !== "smooth" || textWidth(state.message) <= width) {
+    animation.textX = target;
+    return;
+  }
+  const diff = target - animation.textX;
+  if (Math.abs(diff) <= 0.12) {
+    animation.textX = target;
+    return;
+  }
+  const rate = Math.max(8, state.settings.speed * 2.4) * (animation.typingStage === "erasing" ? 1.54 : 1);
+  animation.textX += diff * (1 - Math.exp(-rate * elapsed));
+  if (Math.abs(target - animation.textX) <= 0.12) animation.textX = target;
+}
+
+function syncTypewriter(state) {
+  const { message: text, settings } = state;
   if (!text.length) {
     animation.typingCount = 1;
     animation.typingMistakeUsed = false;
     setTypingStage("typing");
+    animation.textX = alignedTextX(state);
     return;
   }
   animation.typingCount = Math.min(animation.typingCount, text.length);
@@ -1107,7 +1157,7 @@ function syncTypewriter({ message: text, settings }) {
       (settings.typingRhythm !== "human" || !/^[a-z]$/i.test(pendingLetter))) {
     setTypingStage("typing");
   } else if ((stage === "erasing" || stage === "gap") && settings.typingExit !== "backspace") {
-    restartTyping();
+    restartTyping(state);
   } else if (stage === "hold" && animation.typingCount < text.length) {
     setTypingStage("typing");
   }
@@ -1133,6 +1183,7 @@ function typingDuration(stage, settings, hash, previous) {
 function advanceTypewriter(state, elapsed) {
   const { message: text, settings } = state;
   syncTypewriter(state);
+  let chaseElapsed = elapsed;
   while (elapsed > 0) {
     const stage = animation.typingStage;
     const count = animation.typingCount;
@@ -1141,7 +1192,7 @@ function advanceTypewriter(state, elapsed) {
     const remaining = Math.max(0, (1 - animation.typingProgress) * duration);
     if (elapsed < remaining) {
       animation.typingProgress += elapsed / duration;
-      return;
+      break;
     }
     elapsed -= remaining;
     switch (stage) {
@@ -1160,16 +1211,23 @@ function advanceTypewriter(state, elapsed) {
       case "wrong": setTypingStage("correction"); break;
       case "hold":
         if (settings.typingExit === "backspace") setTypingStage("erasing");
-        else restartTyping();
+        else {
+          restartTyping(state);
+          chaseElapsed = elapsed;
+        }
         break;
       case "erasing":
         animation.typingCount--;
         setTypingStage(animation.typingCount ? "erasing" : "gap");
         break;
-      case "gap": restartTyping(); break;
+      case "gap":
+        restartTyping(state);
+        chaseElapsed = elapsed;
+        break;
     }
     syncTypewriter(state);
   }
+  updateTypingFollow(state, chaseElapsed);
 }
 
 function advanceTransition(settings, elapsed) {

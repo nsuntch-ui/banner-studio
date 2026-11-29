@@ -66,6 +66,7 @@ const bannerDevice = (() => {
       data.set("typingRhythm", config.settings.typingRhythm ?? "robotic");
       data.set("typingExit", config.settings.typingExit ?? "restart");
       data.set("cursorColor", config.settings.cursorColor ?? config.settings.color);
+      data.set("typingShift", config.settings.typingShift ?? "snap");
     } else if (config.effect === "rainbow-wave") {
       data.set("waveAnchor", config.settings.waveAnchor ?? "text");
     } else if (config.effect === "multi-color") {
@@ -118,6 +119,8 @@ const bannerDevice = (() => {
         (config.effect === "typewriter" && features.includes("typewriter-style") &&
           (!["robotic", "human"].includes(settings.typingRhythm) ||
            !["restart", "backspace"].includes(settings.typingExit) || !color.test(settings.cursorColor))) ||
+        (config.effect === "typewriter" && features.includes("typewriter-follow") &&
+          !["snap", "smooth"].includes(settings.typingShift)) ||
         (config.effect === "rainbow-wave" && (!range(settings.waveSpeed, 0, 60) ||
           !range(settings.waveWidth, 8, 64) || !range(settings.waveSaturation, 0, 100) ||
           ((features.includes("rainbow-wave-anchor") || settings.waveAnchor !== undefined) &&
@@ -229,6 +232,7 @@ const bannerDevice = (() => {
       body.delete("typingExit");
       body.delete("cursorColor");
     }
+    if (!features.includes("typewriter-follow")) body.delete("typingShift");
     if (!features.includes("rainbow-wave-anchor")) body.delete("waveAnchor");
     if (!features.includes("multi-color-five")) {
       body.delete("color4");
