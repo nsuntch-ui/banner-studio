@@ -6,8 +6,8 @@
   <title>Banner Studio</title>
   <link rel="stylesheet" href="styles.css?v=db306ce84478">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=bea9a7cb71d4"></script>
-  <script defer src="editor.js?v=bc583ba4a3fc"></script>
+  <script defer src="device.js?v=4af5e9903ce5"></script>
+  <script defer src="editor.js?v=73c5cd029504"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -101,7 +101,17 @@
                 <div class="control-label"><label for="gradient-pulse-ms">Color cycle time</label><output for="gradient-pulse-ms">2.5 s</output></div>
                 <input id="gradient-pulse-ms" data-setting="pulseMs" type="range" min="500" max="10000" step="250" value="2500">
               </div>
-              <label class="toggle">Brightness breathing<input data-setting="pulse" type="checkbox"></label>
+              <label class="toggle">Brightness breathing<input id="gradient-breathing" data-setting="pulse" type="checkbox" aria-controls="gradient-breath-controls"></label>
+              <div id="gradient-breath-controls" class="effect-detail" hidden>
+                <div class="range-control">
+                  <div class="control-label"><label for="breath-duration">Breath duration</label><output for="breath-duration">3.25 s</output></div>
+                  <input id="breath-duration" data-setting="breathMs" type="range" min="500" max="10000" step="250" value="3250">
+                </div>
+                <div class="range-control">
+                  <div class="control-label"><label for="breath-depth">Breath depth</label><output for="breath-depth">70%</output></div>
+                  <input id="breath-depth" data-setting="breathDepth" data-unit="%" type="range" min="0" max="100" step="1" value="70">
+                </div>
+              </div>
             </div>
 
             <div data-effect-panel="typewriter" hidden>
@@ -334,6 +344,10 @@
             <div id="repeat-pause-field" class="range-control" hidden>
               <div class="control-label"><label for="repeat-pause">Pause between passes</label><output id="repeat-pause-value" for="repeat-pause">1.5 s</output></div>
               <input id="repeat-pause" type="range" min="250" max="12000" step="250" value="1500">
+            </div>
+            <div id="turn-pause-field" class="range-control" hidden>
+              <div class="control-label"><label for="turn-pause">Pause at turn</label><output id="turn-pause-value" for="turn-pause">0 s</output></div>
+              <input id="turn-pause" type="range" min="0" max="3000" step="250" value="0">
             </div>
             <div id="alignment-field" data-choice-label="Text alignment" hidden>
               <select id="alignment" hidden><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option></select>

@@ -57,8 +57,11 @@ const bannerDevice = (() => {
     if (config.effect === "marquee") {
       data.set("colorMode", config.settings.colorMode ?? "solid");
       data.set("colorSpeed", config.settings.colorSpeed ?? 24);
+      data.set("turnPauseMs", config.settings.turnPauseMs ?? 0);
     } else if (config.effect === "gradient") {
       data.set("pulseMs", config.settings.pulseMs ?? 2500);
+      data.set("breathMs", config.settings.breathMs ?? 3250);
+      data.set("breathDepth", config.settings.breathDepth ?? 70);
     } else if (config.effect === "typewriter") {
       data.set("typingRhythm", config.settings.typingRhythm ?? "robotic");
       data.set("typingExit", config.settings.typingExit ?? "restart");
@@ -104,9 +107,13 @@ const bannerDevice = (() => {
         !Object.entries(spec).every(([name, pattern]) => pattern.test(settings[name])) ||
         (config.effect === "marquee" && features.includes("marquee-rainbow") &&
           (!["solid", "rainbow"].includes(settings.colorMode) || !range(settings.colorSpeed, 0, 60))) ||
+        (config.effect === "marquee" && features.includes("marquee-turn-pause") &&
+          !interval(settings.turnPauseMs, 0, 3000)) ||
         (config.effect === "gradient" && typeof settings.pulse !== "boolean") ||
         (config.effect === "gradient" && features.includes("gradient-color-pulse") &&
           !interval(settings.pulseMs, 500, 10000)) ||
+        (config.effect === "gradient" && features.includes("gradient-breathing") &&
+          (!interval(settings.breathMs, 500, 10000) || !range(settings.breathDepth, 0, 100))) ||
         (config.effect === "typewriter" && typeof settings.speed !== "number") ||
         (config.effect === "typewriter" && features.includes("typewriter-style") &&
           (!["robotic", "human"].includes(settings.typingRhythm) ||
@@ -212,6 +219,11 @@ const bannerDevice = (() => {
       body.delete("colorSpeed");
     }
     if (!features.includes("gradient-color-pulse")) body.delete("pulseMs");
+    if (!features.includes("gradient-breathing")) {
+      body.delete("breathMs");
+      body.delete("breathDepth");
+    }
+    if (!features.includes("marquee-turn-pause")) body.delete("turnPauseMs");
     if (!features.includes("typewriter-style")) {
       body.delete("typingRhythm");
       body.delete("typingExit");

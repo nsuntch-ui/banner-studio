@@ -31,10 +31,14 @@ const repeatMode = document.querySelector("#repeat-mode");
 const repeatPauseField = document.querySelector("#repeat-pause-field");
 const repeatPause = document.querySelector("#repeat-pause");
 const repeatPauseValue = document.querySelector("#repeat-pause-value");
+const turnPauseField = document.querySelector("#turn-pause-field");
+const turnPause = document.querySelector("#turn-pause");
+const turnPauseValue = document.querySelector("#turn-pause-value");
 const marqueeColorModeField = document.querySelector("#marquee-color-mode-field");
 const marqueeColorField = document.querySelector("#marquee-color-field");
 const marqueeRainbowField = document.querySelector("#marquee-rainbow-field");
 const gradientPulseField = document.querySelector("#gradient-pulse-field");
+const gradientBreathControls = document.querySelector("#gradient-breath-controls");
 const gradientDirection = document.querySelector("#gradient-direction");
 const gradientPulseOption = document.querySelector('#gradient-direction option[value="color-pulse"]');
 const waveAnchorField = document.querySelector("#wave-anchor-field");
@@ -89,11 +93,12 @@ const motionByEffect = new Map(effectPanels.map(panel => [panel.dataset.effectPa
   repeat: "continuous", pauseMs: 1500,
 }]));
 const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, waveAnchor: "text",
-  cipherGate: 32, cipherAccent: false, typingRhythm: "robotic", typingExit: "restart" };
+  cipherGate: 32, cipherAccent: false, typingRhythm: "robotic", typingExit: "restart",
+  breathMs: 3250, breathDepth: 70 };
 const choiceBindings = [];
 const palettePresets = [];
 const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain"];
-const secondsSettings = ["pulseMs", "decodeMs", "enterMs", "holdMs"];
+const secondsSettings = ["pulseMs", "breathMs", "decodeMs", "enterMs", "holdMs"];
 
 let activeEffect;
 let draft = readEditor();
@@ -244,8 +249,11 @@ function startAnimation(state) {
     textX: alignedTextX(state),
     bounceDirection: 1,
     passWait: null,
+    turnHolding: false,
+    turnElapsed: 0,
     rainbowPhase: 0,
     colorPulsePhase: 0,
+    breathPhase: 0,
     sinePhase: 0,
     counterPhase: 0,
     cipherProgress: 0,
@@ -289,6 +297,7 @@ function readEditor() {
     if (input.dataset.setting === "colorCount") value = Number(value);
     settings[input.dataset.setting] = value;
   }
+  if (effect === "marquee") settings.turnPauseMs = turnPause?.valueAsNumber ?? 0;
   return { message: message.value, effect, settings, motion, brightness: brightness.valueAsNumber,
     enabled: enabled.checked, allCaps: allCaps?.checked ?? true };
 }
@@ -330,6 +339,7 @@ function setControls(config) {
   editor.querySelector(`input[name=effect][value="${config.effect}"]`).checked = true;
   motionByEffect.set(config.effect, { repeat: "continuous", pauseMs: 1500, ...config.motion });
   activeEffect = undefined;
+  if (turnPause && config.effect === "marquee") turnPause.value = config.settings.turnPauseMs ?? 0;
   const panel = effectPanels.find(section => section.dataset.effectPanel === config.effect);
   for (const input of panel.querySelectorAll("[data-setting]")) {
     const setting = input.dataset.setting;
@@ -449,6 +459,8 @@ function updateEditor() {
   const canRepeat = !device || features.includes("repeat");
   const canRainbow = !device || features.includes("marquee-rainbow");
   const canColorPulse = !device || features.includes("gradient-color-pulse");
+  const canTuneBreath = !device || features.includes("gradient-breathing");
+  const canPauseTurn = !device || features.includes("marquee-turn-pause");
   const canAnchorWave = !device || features.includes("rainbow-wave-anchor");
   const canStyleTyping = !device || features.includes("typewriter-style");
   if (gradientPulseOption) {
@@ -481,6 +493,10 @@ function updateEditor() {
   } else if (draft.effect === "gradient" && !canColorPulse) {
     draft.settings.pulseMs = 2500;
   }
+  if (draft.effect === "gradient" && !canTuneBreath) {
+    Object.assign(draft.settings, { breathMs: 3250, breathDepth: 70 });
+  }
+  if (draft.effect === "marquee" && !canPauseTurn) draft.settings.turnPauseMs = 0;
   const valid = validMessage(draft.message);
   message.setAttribute("aria-invalid", String(!valid));
   messageError.hidden = valid;
@@ -499,11 +515,18 @@ function updateEditor() {
     repeatPauseValue.value = `${draft.motion.pauseMs / 1000} s`;
     repeatPause.setAttribute("aria-valuetext", repeatPauseValue.value);
   }
+  if (turnPauseField) turnPauseField.hidden = !canPauseTurn || draft.effect !== "marquee" || stationary || draft.motion.direction !== "bounce";
+  if (turnPause && turnPauseValue) {
+    const duration = turnPause.valueAsNumber;
+    turnPauseValue.value = duration === 0 ? "Off" : `${duration / 1000} s`;
+    turnPause.setAttribute("aria-valuetext", turnPauseValue.value);
+  }
   const rainbow = draft.effect === "marquee" && draft.settings.colorMode === "rainbow";
   if (marqueeColorModeField) marqueeColorModeField.hidden = !canRainbow;
   if (marqueeColorField) marqueeColorField.hidden = rainbow;
   if (marqueeRainbowField) marqueeRainbowField.hidden = !rainbow;
   if (gradientPulseField) gradientPulseField.hidden = draft.settings.direction !== "color-pulse";
+  if (gradientBreathControls) gradientBreathControls.hidden = !canTuneBreath || !draft.settings.pulse;
   if (sineCounterFields) sineCounterFields.hidden = draft.settings.sineStyle !== "counter";
   if (multiColorCount?.options) {
     const maximum = supportsFiveColors() ? 5 : 3;
@@ -585,6 +608,10 @@ function updateEditor() {
     animation.cipherAges.fill(-1);
   }
   if (display.effect === "typewriter") syncTypewriter(display);
+  if (turnPauseSeconds(display) === 0) {
+    animation.turnHolding = false;
+    animation.turnElapsed = 0;
+  }
   canvas.setAttribute("aria-label", `64 by 8 preview, ${display.enabled ? display.message : "display off"}`);
   paint();
 }
@@ -868,6 +895,54 @@ function includeCipherTravel(travel, position, direction) {
   else travel.right = Math.max(travel.right, position);
 }
 
+function turnPauseSeconds({ effect, motion, settings }) {
+  return effect === "marquee" && motion.direction === "bounce" && motion.speed > 0
+    ? (settings.turnPauseMs ?? 0) / 1000 : 0;
+}
+
+function advancePausedBounce(state, elapsed, pause) {
+  const room = width - textWidth(state.message);
+  const left = Math.min(0, room);
+  const right = Math.max(0, room);
+  const speed = state.motion.speed;
+  while (elapsed > 0) {
+    if (animation.turnHolding) {
+      const remaining = Math.max(0, pause - animation.turnElapsed);
+      if (elapsed < remaining) {
+        animation.turnElapsed += elapsed;
+        return;
+      }
+      elapsed -= remaining;
+      animation.turnHolding = false;
+      animation.turnElapsed = 0;
+    }
+
+    // A live text edit can move the bounds. Travel to them without a visual jump.
+    const nearest = Math.min(right, Math.max(left, animation.textX));
+    if (animation.textX !== nearest) {
+      const travel = Math.abs(nearest - animation.textX) / speed;
+      if (elapsed < travel) {
+        animation.textX += Math.sign(nearest - animation.textX) * speed * elapsed;
+        return;
+      }
+      animation.textX = nearest;
+      elapsed -= travel;
+    }
+    if (left === right) return;
+
+    const edge = animation.bounceDirection > 0 ? right : left;
+    const travel = Math.abs(edge - animation.textX) / speed;
+    if (elapsed < travel) {
+      animation.textX += animation.bounceDirection * speed * elapsed;
+      return;
+    }
+    animation.textX = edge;
+    elapsed -= travel;
+    animation.bounceDirection = -animation.bounceDirection;
+    animation.turnHolding = true;
+  }
+}
+
 function advanceScroll(state, elapsed, travel) {
   const length = textWidth(state.message);
   const { direction, speed } = state.motion;
@@ -959,6 +1034,11 @@ function advanceAnimation(state, elapsed) {
     animation.rainbowPhase = phase - Math.floor(phase);
   } else if (state.effect === "gradient") {
     animation.colorPulsePhase = (animation.colorPulsePhase + elapsed * 1000 / (state.settings.pulseMs ?? 2500)) % 1;
+    if (state.settings.pulse) {
+      const breathMs = device && !deviceState?.features?.includes("gradient-breathing")
+        ? Math.PI * 1000 : state.settings.breathMs ?? 3250;
+      animation.breathPhase = (animation.breathPhase + elapsed * 1000 / breathMs) % 1;
+    }
   } else if (state.effect === "sine-wave") {
     const { sineDirection, sineSpeed, counterSpeed } = state.settings;
     const direction = sineDirection === "left" ? 1 : -1;
@@ -978,7 +1058,10 @@ function advanceAnimation(state, elapsed) {
     advanceTransition(state.settings, elapsed);
   }
   if (state.motion.speed > 0) {
-    if (state.motion.repeat === "pause" && state.motion.direction !== "bounce") {
+    const pause = turnPauseSeconds(state);
+    if (pause > 0) {
+      advancePausedBounce(state, elapsed, pause);
+    } else if (state.motion.repeat === "pause" && state.motion.direction !== "bounce") {
       advanceRepeatedScroll(state, elapsed);
     } else {
       advanceScroll(state, elapsed, travel);
@@ -1321,13 +1404,14 @@ function drawEffect(text, state) {
     const start = rgb(settings.start);
     const end = rgb(settings.end);
     const colorSpan = Math.max(textWidth(text) - 1, 1);
-    const pulse = settings.pulse ? 0.65 + 0.35 * Math.cos(animation.time * 2) : 1;
+    const breath = settings.pulse
+      ? 1 - (settings.breathDepth ?? 70) / 100 * (1 - Math.cos(animation.breathPhase * 2 * Math.PI)) / 2 : 1;
     const colorPulse = settings.direction === "color-pulse"
       ? (1 - Math.cos(animation.colorPulsePhase * 2 * Math.PI)) / 2 : null;
     drawText(text, left, (x, y) => {
       const ratio = colorPulse ?? (settings.direction === "vertical" ? Math.min(y / 6, 1) : (x - left) / colorSpan);
       return start.map((component, index) => component + (end[index] - component) * ratio);
-    }, light * pulse);
+    }, light * breath);
     return;
   }
   if (effect === "rainbow-wave") {
