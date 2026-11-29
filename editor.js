@@ -1357,6 +1357,7 @@ function drawTransition(text, left, light, effect, settings) {
 }
 
 const keyboardRows = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
+const asteriskCursor = [0x22, 0x14, 0x3e, 0x14, 0x22];
 
 function nearbyLetter(letter) {
   const lower = letter.toLowerCase();
@@ -1375,7 +1376,7 @@ function drawTypewriter(text, left, light, settings) {
   const color = rgb(settings.color);
   drawText(revealed, left, () => color, light);
   if (settings.cursor === "hidden" || animation.time % 0.8 >= 0.45) return;
-  const cursor = { block: [0x7f, 0x7f, 0x7f], underline: [0x40, 0x40, 0x40], star: bannerFont["*"] }[settings.cursor];
+  const cursor = { block: [0x7f, 0x7f, 0x7f], underline: [0x40, 0x40, 0x40], star: asteriskCursor }[settings.cursor];
   const cursorStart = left + revealed.length * 6;
   const cursorColor = rgb(settings.cursorColor ?? settings.color);
   cursor.forEach((column, offset) => {
