@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=c0da7e3ac971">
+  <link rel="stylesheet" href="styles.css?v=71569f2b49fc">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=d9d318bdd985"></script>
   <script defer src="editor.js?v=36e6a21efa90"></script>
@@ -80,7 +80,13 @@
         </div>
 
         <div class="message">
-          <div class="control-label"><label for="message">Message</label><output id="count" for="message">8 / 64</output></div>
+          <div class="control-label message-label">
+            <label for="message">Message</label>
+            <div class="message-label-tools">
+              <label id="all-caps-option" class="toggle compact-toggle"><span>All caps</span><input id="all-caps" type="checkbox" checked></label>
+              <output id="count" for="message">8 / 64</output>
+            </div>
+          </div>
           <input id="message" type="text" maxlength="64" value="WELCOME!" autocomplete="off" spellcheck="false" aria-describedby="message-error message-preview-note">
           <p id="message-error" class="error" aria-live="polite" hidden>Use letters A–Z, numbers, spaces, or . , ! ? * : -</p>
           <p id="message-preview-note" class="hint" hidden></p>
@@ -477,7 +483,6 @@
             </div>
             <div class="display-toggles display-options">
               <label class="toggle compact-toggle"><span>Power</span><input id="enabled" type="checkbox" aria-label="Display power" checked></label>
-              <label id="all-caps-option" class="toggle compact-toggle"><span>All caps</span><input id="all-caps" type="checkbox" checked></label>
             </div>
           </div>
         </section>
