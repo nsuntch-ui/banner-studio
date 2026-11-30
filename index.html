@@ -4,14 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=8cd9cb4846a9">
+  <link rel="stylesheet" href="styles.css?v=c0da7e3ac971">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=d9d318bdd985"></script>
-  <script defer src="editor.js?v=df3d925a9f0b"></script>
+  <script defer src="editor.js?v=36e6a21efa90"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
   <meta name="banner-hotspot-name" content="Banner-Setup-015C">
+  <meta name="banner-lan-address" content="192.168.29.212">
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("Couldn’t prepare offline access", error));
@@ -486,18 +487,22 @@
   </main>
   <dialog id="offline-dialog" class="settings-dialog offline-dialog" aria-labelledby="offline-title">
     <header class="settings-header">
-      <h2 id="offline-title">Connect via banner hotspot</h2>
+      <h2 id="offline-title">Connect directly</h2>
       <button id="offline-close" class="ghost" type="button" autofocus>Close</button>
     </header>
-    <section class="settings-section">
+    <section id="offline-lan-section" class="settings-section" aria-labelledby="offline-lan-title" hidden>
+      <h3 id="offline-lan-title">On home Wi-Fi</h3>
+      <a id="offline-lan-link" class="ghost offline-direct-link" target="_blank" rel="noopener" hidden>Open direct controls</a>
+    </section>
+    <section class="settings-section" aria-labelledby="offline-hotspot-title">
+      <h3 id="offline-hotspot-title">Use the banner’s hotspot</h3>
       <ol class="offline-steps">
         <li>Open your phone’s Wi‑Fi settings and join <strong id="offline-network-name">Banner-Setup</strong> with your setup card password. If warned “No internet”, stay connected.</li>
-        <li>Return here and choose a destination:</li>
+        <li>Return here to open the controls or set up Wi-Fi.</li>
       </ol>
       <div class="offline-links">
-        <a id="offline-direct-link" class="ghost offline-direct-link" href="http://192.168.77.1/" target="_blank" rel="noopener">Open direct controls</a>
+        <a id="offline-direct-link" class="ghost" href="http://192.168.77.1/" target="_blank" rel="noopener">Open hotspot controls</a>
         <a id="offline-setup-link" class="ghost" href="http://192.168.77.1/setup" target="_blank" rel="noopener">Set up Wi-Fi</a>
-        <a id="offline-lan-link" class="offline-lan-link" target="_blank" rel="noopener" hidden>Use home Wi‑Fi instead</a>
       </div>
       <details class="offline-troubleshoot">
         <summary>Hotspot not listed?</summary>
@@ -512,30 +517,6 @@
     </header>
 
     <div class="settings-body">
-      <section class="settings-section settings-appearance" aria-labelledby="appearance-title" data-settings-section="appearance">
-        <h3 id="appearance-title">Appearance</h3>
-        <div class="fields appearance-fields">
-          <div data-choice-label="Layout">
-            <select id="layout-theme" hidden>
-              <option value="workbench" selected>Workbench</option>
-              <option value="compact">Compact</option>
-              <option value="focus">Focus</option>
-              <option value="console">Console</option>
-            </select>
-          </div>
-          <p id="layout-description" class="hint"></p>
-          <div data-choice-label="Color scheme">
-            <select id="color-scheme" hidden>
-              <option value="forest" data-swatch="#0e120f,#aeef87">Forest</option>
-              <option value="midnight" data-swatch="#11151e,#c0b0ff" selected>Midnight</option>
-              <option value="amber" data-swatch="#17110f,#ffbd82">Amber</option>
-              <option value="light" data-swatch="#f5f6f2,#176744">Light</option>
-            </select>
-          </div>
-          <p class="hint">Layout and color scheme save per site address — the hosted app and direct banner page remember them separately.</p>
-        </div>
-      </section>
-
       <section id="connection-bar" class="settings-section connection-bar settings-connection" aria-labelledby="connection-title" data-state="sim" data-settings-section="connection">
         <h3 id="connection-title">Banner connection</h3>
         <div class="connection-summary">
@@ -565,9 +546,9 @@
             <button id="connect-path-setup" class="ghost path-tab" type="button" aria-pressed="false">Set up a banner</button>
           </div>
           <div id="connect-home-step" class="connect-step">
-            <p id="connect-home-copy" class="hint">Open the banner’s local editor on home Wi‑Fi once, then choose Open web app to pair this phone.</p>
+            <p id="connect-home-copy" class="hint">On home Wi-Fi, open the local editor. Choose Settings → Pair the installed app → Open web app once.</p>
             <a id="first-local-editor" class="ghost settings-link primary-action" target="_blank" rel="noopener" hidden>Open local editor</a>
-            <p id="first-local-hint" class="hint" hidden></p>
+            <a id="first-local-hostname" class="ghost settings-link" target="_blank" rel="noopener" hidden>Try the banner’s network name</a>
           </div>
           <div id="connect-setup-step" class="connect-step" hidden>
             <p class="hint">Join the banner’s protected hotspot (password on your setup card), then choose what to do:</p>
@@ -615,6 +596,30 @@
         <button id="wifi-recovery" class="ghost" type="button" hidden>Change Wi-Fi</button>
         <a id="setup-launch" class="ghost settings-link" href="http://192.168.77.1/setup" target="_blank" rel="noopener">Open Wi-Fi setup</a>
         <p id="wifi-recovery-feedback" class="hint" role="status"></p>
+      </section>
+
+      <section class="settings-section settings-appearance" aria-labelledby="appearance-title" data-settings-section="appearance">
+        <h3 id="appearance-title">Appearance</h3>
+        <div class="fields appearance-fields">
+          <div data-choice-label="Layout">
+            <select id="layout-theme" hidden>
+              <option value="workbench" selected>Workbench</option>
+              <option value="compact">Compact</option>
+              <option value="focus">Focus</option>
+              <option value="console">Console</option>
+            </select>
+          </div>
+          <p id="layout-description" class="hint"></p>
+          <div data-choice-label="Color scheme">
+            <select id="color-scheme" hidden>
+              <option value="forest" data-swatch="#0e120f,#aeef87">Forest</option>
+              <option value="midnight" data-swatch="#11151e,#c0b0ff" selected>Midnight</option>
+              <option value="amber" data-swatch="#17110f,#ffbd82">Amber</option>
+              <option value="light" data-swatch="#f5f6f2,#176744">Light</option>
+            </select>
+          </div>
+          <p class="hint">Layout and color scheme save per site address — the hosted app and direct banner page remember them separately.</p>
+        </div>
       </section>
 
       <details id="simulation" class="simulation settings-section settings-simulation" data-settings-section="simulation">

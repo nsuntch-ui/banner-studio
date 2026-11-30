@@ -949,28 +949,20 @@ input { accent-color: var(--accent); }
   border-bottom: 1px solid var(--border);
   background: var(--panel);
 }
-.settings-body { display: flex; flex-direction: column; }
 .settings-section { padding: .95rem 1rem; border-top: 1px solid var(--border); }
-[data-setup-priority="true"] .settings-connection { order: 1; border-top: 0; }
-[data-setup-priority="true"] .settings-wifi { order: 2; }
-[data-setup-priority="true"] .settings-appearance { order: 3; }
-[data-setup-priority="true"] .settings-simulation { order: 4; }
-[data-setup-priority="false"] .settings-appearance { order: 1; border-top: 0; }
-[data-setup-priority="false"] .settings-connection { order: 2; }
-[data-setup-priority="false"] .settings-wifi { order: 3; }
-[data-setup-priority="false"] .settings-simulation { order: 4; }
+.settings-body > .settings-section:first-child { border-top: 0; }
 .settings-link { display: inline-flex; align-items: center; margin-top: .35rem; text-decoration: none; }
 .settings-link:focus-visible { outline-offset: 3px; }
 
 .offline-dialog { width: min(100% - 1.5rem, 26rem); }
-.offline-dialog .settings-section { border-top: 0; }
+.offline-dialog .settings-header + .settings-section { border-top: 0; }
+.offline-dialog h3 { margin: 0 0 .6rem; }
 .offline-steps { margin: 0; padding-inline-start: 1.3rem; color: var(--muted); }
 .offline-steps li + li { margin-top: .4rem; }
 .offline-steps strong { color: var(--ink); overflow-wrap: anywhere; }
 .offline-links { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem .75rem; margin-top: .9rem; }
-.offline-direct-link, .offline-lan-link { display: inline-flex; align-items: center; min-height: 44px; }
+.offline-dialog a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
 .offline-direct-link { background: var(--selected); color: var(--selected-ink); border-color: var(--highlight-border); font-weight: 650; text-decoration: none; }
-.offline-lan-link { color: var(--ink); font-size: .875rem; text-underline-offset: .2em; }
 
 .appearance-fields { grid-template-columns: 1fr; gap: .9rem; margin-top: .55rem; }
 .fields { display: grid; gap: .65rem; }
