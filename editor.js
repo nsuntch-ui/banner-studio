@@ -16,6 +16,12 @@ const canvas = document.querySelector("#matrix");
 const context = canvas.getContext("2d");
 const status = document.querySelector("#status");
 const mainConnectionStatus = document.querySelector("#main-connection-status");
+const mainConnect = document.querySelector("#main-connect");
+const firstConnection = document.querySelector("#first-connection");
+const firstLocalEditor = document.querySelector("#first-local-editor");
+const firstHotspot = document.querySelector("#first-hotspot");
+const wifiRecovery = document.querySelector("#wifi-recovery");
+const wifiRecoveryFeedback = document.querySelector("#wifi-recovery-feedback");
 const connectionBar = document.querySelector("#connection-bar");
 const connectionSource = document.querySelector("#connection-source");
 const connection = document.querySelector("#connection");
@@ -128,7 +134,10 @@ let writeError = "";
 let localDraftEdited = false;
 let localConnectError = false;
 let connectError = "";
+let permissionState = "prompt";
+let needsPairing = false;
 let openingApp = false;
+let changingWifi = false;
 let pendingHandoff = readHandoff();
 let rememberedDevice = readRememberedDevice();
 let nextRetry = 0;
@@ -149,10 +158,29 @@ function savePreference(name, value) {
 }
 
 function readHandoff() {
-  if (location.protocol !== "https:" || !location.hash) return null;
-  const handoff = bannerDevice.handoff(location.hash.slice(1));
-  if (handoff) history.replaceState(history.state, "", location.pathname + location.search);
+  if (location.protocol !== "https:") return null;
+  const fragment = (location.hash ?? "").slice(1);
+  const handoff = bannerDevice.handoff(fragment);
+  try {
+    const storage = globalThis.sessionStorage;
+    if (handoff && storage) {
+      storage.setItem("banner-studio.handoff", JSON.stringify({ fragment, expires: Date.now() + 300000 }));
+      history.replaceState(history.state, "", location.pathname + location.search);
+    } else if (!handoff && storage) {
+      const saved = JSON.parse(storage.getItem("banner-studio.handoff"));
+      if (saved?.expires > Date.now()) return bannerDevice.handoff(saved.fragment);
+      storage.removeItem("banner-studio.handoff");
+    }
+  } catch {}
   return handoff;
+}
+
+function clearHandoff() {
+  pendingHandoff = null;
+  try { globalThis.sessionStorage?.removeItem("banner-studio.handoff"); } catch {}
+  if (bannerDevice.handoff((location.hash ?? "").slice(1))) {
+    history.replaceState(history.state, "", location.pathname + location.search);
+  }
 }
 
 function readRememberedDevice() {
@@ -176,9 +204,13 @@ function rememberDevice(target, state) {
   if (saved !== preference("connection")) savePreference("connection", saved);
 }
 
-function preferDirectAddress(...values) {
-  const addresses = values.map(value => bannerDevice.address(value ?? "")).filter(Boolean);
-  return addresses.find(address => !address.endsWith(".local")) ?? addresses[0] ?? null;
+function connectionAdvice(error) {
+  if (error.status === 401) return "Pair with the banner again from its local editor.";
+  if (!(error instanceof TypeError) && error.name !== "TimeoutError") return error.message;
+  if (onBannerHotspot) return "Stay connected to the banner’s Wi-Fi, then retry.";
+  if (localOrigin) return "Make sure the banner is on and you’re on the same Wi-Fi.";
+  if (permissionState === "denied") return "Allow Local network access in Chrome’s site settings, then reconnect.";
+  return "Couldn’t reach the banner. Check that it’s on the same Wi-Fi.";
 }
 
 function applyAppearance(control, key) {
@@ -412,8 +444,9 @@ function originHost(origin) {
 function updateStatus(valid, dirty) {
   mode.textContent = device ? "Banner" : "Simulator";
   const target = pendingHandoff ?? rememberedDevice;
+  const hosted = location.protocol === "https:";
+  const disconnected = !device || !online;
   if (offlineMode) {
-    const disconnected = !device || !online;
     const dock = disconnected ? previewOfflineAction : headerOfflineAction;
     if (dock && offlineMode.parentElement !== dock) dock.append?.(offlineMode);
     const action = disconnected ? "Open offline mode" : "Offline mode";
@@ -429,7 +462,7 @@ function updateStatus(valid, dirty) {
     const channel = onBannerHotspot ? "Direct · Banner Wi-Fi" : localOrigin ? "Direct local" : "Via web app";
     sourceLabel = !online ? `${channel} · Offline` : host ? `${channel} · ${host}` : channel;
     if (!online) {
-      label = host ? `Banner offline (${host}) · draft kept` : "Banner offline · draft kept";
+      label = connectError || (host ? `Banner offline (${host}) · draft kept` : "Banner offline · draft kept");
       state = "offline";
     } else if (!valid) {
       label = "Message contains unsupported characters";
@@ -464,7 +497,8 @@ function updateStatus(valid, dirty) {
     }
   } else if (target || connectError) {
     sourceLabel = host ? `Via web app · ${host}` : "Via web app";
-    label = connectButton.disabled ? "Connecting to banner…" : connectError ||
+    label = connectButton.disabled ? "Connecting to banner…" : permissionState === "denied"
+      ? "Allow Local network access in Chrome’s site settings, then reconnect." : connectError ||
       (pendingHandoff ? "Connect to your banner. Chrome may ask for local network access." : "Connect to your saved banner.");
     state = connectError ? "offline" : "draft";
   } else if (!online) {
@@ -481,7 +515,10 @@ function updateStatus(valid, dirty) {
   if (status.textContent !== label) status.textContent = label;
   if (mainConnectionStatus) {
     let brief = "";
-    if (!online || localConnectError || connectError) brief = device || localOrigin || target || connectError
+    if (disconnected && needsPairing) brief = "Pairing needed";
+    else if (disconnected && hosted && target && permissionState === "denied") brief = "Local network access blocked";
+    else if (connectButton.disabled || (reading && !online)) brief = "Looking for banner…";
+    else if (!online || localConnectError || connectError) brief = device || localOrigin || target || connectError
       ? "Banner offline" : "Preview offline";
     else if (!device) brief = "Preview only";
     else if (!supportsDraft(draft)) brief = "Firmware update needed";
@@ -490,6 +527,19 @@ function updateStatus(valid, dirty) {
     mainConnectionStatus.dataset.state = state;
     mainConnectionStatus.hidden = !brief;
     if (mainConnectionStatus.textContent !== brief) mainConnectionStatus.textContent = brief;
+  }
+  if (mainConnect) {
+    mainConnect.hidden = !disconnected || (!hosted && !localOrigin);
+    mainConnect.disabled = connectButton.disabled || reading;
+    mainConnect.textContent = needsPairing ? "Pair again" : hosted && target && permissionState !== "granted"
+      ? permissionState === "denied" ? "Connection help" : "Allow local access"
+      : target || localOrigin || device ? "Reconnect" : "Connect banner";
+  }
+  if (firstConnection) firstConnection.hidden = !hosted || (!needsPairing && Boolean(device || target));
+  if (wifiRecovery) {
+    wifiRecovery.hidden = !online || !deviceState?.features?.includes("wifi-recovery");
+    wifiRecovery.disabled = changingWifi;
+    wifiRecovery.textContent = onBannerHotspot ? "Retry home Wi-Fi" : "Change Wi-Fi";
   }
   retry.hidden = !online || !waitingForRetry;
   retry.disabled = !valid || !supportsDraft(draft);
@@ -750,7 +800,7 @@ async function readDevice() {
   reading = true;
   const previous = deviceState;
   try {
-    const [target, result] = await readTarget(current);
+    const [target, result] = await readTarget(current, !online);
     if (device !== current) return;
     Object.assign(current, target);
     rememberDevice(current, result);
@@ -765,9 +815,14 @@ async function readDevice() {
     deviceState = result;
     applied = result.config;
     online = true;
-  } catch {
+    needsPairing = false;
+    connectError = "";
+  } catch (error) {
     if (device !== current) return;
     online = false;
+    needsPairing = error.status === 401;
+    if (!localOrigin) permissionState = await bannerDevice.localNetworkPermission();
+    connectError = connectionAdvice(error);
   } finally {
     if (device === current) {
       reading = false;
@@ -776,13 +831,22 @@ async function readDevice() {
   }
 }
 
-async function readTarget(target, timeout) {
+async function readTarget(target, preferHostname = false, permissionTimeout) {
+  const alternate = target.fallback && target.fallback !== target.origin
+    ? { ...target, origin: target.fallback, fallback: target.origin } : null;
+  const stable = preferHostname && alternate?.origin.endsWith(".local");
+  const first = stable ? alternate : target;
+  const second = stable ? target : alternate;
   try {
-    return [target, await bannerDevice.get(target, timeout)];
+    return [first, await bannerDevice.get(first, permissionTimeout)];
   } catch (error) {
-    if (!target.fallback || target.fallback === target.origin) throw error;
-    const alternate = { ...target, origin: target.fallback, fallback: target.origin };
-    return [alternate, await bannerDevice.get(alternate)];
+    if (!second) throw error;
+    try {
+      return [second, await bannerDevice.get(second)];
+    } catch (fallbackError) {
+      if (first.origin.endsWith(".local") && error.status === 401) throw error;
+      throw fallbackError;
+    }
   }
 }
 
@@ -797,20 +861,33 @@ async function connectDevice(origin, key, options = {}) {
   updateEditor();
   try {
     if (options.claim) {
-      key = await bannerDevice.claim(origin, options.claim);
-      pendingHandoff = null;
-      rememberedDevice = { origin, key };
+      const host = options.fallback;
+      if (host && host !== origin) {
+        try {
+          key = await bannerDevice.claim(host, options.claim);
+          options.fallback = origin;
+          origin = host;
+        } catch (error) {
+          if (!(error instanceof TypeError) && error.name !== "TimeoutError") throw error;
+        }
+      }
+      if (!key) key = await bannerDevice.claim(origin, options.claim);
+      rememberDevice({ origin, key, ...(options.fallback ? { fallback: options.fallback } : {}) }, {});
+      clearHandoff();
+      permissionState = "granted";
     }
     const [next, result] = await readTarget({
       origin, key: key || await bannerDevice.pair(origin),
       ...(options.fallback ? { fallback: options.fallback } : {}),
-    }, options.userGesture ? 30000 : undefined);
+    }, Boolean(options.fallback), options.userGesture && permissionState === "prompt" ? 30000 : undefined);
     device = next;
     deviceState = result;
     applied = result.config;
     online = true;
+    if (!localOrigin) permissionState = "granted";
     localConnectError = false;
-    pendingHandoff = null;
+    clearHandoff();
+    needsPairing = false;
     rememberDevice(next, result);
     const keepDraft = localDraftEdited || !sameConfig(startingDraft, draft);
     localDraftEdited = false;
@@ -824,17 +901,13 @@ async function connectDevice(origin, key, options = {}) {
     deviceFeedback.textContent = "";
     if (options.userGesture && settingsDialog?.open) settingsDialog.close();
   } catch (error) {
-    connectError = error instanceof TypeError || error.name === "TimeoutError"
-      ? "Couldn’t reach the banner. Join home Wi-Fi and allow local network access in Chrome."
-      : error.message;
+    if (!localOrigin) permissionState = await bannerDevice.localNetworkPermission();
+    connectError = connectionAdvice(error);
     deviceFeedback.textContent = connectError;
     if (origin === localOrigin && !device) localConnectError = true;
     if ((options.claim && error.status === 403) || error.status === 401) {
-      pendingHandoff = null;
-      if (error.status === 401) {
-        rememberedDevice = null;
-        savePreference("connection", null);
-      }
+      clearHandoff();
+      needsPairing = true;
     }
   } finally {
     connectButton.disabled = false;
@@ -850,10 +923,11 @@ function disconnectDevice() {
   online = true;
   localConnectError = false;
   connectError = "";
+  needsPairing = false;
   waitingForRetry = false;
   writeError = "";
   rememberedDevice = null;
-  pendingHandoff = null;
+  clearHandoff();
   savePreference("connection", null);
   deviceForm.hidden = false;
   deviceSession.hidden = true;
@@ -863,10 +937,12 @@ function disconnectDevice() {
 }
 
 function connectKnownBanner(userGesture) {
-  if (device) return readDevice();
+  if (device && !needsPairing) return readDevice();
   if (localOrigin) return connectDevice(localOrigin);
   if (pendingHandoff) {
-    return connectDevice(pendingHandoff.origin, null, { claim: pendingHandoff.code, userGesture });
+    return connectDevice(pendingHandoff.origin, null, {
+      claim: pendingHandoff.code, fallback: pendingHandoff.fallback, userGesture,
+    });
   }
   if (rememberedDevice) {
     return connectDevice(rememberedDevice.origin, rememberedDevice.key, {
@@ -876,9 +952,16 @@ function connectKnownBanner(userGesture) {
 }
 
 async function pollConnection() {
-  if (device) return readDevice();
-  if (location.protocol === "https:" && (rememberedDevice || pendingHandoff) &&
-      !connectButton.disabled && Date.now() >= nextRetry && await bannerDevice.localNetworkGranted()) {
+  if (device && !needsPairing) return readDevice();
+  if (connectButton.disabled || Date.now() < nextRetry) return;
+  if (localOrigin) return connectKnownBanner(false);
+  if (location.protocol !== "https:" || needsPairing || !(rememberedDevice || pendingHandoff)) return;
+  const permission = await bannerDevice.localNetworkPermission();
+  if (permission !== permissionState) {
+    permissionState = permission;
+    updateEditor();
+  }
+  if (permission === "granted") {
     await connectKnownBanner(false);
   }
 }
@@ -916,13 +999,47 @@ deviceForm.addEventListener("submit", event => {
   connectDevice(origin, key, { userGesture: true });
 });
 settingsButton?.addEventListener("click", openSettings);
+mainConnect?.addEventListener("click", () => {
+  if (localOrigin || (!needsPairing && (device || pendingHandoff || rememberedDevice) && permissionState !== "denied")) {
+    connectKnownBanner(true);
+    return;
+  }
+  if (firstLocalEditor) {
+    const suffix = /^Banner-Setup-([\da-f]{4})$/i.exec(defaultHotspotName)?.[1];
+    const target = device?.origin ?? rememberedDevice?.origin ?? (suffix ? `http://banner-${suffix.toLowerCase()}.local` : null);
+    firstLocalEditor.hidden = !target;
+    if (target) firstLocalEditor.href = target + "/";
+  }
+  openSettings();
+  if (firstConnection && !firstConnection.hidden) firstConnection.scrollIntoView?.({ block: "nearest" });
+});
+firstHotspot?.addEventListener("click", () => {
+  settingsDialog.close();
+  offlineMode?.click();
+});
+wifiRecovery?.addEventListener("click", async () => {
+  if (!device || !online || changingWifi) return;
+  changingWifi = true;
+  updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
+  try {
+    await bannerDevice.wifiRecovery(device, onBannerHotspot);
+    wifiRecoveryFeedback.textContent = onBannerHotspot
+      ? "The banner is trying home Wi-Fi. You can keep using this editor while connected to its hotspot."
+      : "The banner hotspot is open. Join it in Wi-Fi settings, then choose Open Wi-Fi setup.";
+  } catch (error) {
+    wifiRecoveryFeedback.textContent = connectionAdvice(error);
+  } finally {
+    changingWifi = false;
+    updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
+  }
+});
 offlineMode?.addEventListener("click", () => {
   const target = device ?? rememberedDevice;
   const suffix = [target?.origin, target?.fallback]
     .map(origin => /^banner-([\da-f]{4})\.local$/i.exec(originHost(origin)))
     .find(Boolean)?.[1];
   offlineNetworkName.textContent = suffix ? `Banner-Setup-${suffix.toUpperCase()}` : defaultHotspotName;
-  const lanOrigin = preferDirectAddress(target?.origin, target?.fallback);
+  const lanOrigin = target?.origin;
   offlineLanLink.hidden = !lanOrigin;
   if (lanOrigin) offlineLanLink.href = lanOrigin + "/";
   else offlineLanLink.removeAttribute("href");
@@ -1672,14 +1789,11 @@ if (localOrigin) {
   connectDevice(localOrigin);
 } else if (location.protocol === "https:") {
   devicePanel.hidden = false;
-  if (pendingHandoff) {
-    bannerDevice.localNetworkGranted().then(granted => {
-      if (granted) connectKnownBanner(false);
-      else openSettings();
-    });
-  } else {
-    pollConnection();
-  }
+  pollConnection();
 }
 setInterval(pollConnection, 2500);
+window.addEventListener?.("online", pollConnection);
+document.addEventListener?.("visibilitychange", () => {
+  if (!document.hidden) pollConnection();
+});
 window.requestAnimationFrame(animate);

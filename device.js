@@ -192,7 +192,9 @@ const bannerDevice = (() => {
     const params = new URLSearchParams(fragment);
     const origin = address(params.get("banner") ?? "");
     const code = params.get("claim") ?? "";
-    return origin && /^[0-9a-f]{32}$/.test(code) ? { origin, code } : null;
+    const hostname = params.get("host") ?? "";
+    const fallback = /^banner-[0-9a-f]{4}\.local$/i.test(hostname) ? address(hostname) : null;
+    return origin && /^[0-9a-f]{32}$/.test(code) ? { origin, code, fallback } : null;
   }
 
   async function appLink(origin) {
@@ -215,19 +217,23 @@ const bannerDevice = (() => {
     return data.key;
   }
 
-  async function localNetworkGranted() {
-    for (const name of ["local-network", "local-network-access"]) {
-      try {
-        const permission = await globalThis.navigator?.permissions?.query({ name });
-        if (permission) return permission.state === "granted";
-      } catch {}
+  async function localNetworkPermission() {
+    try {
+      return (await globalThis.navigator?.permissions?.query({ name: "local-network" }))?.state ?? "prompt";
+    } catch {
+      return "prompt";
     }
-    return false;
   }
 
   function get(device, timeout) {
     return request(device.origin, "/api/v1/display", { headers: { "X-Banner-Key": device.key } }, timeout)
       .then(checkState);
+  }
+
+  function wifiRecovery(device, onHotspot) {
+    return request(device.origin, onHotspot ? "/api/v1/wifi/reconnect" : "/api/v1/wifi/setup", {
+      method: "POST", headers: { "X-Banner-Key": device.key },
+    });
   }
 
   function put(device, base, config) {
@@ -279,5 +285,5 @@ const bannerDevice = (() => {
     }).then(checkState);
   }
 
-  return { address, fields, isTransition, validKey, handoff, appLink, claim, localNetworkGranted, pair, get, put };
+  return { address, fields, isTransition, validKey, handoff, appLink, claim, localNetworkPermission, wifiRecovery, pair, get, put };
 })();

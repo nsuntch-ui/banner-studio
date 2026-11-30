@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=c37ea9affdec">
+  <link rel="stylesheet" href="styles.css?v=56a8ba6dffd2">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=398de7ed8093"></script>
-  <script defer src="editor.js?v=2a0ddec73a12"></script>
+  <script defer src="device.js?v=072f433e3747"></script>
+  <script defer src="editor.js?v=22b5bf5c8c13"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -38,6 +38,7 @@
           <h1 id="stage-title">Workbench</h1>
           <div class="stage-connection">
             <p id="main-connection-status" class="preview-status main-connection-status" role="status">Preview only</p>
+            <button id="main-connect" class="offline-shortcut" type="button" hidden>Connect banner</button>
             <div id="preview-offline-action" class="offline-action"></div>
           </div>
         </div>
@@ -501,6 +502,11 @@
         </div>
       </div>
 
+      <div id="first-connection" class="device-form" hidden>
+        <p class="hint">On home Wi-Fi, open the banner’s local editor. Choose Settings → Pair the installed app → Open web app there.</p>
+        <a id="first-local-editor" class="ghost settings-link" target="_blank" rel="noopener" hidden>Open local editor</a>
+        <button id="first-hotspot" class="ghost" type="button">Use banner hotspot</button>
+      </div>
       <details id="device-panel" class="device-panel" hidden>
         <summary>Connect banner</summary>
         <form id="device-form" class="device-form">
@@ -530,8 +536,10 @@
 
     <section class="settings-section" aria-labelledby="setup-section-title">
       <h3 id="setup-section-title">Wi-Fi setup</h3>
-      <p class="hint">Join the banner’s <strong>Banner-Setup</strong> Wi-Fi, then open setup.</p>
+      <p class="hint">Open setup after joining the banner’s <strong>Banner-Setup</strong> hotspot. The hotspot starts if the banner can’t join home Wi-Fi.</p>
+      <button id="wifi-recovery" class="ghost" type="button" hidden>Change Wi-Fi</button>
       <a id="setup-launch" class="ghost settings-link" href="http://192.168.77.1/setup" target="_blank" rel="noopener">Open Wi-Fi setup</a>
+      <p id="wifi-recovery-feedback" class="hint" role="status"></p>
     </section>
 
     <details id="simulation" class="simulation settings-section">
