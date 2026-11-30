@@ -164,13 +164,13 @@ const bannerDevice = (() => {
     return state;
   }
 
-  async function request(origin, path, options, timeout = 3500) {
+  async function request(origin, path, options, timeout = 3500, allowConflict = false) {
     const response = await fetch(origin + path, {
       ...options, credentials: "omit", redirect: "error", cache: "no-store",
       targetAddressSpace: "local", signal: AbortSignal.timeout(timeout),
     });
     const data = await response.json().catch(() => null);
-    if (!response.ok && response.status !== 409) {
+    if (!response.ok && !(allowConflict && response.status === 409 && data !== null)) {
       const error = new Error(data?.message || "Check that the ESP32 has the live-control firmware.");
       error.status = response.status;
       throw error;
@@ -282,7 +282,7 @@ const bannerDevice = (() => {
     body.set("revision", base.revision);
     return request(device.origin, "/api/v1/display", {
       method: "PUT", headers: { "X-Banner-Key": device.key }, body,
-    }).then(checkState);
+    }, undefined, true).then(checkState);
   }
 
   return { address, fields, isTransition, validKey, handoff, appLink, claim, localNetworkPermission, wifiRecovery, pair, get, put };

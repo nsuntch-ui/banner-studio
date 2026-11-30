@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=56a8ba6dffd2">
+  <link rel="stylesheet" href="styles.css?v=8cd9cb4846a9">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=072f433e3747"></script>
-  <script defer src="editor.js?v=22b5bf5c8c13"></script>
+  <script defer src="device.js?v=d9d318bdd985"></script>
+  <script defer src="editor.js?v=df3d925a9f0b"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -37,24 +37,59 @@
         <div class="stage-heading">
           <h1 id="stage-title">Workbench</h1>
           <div class="stage-connection">
-            <p id="main-connection-status" class="preview-status main-connection-status" role="status">Preview only</p>
-            <button id="main-connect" class="offline-shortcut" type="button" hidden>Connect banner</button>
-            <div id="preview-offline-action" class="offline-action"></div>
+            <p id="main-connection-status" class="preview-status main-connection-status" data-state="sim">Preview only</p>
+            <p id="connection-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+            <div class="stage-actions">
+              <button id="main-connect" class="offline-shortcut stage-action primary" type="button" hidden>Connect banner</button>
+              <div id="preview-offline-action" class="offline-action"></div>
+              <button id="install-app" class="offline-shortcut stage-action" type="button" hidden>Install on this phone</button>
+            </div>
           </div>
         </div>
         <figure class="preview">
-          <div class="preview-toolbar"><figcaption><b>Banner preview</b><span>64 × 8</span></figcaption><button id="pause" type="button">Pause preview</button></div>
+          <div class="preview-toolbar">
+            <figcaption><b>Banner preview</b><span>64 × 8</span></figcaption>
+            <span id="preview-live-pill" class="preview-sync-pill" aria-hidden="true" hidden></span>
+            <button id="pause" type="button">Pause preview</button>
+          </div>
           <div class="matrix-frame"><canvas id="matrix" width="768" height="96" role="img" aria-label="Simulated 64 by 8 LED display">LED banner preview</canvas></div>
+          <div id="preview-recovery" class="preview-recovery" hidden>
+            <p id="preview-recovery-text" class="preview-recovery-text"></p>
+            <div id="preview-recovery-actions" class="preview-recovery-actions">
+              <button id="preview-apply-draft" class="stage-action primary" type="button" hidden>Apply draft</button>
+              <button id="preview-use-banner" class="ghost stage-action" type="button" hidden>Use banner settings</button>
+              <button id="preview-reconnect" class="stage-action primary" type="button" hidden>Reconnect</button>
+              <button id="preview-allow-access" class="stage-action primary" type="button" hidden>Allow local access</button>
+              <button id="preview-pair-again" class="stage-action primary" type="button" hidden>Pair again</button>
+              <button id="preview-connection-help" class="ghost stage-action" type="button" hidden>Connection help</button>
+              <button id="preview-retry-save" class="ghost stage-action" type="button" hidden>Check save status</button>
+            </div>
+          </div>
         </figure>
+
+        <div id="quick-display-bar" class="quick-display-bar">
+          <button id="quick-power" type="button" class="quick-power-btn" aria-pressed="true">Power: On</button>
+          <div class="quick-brightness-control range-control">
+            <div class="control-label">
+              <label for="quick-brightness">Brightness</label>
+              <output id="quick-brightness-value" for="quick-brightness">78%</output>
+            </div>
+            <input id="quick-brightness" type="range" min="0" max="100" value="78">
+          </div>
+        </div>
 
         <div class="message">
           <div class="control-label"><label for="message">Message</label><output id="count" for="message">8 / 64</output></div>
-          <input id="message" type="text" maxlength="64" value="WELCOME!" autocomplete="off" spellcheck="false" aria-describedby="message-error">
-          <p id="message-error" class="error" hidden>Use letters A–Z, numbers, spaces, or . , ! ? * : -</p>
+          <input id="message" type="text" maxlength="64" value="WELCOME!" autocomplete="off" spellcheck="false" aria-describedby="message-error message-preview-note">
+          <p id="message-error" class="error" aria-live="polite" hidden>Use letters A–Z, numbers, spaces, or . , ! ? * : -</p>
+          <p id="message-preview-note" class="hint" hidden></p>
         </div>
 
         <section class="library" aria-labelledby="library-title">
-          <h2 id="library-title">Effect library</h2>
+          <div class="library-header">
+            <h2 id="library-title">Effect library</h2>
+            <button id="customize-effect-jump" type="button" class="ghost customize-effect-jump">Customize Marquee ↓</button>
+          </div>
           <fieldset class="effect-picker" id="effect-picker">
             <legend class="sr-only">Effect</legend>
             <label><input type="radio" name="effect" value="marquee" checked><span class="effect-card"><span class="effect-sample sample-marquee" aria-hidden="true">HELLO<span> ›</span></span><strong>Marquee</strong><small>Scrolling text</small></span></label>
@@ -67,18 +102,20 @@
             <label><input type="radio" name="effect" value="drop-bounce"><span class="effect-card"><span class="effect-sample sample-drop-bounce" aria-hidden="true"><span>D</span><span>R</span>OP</span><strong>Drop Bounce</strong><small>Falling letters</small></span></label>
             <label><input type="radio" name="effect" value="curtain"><span class="effect-card"><span class="effect-sample sample-curtain" aria-hidden="true"><span>HE</span><span>LLO</span></span><strong>Curtain</strong><small>Sliding halves</small></span></label>
           </fieldset>
+          <p id="effect-capability-note" class="hint capability-note" hidden></p>
         </section>
       </section>
 
       <section class="tuning" aria-labelledby="tuning-title">
         <h2 id="tuning-title">Controls</h2>
         <div class="tuning-nav" aria-label="Control groups">
-          <button type="button" data-panel-button="style" aria-controls="style-controls" aria-pressed="true">Style</button>
-          <button type="button" data-panel-button="motion" aria-controls="motion-controls" aria-pressed="false">Motion</button>
+          <button type="button" data-panel-button="style" aria-controls="style-controls" aria-pressed="true">Effect</button>
+          <button type="button" data-panel-button="motion" aria-controls="motion-controls" aria-pressed="false">Text movement</button>
           <button type="button" data-panel-button="display" aria-controls="display-controls" aria-pressed="false">Display</button>
         </div>
         <section class="control-group" data-group="style">
           <div id="style-controls" class="control-content">
+            <p id="active-effect-heading" class="active-effect-heading" tabindex="-1">Marquee settings</p>
             <div data-effect-panel="marquee" data-scroll-default="18">
               <div id="marquee-color-mode-field" data-choice-label="Color style">
                 <select id="marquee-color-mode" data-setting="colorMode" hidden><option value="solid">Solid</option><option value="rainbow">Rainbow</option></select>
@@ -135,6 +172,7 @@
               </div>
               <div id="typing-shift-field" data-choice-label="Long text shift">
                 <select id="typing-shift" data-setting="typingShift" hidden><option value="snap">Snap</option><option value="smooth">Smooth</option></select>
+                <p id="typing-shift-note" class="hint" hidden></p>
               </div>
             </div>
 
@@ -172,6 +210,7 @@
                   <option value="5">Five</option>
                 </select>
               </div>
+              <p id="multi-color-capability-note" class="hint capability-note" hidden></p>
               <fieldset class="choices">
                 <legend>Palette</legend>
                 <div class="palette-swatches">
@@ -305,6 +344,7 @@
                   <option value="symbols">Symbols</option><option value="hex">Hex</option><option value="digits">Digits</option>
                 </select>
               </div>
+              <p id="cipher-mode-note" class="hint"></p>
               <div id="cipher-timed-controls" class="cipher-timed-controls">
                 <div data-choice-label="Reveal order">
                   <select id="cipher-order" data-setting="cipherOrder" hidden>
@@ -401,10 +441,12 @@
 
         <section class="control-group" data-group="motion" hidden>
           <div id="motion-controls" class="control-content">
+            <p id="motion-static-note" class="hint" hidden></p>
             <div id="scroll-options" class="range-control">
               <div class="control-label"><label for="scroll-speed">Scroll speed</label><output id="scroll-speed-value" for="scroll-speed">18 px/s</output></div>
               <input id="scroll-speed" type="range" min="0" max="50" value="18">
             </div>
+            <p id="scroll-state-hint" class="hint" hidden></p>
             <div id="scroll-direction-field" data-choice-label="Scroll direction">
               <select id="scroll-direction" hidden><option value="left">Left</option><option value="right">Right</option><option value="bounce">Bounce</option></select>
             </div>
@@ -444,108 +486,142 @@
   </main>
   <dialog id="offline-dialog" class="settings-dialog offline-dialog" aria-labelledby="offline-title">
     <header class="settings-header">
-      <h2 id="offline-title">Connect directly</h2>
+      <h2 id="offline-title">Connect via banner hotspot</h2>
       <button id="offline-close" class="ghost" type="button" autofocus>Close</button>
     </header>
     <section class="settings-section">
       <ol class="offline-steps">
-        <li>Open your phone’s Wi‑Fi settings and join <strong id="offline-network-name">Banner-Setup</strong>. If asked, stay connected.</li>
-        <li>Return here and open the banner controls.</li>
+        <li>Open your phone’s Wi‑Fi settings and join <strong id="offline-network-name">Banner-Setup</strong> with your setup card password. If warned “No internet”, stay connected.</li>
+        <li>Return here and choose a destination:</li>
       </ol>
       <div class="offline-links">
-        <a id="offline-direct-link" class="ghost offline-direct-link" href="http://192.168.77.1/" target="_blank" rel="noopener">Open controls</a>
+        <a id="offline-direct-link" class="ghost offline-direct-link" href="http://192.168.77.1/" target="_blank" rel="noopener">Open direct controls</a>
+        <a id="offline-setup-link" class="ghost" href="http://192.168.77.1/setup" target="_blank" rel="noopener">Set up Wi-Fi</a>
         <a id="offline-lan-link" class="offline-lan-link" target="_blank" rel="noopener" hidden>Use home Wi‑Fi instead</a>
       </div>
+      <details class="offline-troubleshoot">
+        <summary>Hotspot not listed?</summary>
+        <p class="hint">Wait 20 seconds after power-on, or hold BOOT on the banner for 3 seconds to open setup Wi‑Fi.</p>
+      </details>
     </section>
   </dialog>
-  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title" data-setup-priority="true">
     <header class="settings-header">
       <h2 id="settings-title">Settings</h2>
       <button id="settings-close" class="ghost" type="button" autofocus>Close</button>
     </header>
 
-    <section class="settings-section" aria-labelledby="appearance-title">
-      <h3 id="appearance-title">Appearance</h3>
-      <div class="fields appearance-fields">
-        <div data-choice-label="Layout">
-          <select id="layout-theme" hidden>
-            <option value="workbench" selected>Workbench</option>
-            <option value="compact">Compact</option>
-            <option value="focus">Focus</option>
-            <option value="console">Console</option>
-          </select>
-        </div>
-        <div data-choice-label="Color scheme">
-          <select id="color-scheme" hidden>
-            <option value="forest">Forest</option>
-            <option value="midnight" selected>Midnight</option>
-            <option value="amber">Amber</option>
-            <option value="light">Light</option>
-          </select>
-        </div>
-      </div>
-    </section>
-
-    <section id="connection-bar" class="settings-section connection-bar" aria-labelledby="connection-title" data-state="sim">
-      <h3 id="connection-title">Banner connection</h3>
-      <div class="connection-summary">
-        <div class="connection-meta">
-          <div class="connection-badges">
-            <span id="mode" class="mode">Simulator</span>
-            <span id="connection-source" class="connection-source">Browser only</span>
+    <div class="settings-body">
+      <section class="settings-section settings-appearance" aria-labelledby="appearance-title" data-settings-section="appearance">
+        <h3 id="appearance-title">Appearance</h3>
+        <div class="fields appearance-fields">
+          <div data-choice-label="Layout">
+            <select id="layout-theme" hidden>
+              <option value="workbench" selected>Workbench</option>
+              <option value="compact">Compact</option>
+              <option value="focus">Focus</option>
+              <option value="console">Console</option>
+            </select>
           </div>
-          <p id="status" class="status" role="status" data-state="sim">Simulation only — no banner connected</p>
-        </div>
-        <div class="connection-actions">
-          <button id="retry" class="ghost" type="button" hidden>Apply draft</button>
-          <button id="reconnect" class="ghost" type="button" hidden>Reconnect</button>
-        </div>
-      </div>
-
-      <div id="first-connection" class="device-form" hidden>
-        <p class="hint">On home Wi-Fi, open the banner’s local editor. Choose Settings → Pair the installed app → Open web app there.</p>
-        <a id="first-local-editor" class="ghost settings-link" target="_blank" rel="noopener" hidden>Open local editor</a>
-        <button id="first-hotspot" class="ghost" type="button">Use banner hotspot</button>
-      </div>
-      <details id="device-panel" class="device-panel" hidden>
-        <summary>Connect banner</summary>
-        <form id="device-form" class="device-form">
-          <p class="hint">For manual pairing, use the address and pairing code from the local editor.</p>
-          <div class="fields device-fields">
-            <label class="field">Banner address<input id="device-address" type="text" inputmode="url" autocomplete="off" spellcheck="false" required></label>
-            <label class="field">Pairing code<input id="device-key" type="password" maxlength="16" autocomplete="off" required></label>
+          <p id="layout-description" class="hint"></p>
+          <div data-choice-label="Color scheme">
+            <select id="color-scheme" hidden>
+              <option value="forest" data-swatch="#0e120f,#aeef87">Forest</option>
+              <option value="midnight" data-swatch="#11151e,#c0b0ff" selected>Midnight</option>
+              <option value="amber" data-swatch="#17110f,#ffbd82">Amber</option>
+              <option value="light" data-swatch="#f5f6f2,#176744">Light</option>
+            </select>
           </div>
-          <button id="connect-device" class="ghost" type="submit">Connect</button>
-        </form>
-        <div id="local-pairing" class="device-form" hidden>
-          <button id="local-app-link" class="ghost" type="button">Open web app</button>
-          <details class="pairing-manual">
-            <summary>Pair with a code</summary>
-            <div class="device-form">
-              <button id="show-pairing" class="ghost" type="button">Show pairing code</button>
-              <label id="pairing-field" class="field" hidden>Pairing code<input id="pairing-code" type="text" readonly></label>
+          <p class="hint">Layout and color scheme save per site address — the hosted app and direct banner page remember them separately.</p>
+        </div>
+      </section>
+
+      <section id="connection-bar" class="settings-section connection-bar settings-connection" aria-labelledby="connection-title" data-state="sim" data-settings-section="connection">
+        <h3 id="connection-title">Banner connection</h3>
+        <div class="connection-summary">
+          <div class="connection-meta">
+            <div class="connection-badges">
+              <span id="mode" class="mode">Simulator</span>
+              <span id="connection-source" class="connection-source">Browser only</span>
             </div>
-          </details>
+            <p id="status" class="status" role="status" data-state="sim">Simulation only — no banner connected</p>
+          </div>
+          <div class="connection-actions">
+            <button id="retry" class="ghost" type="button" hidden>Apply draft</button>
+            <button id="settings-use-banner" class="ghost" type="button" hidden>Use banner settings</button>
+            <button id="reconnect" class="ghost" type="button" hidden>Reconnect</button>
+            <button id="settings-install-app" class="ghost" type="button" hidden>Install on this phone</button>
+          </div>
         </div>
-        <div id="device-session" class="device-form" hidden>
-          <button id="disconnect-device" class="ghost" type="button">Forget banner</button>
+
+        <div id="permission-help" class="device-form permission-help" hidden>
+          <p class="hint">Local network access is blocked. Tap Chrome’s address bar site settings → Permissions → allow Local network access, then tap Reconnect.</p>
         </div>
-        <p id="device-feedback" class="hint device-feedback" role="status"></p>
+
+        <div id="first-connection" class="device-form" hidden>
+          <p id="first-connection-error" class="error" role="status" hidden></p>
+          <div id="connect-path-picker" class="connect-path-picker" role="group" aria-label="Connection path">
+            <button id="connect-path-home" class="ghost path-tab" type="button" aria-pressed="true">Already on home Wi-Fi</button>
+            <button id="connect-path-setup" class="ghost path-tab" type="button" aria-pressed="false">Set up a banner</button>
+          </div>
+          <div id="connect-home-step" class="connect-step">
+            <p id="connect-home-copy" class="hint">Open the banner’s local editor on home Wi‑Fi once, then choose Open web app to pair this phone.</p>
+            <a id="first-local-editor" class="ghost settings-link primary-action" target="_blank" rel="noopener" hidden>Open local editor</a>
+            <p id="first-local-hint" class="hint" hidden></p>
+          </div>
+          <div id="connect-setup-step" class="connect-step" hidden>
+            <p class="hint">Join the banner’s protected hotspot (password on your setup card), then choose what to do:</p>
+            <button id="first-hotspot" class="ghost primary-action" type="button">Open hotspot guide</button>
+            <details id="missing-hotspot-help" class="missing-hotspot-help">
+              <summary>Don’t see Banner-Setup-XXXX?</summary>
+              <ol class="offline-steps">
+                <li>Power on the banner and wait up to 20 seconds.</li>
+                <li>If already paired on another device, open Settings → Wi‑Fi setup → Change Wi‑Fi.</li>
+                <li>Or hold BOOT on the ESP32 controller for 3 seconds while running to open the 3‑minute setup hotspot.</li>
+              </ol>
+            </details>
+          </div>
+        </div>
+        <details id="device-panel" class="device-panel" hidden>
+          <summary>Connect banner</summary>
+          <form id="device-form" class="device-form">
+            <p class="hint">For manual pairing, use the address and pairing code from the local editor.</p>
+            <div class="fields device-fields">
+              <label class="field">Banner address<input id="device-address" type="text" inputmode="url" autocomplete="off" spellcheck="false" required></label>
+              <label class="field">Pairing code<input id="device-key" type="password" maxlength="16" autocomplete="off" required></label>
+            </div>
+            <button id="connect-device" class="ghost" type="submit">Connect</button>
+          </form>
+          <div id="local-pairing" class="device-form" hidden>
+            <button id="local-app-link" class="ghost" type="button">Open web app</button>
+            <details class="pairing-manual">
+              <summary>Pair with a code</summary>
+              <div class="device-form">
+                <button id="show-pairing" class="ghost" type="button">Show pairing code</button>
+                <label id="pairing-field" class="field" hidden>Pairing code<input id="pairing-code" type="text" readonly></label>
+              </div>
+            </details>
+          </div>
+          <div id="device-session" class="device-form" hidden>
+            <button id="disconnect-device" class="ghost" type="button">Forget banner</button>
+          </div>
+          <p id="device-feedback" class="hint device-feedback" role="status"></p>
+        </details>
+      </section>
+
+      <section class="settings-section settings-wifi" aria-labelledby="setup-section-title" data-settings-section="wifi">
+        <h3 id="setup-section-title">Wi-Fi setup</h3>
+        <p class="hint">Open setup after joining the banner’s <strong>Banner-Setup</strong> hotspot. The hotspot starts if the banner can’t join home Wi-Fi.</p>
+        <button id="wifi-recovery" class="ghost" type="button" hidden>Change Wi-Fi</button>
+        <a id="setup-launch" class="ghost settings-link" href="http://192.168.77.1/setup" target="_blank" rel="noopener">Open Wi-Fi setup</a>
+        <p id="wifi-recovery-feedback" class="hint" role="status"></p>
+      </section>
+
+      <details id="simulation" class="simulation settings-section settings-simulation" data-settings-section="simulation">
+        <summary>Test connection behavior</summary>
+        <div class="simulation-body"><p class="hint">Disconnect and make an edit to see how the app keeps your draft.</p><button id="connection" class="ghost" type="button">Simulate disconnect</button></div>
       </details>
-    </section>
-
-    <section class="settings-section" aria-labelledby="setup-section-title">
-      <h3 id="setup-section-title">Wi-Fi setup</h3>
-      <p class="hint">Open setup after joining the banner’s <strong>Banner-Setup</strong> hotspot. The hotspot starts if the banner can’t join home Wi-Fi.</p>
-      <button id="wifi-recovery" class="ghost" type="button" hidden>Change Wi-Fi</button>
-      <a id="setup-launch" class="ghost settings-link" href="http://192.168.77.1/setup" target="_blank" rel="noopener">Open Wi-Fi setup</a>
-      <p id="wifi-recovery-feedback" class="hint" role="status"></p>
-    </section>
-
-    <details id="simulation" class="simulation settings-section">
-      <summary>Test connection behavior</summary>
-      <div class="simulation-body"><p class="hint">Disconnect and make an edit to see how the app keeps your draft.</p><button id="connection" class="ghost" type="button">Simulate disconnect</button></div>
-    </details>
+    </div>
   </dialog>
 </body>
 </html>
