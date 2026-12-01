@@ -138,7 +138,7 @@ const layoutDescription = document.querySelector("#layout-description");
 const colorScheme = document.querySelector("#color-scheme");
 const localAppLink = document.querySelector("#local-app-link");
 const offlineMode = document.querySelector("#offline-mode");
-const headerOfflineAction = document.querySelector("#header-offline-action");
+const settingsDirectAction = document.querySelector("#settings-direct-action");
 const previewOfflineAction = document.querySelector("#preview-offline-action");
 const offlineDialog = document.querySelector("#offline-dialog");
 const offlineClose = document.querySelector("#offline-close");
@@ -709,12 +709,17 @@ function updateStatus(valid, dirty) {
   const target = pendingHandoff ?? rememberedDevice;
   const hosted = location.protocol === "https:";
   const disconnected = !device || !online;
+  if (mainConnectionStatus) {
+    const connectionState = disconnected ? "disconnected" : onBannerHotspot ? "direct" : "wifi";
+    const connectionLabel = disconnected ? "Disconnected" : onBannerHotspot
+      ? "Connected directly to Banner" : "Connected over Wi-Fi";
+    mainConnectionStatus.dataset.state = connectionState;
+    if (mainConnectionStatus.textContent !== connectionLabel) mainConnectionStatus.textContent = connectionLabel;
+  }
   if (offlineMode) {
-    const dock = disconnected ? previewOfflineAction : headerOfflineAction;
+    const dock = disconnected ? previewOfflineAction : settingsDirectAction;
     if (dock && offlineMode.parentElement !== dock) dock.append?.(offlineMode);
-    const action = disconnected ? "Open offline mode" : "Offline mode";
-    if (offlineMode.textContent !== action) offlineMode.textContent = action;
-    offlineMode.hidden = location.protocol !== "https:";
+    offlineMode.hidden = !hosted;
   }
   const host = originHost(device?.origin ?? localOrigin ?? target?.origin);
   let sourceLabel = !online ? "Offline simulation" : location.protocol === "https:" ? "Web app · Not connected" : "Browser only";
@@ -777,7 +782,6 @@ function updateStatus(valid, dirty) {
   if (connectionSource && connectionSource.textContent !== sourceLabel) connectionSource.textContent = sourceLabel;
   if (status.textContent !== label) status.textContent = label;
 
-  let brief = "";
   let badgeState = "sim";
   let pillText = "";
   let recoveryText = "";
@@ -793,51 +797,34 @@ function updateStatus(valid, dirty) {
   const appliedSummary = formatAppliedSummary(deviceState?.config ?? applied);
 
   if (disconnected && needsPairing) {
-    brief = "Pairing needed";
     badgeState = "error";
-    pillText = "Pair again";
     recoveryText = "Pairing expired or reset. Open a new link from the banner’s local editor.";
     showPairAgain = true;
     announceKey = "pairing";
     announceMessage = "Pairing needed";
   } else if (disconnected && hosted && target && permissionState === "denied") {
-    brief = "Local network access blocked";
     badgeState = "blocked";
-    pillText = "Access blocked";
     recoveryText = "Chrome blocked local network access. Allow it in site settings, then reconnect.";
     showConnectionHelp = true;
     showReconnect = true;
     announceKey = "blocked";
     announceMessage = "Local network access blocked";
   } else if (connectButton.disabled || (reading && !online)) {
-    brief = "Looking for banner…";
     badgeState = "sending";
     pillText = "Connecting…";
   } else if (!online || localConnectError || connectError) {
     if (device || localOrigin || target || connectError) {
-      brief = "Banner offline";
       badgeState = "offline";
-      pillText = "Offline";
       recoveryText = `${host ? `Banner offline (${host})` : "Banner offline"} · Draft kept while open.`;
       showReconnect = true;
       announceKey = "offline";
       announceMessage = "Banner offline — draft kept";
-    } else {
-      brief = "Preview offline";
-      badgeState = "offline";
-      pillText = "Offline";
     }
   } else if (disconnected && hosted && target && permissionState === "prompt") {
-    brief = "Allow local access to connect";
     badgeState = "draft";
-    pillText = "Access needed";
     recoveryText = "Allow Chrome local network access when prompted to connect.";
     showAllowAccess = true;
-  } else if (!device) {
-    brief = "Preview only";
-    badgeState = "sim";
-  } else if (waitingForRetry) {
-    brief = draftDecisionReason === "conflict" ? "Banner changed · draft not sent" : "Draft not sent";
+  } else if (device && waitingForRetry) {
     badgeState = "draft";
     pillText = "Draft not sent";
     if (!valid) {
@@ -862,45 +849,31 @@ function updateStatus(valid, dirty) {
     if (draftCompatibility) recoveryText += ` ${draftCompatibility.notice}`;
     showApplyDraft = dirty;
     showUseBanner = true;
-  } else if (!valid) {
-    brief = "Fix message to send";
+  } else if (device && !valid) {
     badgeState = "error";
     pillText = "Not sent";
-  } else if (!supportsDraft(draft)) {
-    brief = "Firmware update needed";
+  } else if (device && !supportsDraft(draft)) {
     badgeState = "draft";
     pillText = "Not supported";
     recoveryText = `Connected firmware doesn’t support ${unsupportedFeatureLabel(draft)}. Choose a supported option or use the banner’s settings (${appliedSummary}).`;
     showUseBanner = true;
     announceKey = "unsupported";
     announceMessage = "These settings require newer banner firmware";
-  } else if (dirty || applying) {
-    brief = "Sending…";
+  } else if (device && (dirty || applying)) {
     badgeState = "sending";
     pillText = "Sending…";
-  } else if (deviceState.save === "failed") {
-    brief = "Could not save to banner";
+  } else if (deviceState?.save === "failed") {
     badgeState = "error";
     pillText = "Save failed";
     recoveryText = "Live on banner, but settings didn’t save for restart. Retrying…";
     showRetrySave = true;
     announceKey = "save-failed";
     announceMessage = "Could not save settings to banner";
-  } else if (deviceState.save === "pending") {
-    brief = "Live · saving…";
+  } else if (deviceState?.save === "pending") {
     badgeState = "saving";
     pillText = "Saving…";
-  } else {
-    brief = localOrigin ? "Live · offline-capable" : "Live · saved";
-    badgeState = "saved";
-    pillText = "Saved";
   }
 
-  if (mainConnectionStatus) {
-    mainConnectionStatus.dataset.state = badgeState;
-    mainConnectionStatus.hidden = !brief;
-    if (mainConnectionStatus.textContent !== brief) mainConnectionStatus.textContent = brief;
-  }
   if (previewLivePill) {
     previewLivePill.dataset.state = badgeState;
     previewLivePill.hidden = !pillText;
@@ -1726,6 +1699,7 @@ offlineMode?.addEventListener("click", () => {
     offlineLanLink.href = device.origin + "/";
     offlineLanLink.click();
   } else {
+    if (settingsDialog?.open) settingsDialog.close();
     openOfflineGuide();
   }
 });
