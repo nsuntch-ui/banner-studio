@@ -53,6 +53,10 @@ const wifiSettings = document.querySelector("#settings-wifi");
 const permissionHelp = document.querySelector("#permission-help");
 const wifiRecovery = document.querySelector("#wifi-recovery");
 const wifiRecoveryFeedback = document.querySelector("#wifi-recovery-feedback");
+const wifiForget = document.querySelector("#wifi-forget");
+const wifiForgetConfirmation = document.querySelector("#wifi-forget-confirmation");
+const wifiForgetCancel = document.querySelector("#wifi-forget-cancel");
+const wifiForgetConfirm = document.querySelector("#wifi-forget-confirm");
 const connectionBar = document.querySelector("#connection-bar");
 const connectionSource = document.querySelector("#connection-source");
 const connection = document.querySelector("#connection");
@@ -991,6 +995,13 @@ function updateStatus(valid, dirty) {
     wifiRecovery.disabled = changingWifi;
     wifiRecovery.textContent = onBannerHotspot ? "Retry home Wi-Fi" : "Change Wi-Fi";
   }
+  if (wifiForget) {
+    const available = online && deviceState?.features?.includes("wifi-forget");
+    wifiForget.hidden = !available;
+    wifiForget.disabled = changingWifi;
+    wifiForgetConfirm.disabled = changingWifi || !available;
+    if (!available) setWifiForgetConfirmation(false);
+  }
   retry.hidden = !online || !waitingForRetry;
   retry.disabled = !valid || !supportsDraft(draft);
   if (settingsUseBanner) settingsUseBanner.hidden = !online || !waitingForRetry || !deviceState;
@@ -1661,6 +1672,40 @@ wifiRecovery?.addEventListener("click", async () => {
     updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
   }
 });
+
+function setWifiForgetConfirmation(open) {
+  wifiForgetConfirmation.hidden = !open;
+  wifiForget.setAttribute("aria-expanded", String(open));
+}
+
+wifiForget?.addEventListener("click", () => {
+  setWifiForgetConfirmation(true);
+  wifiForgetCancel.focus();
+});
+wifiForgetCancel?.addEventListener("click", () => {
+  setWifiForgetConfirmation(false);
+  wifiForget.focus();
+});
+wifiForgetConfirm?.addEventListener("click", async () => {
+  if (!device || !online || changingWifi) return;
+  const hotspot = bannerHotspotName();
+  changingWifi = true;
+  wifiRecoveryFeedback.textContent = "Clearing the banner’s saved Wi-Fi…";
+  updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
+  try {
+    await bannerDevice.forgetWiFi(device);
+    setWifiForgetConfirmation(false);
+    document.querySelector("#setup-launch")?.focus();
+    wifiRecoveryFeedback.textContent = `Home Wi-Fi cleared. Join ${hotspot}, then choose Open Wi-Fi setup.`;
+    online = false;
+  } catch (error) {
+    wifiRecoveryFeedback.textContent = connectionAdvice(error);
+  } finally {
+    changingWifi = false;
+    updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
+  }
+});
+
 function bannerHotspotName() {
   const suffix = /^banner-([\da-f]{4})\.local$/i.exec(originHost(bannerHostname()))?.[1];
   return suffix ? `Banner-Setup-${suffix.toUpperCase()}` : defaultHotspotName;

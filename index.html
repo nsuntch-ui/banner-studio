@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=40cbc54c68ee">
+  <link rel="stylesheet" href="styles.css?v=9e8e0915be67">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=d9d318bdd985"></script>
-  <script defer src="editor.js?v=307e258eac2a"></script>
+  <script defer src="device.js?v=78413bd9423a"></script>
+  <script defer src="editor.js?v=d06bbf8235bd"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -595,6 +595,12 @@
         <p class="hint">Open setup after joining the banner’s <strong>Banner-Setup</strong> hotspot. The hotspot starts if the banner can’t join home Wi-Fi.</p>
         <button id="wifi-recovery" class="ghost" type="button" hidden>Change Wi-Fi</button>
         <a id="setup-launch" class="ghost settings-link" href="http://192.168.77.1/setup" target="_blank" rel="noopener">Open Wi-Fi setup</a>
+        <button id="wifi-forget" class="ghost" type="button" aria-controls="wifi-forget-confirmation" aria-expanded="false" hidden>Forget home Wi-Fi</button>
+        <div id="wifi-forget-confirmation" class="wifi-forget-confirmation" hidden>
+          <p class="hint" id="wifi-forget-description">The banner will remove its saved network and restart into setup. Your display settings and setup password will stay saved.</p>
+          <button id="wifi-forget-cancel" class="ghost" type="button">Cancel</button>
+          <button id="wifi-forget-confirm" class="ghost" type="button" aria-describedby="wifi-forget-description">Forget Wi-Fi and restart</button>
+        </div>
         <p id="wifi-recovery-feedback" class="hint" role="status"></p>
       </section>
 

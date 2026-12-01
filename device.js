@@ -236,6 +236,12 @@ const bannerDevice = (() => {
     });
   }
 
+  function forgetWiFi(device) {
+    return request(device.origin, "/api/v1/wifi/forget", {
+      method: "POST", headers: { "X-Banner-Key": device.key },
+    });
+  }
+
   function put(device, base, config) {
     const body = fields(config);
     if (base.config.allCaps === undefined) body.delete("allCaps");
@@ -285,5 +291,5 @@ const bannerDevice = (() => {
     }, undefined, true).then(checkState);
   }
 
-  return { address, fields, isTransition, validKey, handoff, appLink, claim, localNetworkPermission, wifiRecovery, pair, get, put };
+  return { address, fields, isTransition, validKey, handoff, appLink, claim, localNetworkPermission, wifiRecovery, forgetWiFi, pair, get, put };
 })();

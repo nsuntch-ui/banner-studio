@@ -912,6 +912,9 @@ input { accent-color: var(--accent); }
 }
 .primary-action:hover:not(:disabled) { border-color: var(--accent); }
 .missing-hotspot-help, .offline-troubleshoot { width: 100%; margin-top: .35rem; }
+.wifi-forget-confirmation { margin-top: .65rem; padding: .7rem; border: 1px solid var(--line); border-radius: .65rem; }
+.wifi-forget-confirmation button { margin-top: .55rem; }
+#wifi-forget-confirm { color: var(--error); }
 .permission-help {
   width: 100%;
   padding: .65rem .78rem;
