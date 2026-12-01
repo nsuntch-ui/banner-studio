@@ -47,7 +47,9 @@ const connectHomeCopy = document.querySelector("#connect-home-copy");
 const firstLocalEditor = document.querySelector("#first-local-editor");
 const firstLocalHostname = document.querySelector("#first-local-hostname");
 const connectSetupStep = document.querySelector("#connect-setup-step");
-const firstHotspot = document.querySelector("#first-hotspot");
+const connectHotspotName = document.querySelector("#connect-hotspot-name");
+const connectionSummary = document.querySelector("#connection-summary");
+const wifiSettings = document.querySelector("#settings-wifi");
 const permissionHelp = document.querySelector("#permission-help");
 const wifiRecovery = document.querySelector("#wifi-recovery");
 const wifiRecoveryFeedback = document.querySelector("#wifi-recovery-feedback");
@@ -433,10 +435,13 @@ function updateSettingsOrder(setupFirst) {
 
 function setConnectPath(path) {
   const home = path !== "setup";
-  connectPathHome?.setAttribute?.("aria-pressed", String(home));
-  connectPathSetup?.setAttribute?.("aria-pressed", String(!home));
   if (connectHomeStep) connectHomeStep.hidden = !home;
   if (connectSetupStep) connectSetupStep.hidden = home;
+  if (settingsDialog?.open) {
+    const nextAction = home && !firstLocalEditor?.hidden ? firstLocalEditor
+      : home ? connectPathSetup : document.querySelector("#first-setup-link");
+    nextAction?.focus?.();
+  }
 }
 
 function openSettings() {
@@ -961,6 +966,9 @@ function updateStatus(valid, dirty) {
   if (firstConnection) {
     const showFirst = hosted && (needsPairing || !Boolean(device || target));
     firstConnection.hidden = !showFirst;
+    if (connectionSummary) connectionSummary.hidden = showFirst;
+    if (wifiSettings) wifiSettings.hidden = showFirst;
+    if (connectHotspotName && showFirst) connectHotspotName.textContent = bannerHotspotName();
     if (firstConnectionError) {
       const pairingNotice = showFirst && (claimError || needsPairing)
         ? (claimError || "Pairing expired or was reset. Open the banner’s local editor to create a new link.")
@@ -1637,10 +1645,6 @@ settingsInstallApp?.addEventListener("click", promptInstall);
 for (const link of [firstLocalEditor, firstLocalHostname]) {
   link?.addEventListener("click", () => settingsDialog.close());
 }
-firstHotspot?.addEventListener("click", () => {
-  settingsDialog.close();
-  openOfflineGuide(true);
-});
 wifiRecovery?.addEventListener("click", async () => {
   if (!device || !online || changingWifi) return;
   changingWifi = true;
@@ -1657,10 +1661,14 @@ wifiRecovery?.addEventListener("click", async () => {
     updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
   }
 });
-function openOfflineGuide(hotspotOnly = false) {
+function bannerHotspotName() {
   const suffix = /^banner-([\da-f]{4})\.local$/i.exec(originHost(bannerHostname()))?.[1];
-  offlineNetworkName.textContent = suffix ? `Banner-Setup-${suffix.toUpperCase()}` : defaultHotspotName;
-  const lanOrigin = hotspotOnly ? null : homeBannerOrigin() ?? bannerHostname();
+  return suffix ? `Banner-Setup-${suffix.toUpperCase()}` : defaultHotspotName;
+}
+
+function openOfflineGuide() {
+  offlineNetworkName.textContent = bannerHotspotName();
+  const lanOrigin = homeBannerOrigin() ?? bannerHostname();
   if (offlineLanSection) offlineLanSection.hidden = !lanOrigin;
   offlineLanLink.hidden = !lanOrigin;
   if (lanOrigin) offlineLanLink.href = lanOrigin + "/";

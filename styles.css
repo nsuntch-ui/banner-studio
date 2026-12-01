@@ -901,15 +901,9 @@ input { accent-color: var(--accent); }
 .device-form input { font: inherit; padding: 0 .65rem; }
 .device-feedback:not(:empty) { margin-top: .65rem; }
 .pairing-manual { width: 100%; }
-.connect-path-picker { display: flex; flex-wrap: wrap; gap: .45rem; width: 100%; }
-.path-tab { flex: 1 1 10rem; }
-.path-tab[aria-pressed="true"] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-text);
-  font-weight: 650;
-}
 .connect-step { display: grid; justify-items: start; gap: .55rem; width: 100%; }
+.connect-step h4 { margin: 0; font-size: 1rem; font-weight: 600; }
+.connect-step h4 strong { color: var(--accent); overflow-wrap: anywhere; }
 .primary-action {
   border-color: var(--highlight-border);
   background: var(--accent-soft);
