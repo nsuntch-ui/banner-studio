@@ -11,6 +11,7 @@ const messageError = document.querySelector("#message-error");
 const brightness = document.querySelector("#brightness");
 const allCaps = document.querySelector("#all-caps");
 const allCapsOption = document.querySelector("#all-caps-option");
+const displayCapsLabel = document.querySelector("#display-caps-label");
 const enabled = document.querySelector("#enabled");
 const canvas = document.querySelector("#matrix");
 const context = canvas.getContext("2d");
@@ -18,19 +19,15 @@ const previewEl = document.querySelector(".preview");
 const status = document.querySelector("#status");
 const mainConnectionStatus = document.querySelector("#main-connection-status");
 const connectionAnnouncer = document.querySelector("#connection-announcer");
-const mainConnect = document.querySelector("#main-connect");
 const installApp = document.querySelector("#install-app");
 const previewLivePill = document.querySelector("#preview-live-pill");
 const previewRecovery = document.querySelector("#preview-recovery");
 const previewRecoveryText = document.querySelector("#preview-recovery-text");
 const previewApplyDraft = document.querySelector("#preview-apply-draft");
 const previewUseBanner = document.querySelector("#preview-use-banner");
-const previewReconnect = document.querySelector("#preview-reconnect");
-const previewAllowAccess = document.querySelector("#preview-allow-access");
-const previewPairAgain = document.querySelector("#preview-pair-again");
-const previewConnectionHelp = document.querySelector("#preview-connection-help");
 const previewRetrySave = document.querySelector("#preview-retry-save");
 const quickPower = document.querySelector("#quick-power");
+const quickCaps = document.querySelector("#quick-caps");
 const quickBrightness = document.querySelector("#quick-brightness");
 const quickBrightnessValue = document.querySelector("#quick-brightness-value");
 const messagePreviewNote = document.querySelector("#message-preview-note");
@@ -138,8 +135,6 @@ const layoutDescription = document.querySelector("#layout-description");
 const colorScheme = document.querySelector("#color-scheme");
 const localAppLink = document.querySelector("#local-app-link");
 const offlineMode = document.querySelector("#offline-mode");
-const settingsDirectAction = document.querySelector("#settings-direct-action");
-const previewOfflineAction = document.querySelector("#preview-offline-action");
 const offlineDialog = document.querySelector("#offline-dialog");
 const offlineClose = document.querySelector("#offline-close");
 const offlineNetworkName = document.querySelector("#offline-network-name");
@@ -458,8 +453,8 @@ function openGuidedConnect() {
   if (permissionState === "denied" && permissionHelp && !permissionHelp.hidden) {
     permissionHelp.scrollIntoView?.({ block: "nearest" });
     if (reconnect && !reconnect.hidden) reconnect.focus?.({ preventScroll: true });
-  } else if (firstConnection && !firstConnection.hidden) {
-    firstConnection.scrollIntoView?.({ block: "nearest" });
+  } else {
+    connectionBar?.scrollIntoView?.({ block: "nearest" });
   }
 }
 
@@ -716,11 +711,7 @@ function updateStatus(valid, dirty) {
     mainConnectionStatus.dataset.state = connectionState;
     if (mainConnectionStatus.textContent !== connectionLabel) mainConnectionStatus.textContent = connectionLabel;
   }
-  if (offlineMode) {
-    const dock = disconnected ? previewOfflineAction : settingsDirectAction;
-    if (dock && offlineMode.parentElement !== dock) dock.append?.(offlineMode);
-    offlineMode.hidden = !hosted;
-  }
+  if (offlineMode) offlineMode.hidden = !hosted;
   const host = originHost(device?.origin ?? localOrigin ?? target?.origin);
   let sourceLabel = !online ? "Offline simulation" : location.protocol === "https:" ? "Web app · Not connected" : "Browser only";
   let label = "Simulation only — no banner connected";
@@ -787,44 +778,23 @@ function updateStatus(valid, dirty) {
   let recoveryText = "";
   let showApplyDraft = false;
   let showUseBanner = false;
-  let showReconnect = false;
-  let showAllowAccess = false;
-  let showPairAgain = false;
-  let showConnectionHelp = false;
   let showRetrySave = false;
   let announceKey = "";
   let announceMessage = "";
   const appliedSummary = formatAppliedSummary(deviceState?.config ?? applied);
 
-  if (disconnected && needsPairing) {
-    badgeState = "error";
-    recoveryText = "Pairing expired or reset. Open a new link from the banner’s local editor.";
-    showPairAgain = true;
-    announceKey = "pairing";
-    announceMessage = "Pairing needed";
-  } else if (disconnected && hosted && target && permissionState === "denied") {
-    badgeState = "blocked";
-    recoveryText = "Chrome blocked local network access. Allow it in site settings, then reconnect.";
-    showConnectionHelp = true;
-    showReconnect = true;
-    announceKey = "blocked";
-    announceMessage = "Local network access blocked";
-  } else if (connectButton.disabled || (reading && !online)) {
-    badgeState = "sending";
-    pillText = "Connecting…";
-  } else if (!online || localConnectError || connectError) {
-    if (device || localOrigin || target || connectError) {
-      badgeState = "offline";
-      recoveryText = `${host ? `Banner offline (${host})` : "Banner offline"} · Draft kept while open.`;
-      showReconnect = true;
+  if (disconnected) {
+    if (needsPairing) {
+      announceKey = "pairing";
+      announceMessage = "Pairing needed";
+    } else if (hosted && target && permissionState === "denied") {
+      announceKey = "blocked";
+      announceMessage = "Local network access blocked";
+    } else if (!online || localConnectError || connectError) {
       announceKey = "offline";
-      announceMessage = "Banner offline — draft kept";
+      announceMessage = device && dirty ? "Banner disconnected. Your draft is still open." : "Banner disconnected";
     }
-  } else if (disconnected && hosted && target && permissionState === "prompt") {
-    badgeState = "draft";
-    recoveryText = "Allow Chrome local network access when prompted to connect.";
-    showAllowAccess = true;
-  } else if (device && waitingForRetry) {
+  } else if (waitingForRetry) {
     badgeState = "draft";
     pillText = "Draft not sent";
     if (!valid) {
@@ -889,16 +859,6 @@ function updateStatus(valid, dirty) {
       previewApplyDraft.disabled = !valid || !supportsDraft(draft) || applying || reading;
     }
     if (previewUseBanner) previewUseBanner.hidden = !showUseBanner;
-    if (previewReconnect) {
-      previewReconnect.hidden = !showReconnect;
-      previewReconnect.disabled = reading || connectButton.disabled;
-    }
-    if (previewAllowAccess) {
-      previewAllowAccess.hidden = !showAllowAccess;
-      previewAllowAccess.disabled = reading || connectButton.disabled;
-    }
-    if (previewPairAgain) previewPairAgain.hidden = !showPairAgain;
-    if (previewConnectionHelp) previewConnectionHelp.hidden = !showConnectionHelp;
     if (previewRetrySave) {
       previewRetrySave.hidden = !showRetrySave;
       previewRetrySave.disabled = reading || applying;
@@ -914,13 +874,6 @@ function updateStatus(valid, dirty) {
   if (announceKey && announceKey !== lastStatusAnnounceKey) announceConnection(announceMessage);
   lastStatusAnnounceKey = announceKey;
 
-  if (mainConnect) {
-    mainConnect.hidden = !disconnected || (!hosted && !localOrigin);
-    mainConnect.disabled = connectButton.disabled || reading;
-    mainConnect.textContent = needsPairing ? "Pair again" : hosted && target && permissionState !== "granted"
-      ? permissionState === "denied" ? "Connection help" : "Allow local access"
-      : target || localOrigin || device ? "Reconnect" : "Connect banner";
-  }
   const canInstall = hosted && connectedOnline && Boolean(deferredInstallPrompt) && !isStandaloneMode();
   if (installApp) installApp.hidden = !canInstall;
   if (settingsInstallApp) settingsInstallApp.hidden = !canInstall;
@@ -979,9 +932,10 @@ function updateStatus(valid, dirty) {
   retry.disabled = !valid || !supportsDraft(draft);
   if (settingsUseBanner) settingsUseBanner.hidden = !online || !waitingForRetry || !deviceState;
   if (reconnect) {
-    reconnect.hidden = device ? online : !target && !localConnectError;
+    reconnect.hidden = !disconnected || (!device && !target && !localOrigin) || Boolean(needsPairing && !localOrigin);
     reconnect.disabled = reading || connectButton.disabled;
-    reconnect.textContent = pendingHandoff ? "Connect" : "Reconnect";
+    reconnect.textContent = hosted && target && permissionState === "prompt"
+      ? "Allow local access" : pendingHandoff ? "Connect" : "Reconnect";
   }
   if (localAppLink) localAppLink.disabled = !localOrigin || !device || !online || openingApp;
   if (localOrigin) showPairing.disabled = !device || !online;
@@ -1073,6 +1027,13 @@ function updateEditor(checkDraftCompatibility = false) {
     quickPower.setAttribute("aria-pressed", String(draft.enabled));
     quickPower.textContent = draft.enabled ? "Power: On" : "Power: Off";
   }
+  const capsLabel = draft.allCaps ? "Caps: On" : "Caps: Off";
+  if (quickCaps) {
+    quickCaps.hidden = Boolean(allCapsOption?.hidden);
+    quickCaps.setAttribute("aria-pressed", String(draft.allCaps));
+    quickCaps.textContent = capsLabel;
+  }
+  if (displayCapsLabel) displayCapsLabel.textContent = capsLabel;
   if (quickBrightness) {
     quickBrightness.value = String(draft.brightness);
     quickBrightness.setAttribute?.("aria-valuetext", `${draft.brightness}%`);
@@ -1574,6 +1535,7 @@ quickPower?.addEventListener("click", () => {
     updateEditor();
   }
 });
+quickCaps?.addEventListener("click", () => allCaps?.click());
 quickBrightness?.addEventListener("input", () => {
   brightness.value = quickBrightness.value;
 });
@@ -1593,13 +1555,6 @@ retry.addEventListener("click", applyPendingDraft);
 previewApplyDraft?.addEventListener("click", applyPendingDraft);
 previewUseBanner?.addEventListener("click", useBannerSettings);
 settingsUseBanner?.addEventListener("click", useBannerSettings);
-previewReconnect?.addEventListener("click", () => connectKnownBanner(true));
-previewAllowAccess?.addEventListener("click", () => {
-  if (mainConnect) mainConnect.click();
-  else connectKnownBanner(true);
-});
-previewPairAgain?.addEventListener("click", openGuidedConnect);
-previewConnectionHelp?.addEventListener("click", openGuidedConnect);
 previewRetrySave?.addEventListener("click", () => readDevice());
 connectPathHome?.addEventListener("click", () => setConnectPath("home"));
 connectPathSetup?.addEventListener("click", () => setConnectPath("setup"));
@@ -1617,13 +1572,7 @@ deviceForm.addEventListener("submit", event => {
   connectDevice(origin, key, { userGesture: true });
 });
 settingsButton?.addEventListener("click", openSettings);
-mainConnect?.addEventListener("click", () => {
-  if (localOrigin || (!needsPairing && (device || pendingHandoff || rememberedDevice) && permissionState !== "denied")) {
-    connectKnownBanner(true);
-    return;
-  }
-  openGuidedConnect();
-});
+mainConnectionStatus?.addEventListener("click", openGuidedConnect);
 installApp?.addEventListener("click", promptInstall);
 settingsInstallApp?.addEventListener("click", promptInstall);
 for (const link of [firstLocalEditor, firstLocalHostname]) {
