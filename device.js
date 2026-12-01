@@ -21,10 +21,21 @@ const bannerDevice = (() => {
       cipherOrder: /^(forward|reverse|outside-in)$/, decodeMs: /^\d+$/, holdMs: /^\d+$/, scrambleRate: /^\d+$/ },
     "drop-bounce": { ...transitionFields, dropLanding: /^(soft|firm)$/, dropOrder: /^(left|right|together)$/ },
     curtain: { ...transitionFields, curtainAxis: /^(sides|top-bottom)$/, seamGlow: /^(true|false)$/ },
+    radar: { color, radarBeamColor: color, radarDirection: /^(left|right|alternate)$/,
+      radarTrail: /^(sharp|afterglow)$/, enterMs: /^\d+$/, holdMs: /^\d+$/, animatedExit: /^(true|false)$/,
+      exitMs: /^\d+$/ },
+    "matrix-rain": { color, rainColor: color, rainDensity: /^(low|medium|high)$/,
+      enterMs: /^\d+$/, holdMs: /^\d+$/, rainExit: /^(off|dissolve|wash-out)$/, exitMs: /^\d+$/ },
+    "liquid-fill": { color, fillColor: color, fillMs: /^\d+$/, fillEnd: /^(drain|hold)$/,
+      fillHoldMs: /^\d+$/, drainMs: /^\d+$/ },
   };
 
   function isTransition(effect) {
     return effect === "drop-bounce" || effect === "curtain";
+  }
+
+  function isStationaryEffect(effect) {
+    return effect === "typewriter" || isTransition(effect) || effect === "radar" || effect === "matrix-rain";
   }
 
   function address(value) {
@@ -96,26 +107,38 @@ const bannerDevice = (() => {
     return range(value, min, max) && value % 250 === 0;
   }
 
+  function validSetting(pattern, value) {
+    if (pattern.source === "^(true|false)$") return typeof value === "boolean";
+    if (pattern.source === "^\\d+$" || pattern === effects.typewriter.speed ||
+        pattern === effects["multi-color"].colorCount) {
+      return Number.isInteger(value) && pattern.test(String(value));
+    }
+    return typeof value === "string" && pattern.test(value);
+  }
+
   function checkState(state) {
     const config = state?.config;
     const motion = config?.motion;
     const settings = config?.settings;
     const spec = config && Object.hasOwn(effects, config.effect) ? effects[config.effect] : null;
     const features = Array.isArray(state?.features) ? state.features : [];
+    const listedEffects = state?.effects;
     if (state?.version !== 1 || state.width !== 64 || state.height !== 8 ||
         typeof state.instance !== "string" || !range(state.revision, 0, 4294967295) ||
         !["pending", "saved", "failed"].includes(state.save) ||
+        (listedEffects !== undefined && (!Array.isArray(listedEffects) ||
+          !listedEffects.every(name => typeof name === "string") || !listedEffects.includes(config?.effect))) ||
         !spec || !settings || !motion || typeof config.message !== "string" ||
         config.message.length > 64 || !/^[A-Za-z0-9 .,!?*:\-]*$/.test(config.message) ||
         typeof config.enabled !== "boolean" || !range(config.brightness, 0, 100) ||
         (config.allCaps !== undefined && typeof config.allCaps !== "boolean") ||
-        !range(motion.speed, 0, config.effect === "typewriter" || isTransition(config.effect) ? 0
+        !range(motion.speed, 0, isStationaryEffect(config.effect) ? 0
           : features.includes("scroll-speed-50") ? 50 : 100) ||
         !["left", "right", "bounce"].includes(motion.direction) ||
         !["left", "center", "right"].includes(motion.alignment) ||
         (features.includes("repeat") &&
           (!["continuous", "pause"].includes(motion.repeat) || !interval(motion.pauseMs, 250, 12000))) ||
-        !Object.entries(spec).every(([name, pattern]) => pattern.test(settings[name])) ||
+        !Object.entries(spec).every(([name, pattern]) => validSetting(pattern, settings[name])) ||
         (config.effect === "marquee" && features.includes("marquee-rainbow") &&
           (!["solid", "rainbow"].includes(settings.colorMode) || !range(settings.colorSpeed, 0, 60))) ||
         (config.effect === "marquee" && features.includes("marquee-turn-pause") &&
@@ -149,6 +172,13 @@ const bannerDevice = (() => {
         (isTransition(config.effect) && (!interval(settings.enterMs, 500, 3000) ||
           !interval(settings.holdMs, 500, 10000) || typeof settings.animatedExit !== "boolean" ||
           (features.includes("transition-exit-time") && !interval(settings.exitMs, 500, 3000)))) ||
+        (config.effect === "radar" && (!interval(settings.enterMs, 500, 3000) ||
+          !interval(settings.holdMs, 500, 10000) || typeof settings.animatedExit !== "boolean" ||
+          !interval(settings.exitMs, 500, 3000))) ||
+        (config.effect === "matrix-rain" && (!interval(settings.enterMs, 500, 3000) ||
+          !interval(settings.holdMs, 500, 10000) || !interval(settings.exitMs, 500, 3000))) ||
+        (config.effect === "liquid-fill" && (!interval(settings.fillMs, 500, 8000) ||
+          !interval(settings.fillHoldMs, 500, 10000) || !interval(settings.drainMs, 500, 8000))) ||
         (config.effect === "drop-bounce" && features.includes("drop-spread") &&
           !["tight", "standard", "wide"].includes(settings.dropSpread)) ||
         (config.effect === "curtain" && typeof settings.seamGlow !== "boolean") ||
@@ -283,7 +313,7 @@ const bannerDevice = (() => {
       body.delete("cipherLockMs");
     }
     if (!features.includes("drop-spread")) body.delete("dropSpread");
-    if (!features.includes("transition-exit-time")) body.delete("exitMs");
+    if (isTransition(config.effect) && !features.includes("transition-exit-time")) body.delete("exitMs");
     body.set("instance", base.instance);
     body.set("revision", base.revision);
     return request(device.origin, "/api/v1/display", {

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=208eb9a65bcc">
+  <link rel="stylesheet" href="styles.css?v=3bbce47863a9">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=78413bd9423a"></script>
-  <script defer src="editor.js?v=cb4b4e0b6da2"></script>
+  <script defer src="device.js?v=43bae6534214"></script>
+  <script defer src="editor.js?v=d5623d303625"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -93,6 +93,9 @@
             <label><input type="radio" name="effect" value="cipher"><span class="effect-card"><span class="effect-sample sample-cipher" aria-hidden="true">HE<span>*?0</span></span><strong>Cipher</strong><small>Decode text</small></span></label>
             <label><input type="radio" name="effect" value="drop-bounce"><span class="effect-card"><span class="effect-sample sample-drop-bounce" aria-hidden="true"><span>D</span><span>R</span>OP</span><strong>Drop Bounce</strong><small>Falling letters</small></span></label>
             <label><input type="radio" name="effect" value="curtain"><span class="effect-card"><span class="effect-sample sample-curtain" aria-hidden="true"><span>HE</span><span>LLO</span></span><strong>Curtain</strong><small>Sliding halves</small></span></label>
+            <label><input type="radio" name="effect" value="radar"><span class="effect-card"><span class="effect-sample sample-radar" aria-hidden="true"><span>RAD</span><span></span></span><strong>Radar</strong><small>Sweeping beam</small></span></label>
+            <label><input type="radio" name="effect" value="matrix-rain"><span class="effect-card"><span class="effect-sample sample-matrix-rain" aria-hidden="true"><span>R</span><span>A</span><span>I</span><span>N</span></span><strong>Matrix Rain</strong><small>Falling light trails</small></span></label>
+            <label><input type="radio" name="effect" value="liquid-fill"><span class="effect-card"><span class="effect-sample sample-liquid-fill" aria-hidden="true"><span>FILL</span></span><strong>Liquid Fill</strong><small>Rising color</small></span></label>
           </fieldset>
           <p id="effect-capability-note" class="hint capability-note" hidden></p>
         </section>
@@ -414,6 +417,99 @@
               <div id="curtain-exit-field" class="range-control">
                 <div class="control-label"><label for="curtain-exit">Exit time</label><output for="curtain-exit">1.25 s</output></div>
                 <input id="curtain-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+            </div>
+
+            <div data-effect-panel="radar" hidden>
+              <div class="pair">
+                <label class="swatch">Text color<input id="radar-color" data-setting="color" type="color" value="#e8fff5"></label>
+                <label class="swatch">Beam color<input id="radar-beam-color" data-setting="radarBeamColor" type="color" value="#50e7bf"></label>
+              </div>
+              <div data-choice-label="Sweep direction">
+                <select id="radar-direction" data-setting="radarDirection" hidden>
+                  <option value="right" selected>Left to right</option>
+                  <option value="left">Right to left</option>
+                  <option value="alternate">Alternate</option>
+                </select>
+              </div>
+              <div data-choice-label="Beam style">
+                <select id="radar-trail" data-setting="radarTrail" hidden>
+                  <option value="sharp">Sharp</option>
+                  <option value="afterglow" selected>Afterglow</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="radar-enter">Sweep time</label><output for="radar-enter">1.25 s</output></div>
+                <input id="radar-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="radar-hold">Hold time</label><output for="radar-hold">2.5 s</output></div>
+                <input id="radar-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
+              </div>
+              <label class="toggle compact-toggle"><span>Animated exit</span><input id="radar-animated-exit" data-setting="animatedExit" type="checkbox" checked aria-controls="radar-exit-field"></label>
+              <div id="radar-exit-field" class="range-control">
+                <div class="control-label"><label for="radar-exit">Exit time</label><output for="radar-exit">1.25 s</output></div>
+                <input id="radar-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+            </div>
+
+            <div data-effect-panel="matrix-rain" hidden>
+              <div class="pair">
+                <label class="swatch">Text color<input id="rain-color" data-setting="color" type="color" value="#c1ffd0"></label>
+                <label class="swatch">Trail color<input id="rain-trail-color" data-setting="rainColor" type="color" value="#4bd173"></label>
+              </div>
+              <div data-choice-label="Rain density">
+                <select id="rain-density" data-setting="rainDensity" hidden>
+                  <option value="low">Low</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="rain-enter">Reveal time</label><output for="rain-enter">1.5 s</output></div>
+                <input id="rain-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1500">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="rain-hold">Hold time</label><output for="rain-hold">2.5 s</output></div>
+                <input id="rain-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
+              </div>
+              <div data-choice-label="Exit">
+                <select id="rain-exit-mode" data-setting="rainExit" hidden>
+                  <option value="off">Off</option>
+                  <option value="dissolve" selected>Dissolve</option>
+                  <option value="wash-out">Wash out</option>
+                </select>
+              </div>
+              <div id="rain-exit-field" class="range-control">
+                <div class="control-label"><label for="rain-exit">Exit time</label><output for="rain-exit">1.25 s</output></div>
+                <input id="rain-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+            </div>
+
+            <div data-effect-panel="liquid-fill" data-scroll-default="0" hidden>
+              <div class="pair">
+                <label class="swatch">Base color<input id="liquid-base-color" data-setting="color" type="color" value="#557b9d"></label>
+                <label class="swatch">Fill color<input id="liquid-fill-color" data-setting="fillColor" type="color" value="#2fe8d0"></label>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="liquid-fill-ms">Fill time</label><output for="liquid-fill-ms">2 s</output></div>
+                <input id="liquid-fill-ms" data-setting="fillMs" type="range" min="500" max="8000" step="250" value="2000">
+              </div>
+              <div data-choice-label="After fill">
+                <select id="liquid-fill-end" data-setting="fillEnd" hidden>
+                  <option value="drain" selected>Drain and repeat</option>
+                  <option value="hold">Hold full</option>
+                </select>
+              </div>
+              <div id="liquid-drain-controls" class="effect-detail">
+                <div class="range-control">
+                  <div class="control-label"><label for="liquid-hold-ms">Full hold</label><output for="liquid-hold-ms">2 s</output></div>
+                  <input id="liquid-hold-ms" data-setting="fillHoldMs" type="range" min="500" max="10000" step="250" value="2000">
+                </div>
+                <div class="range-control">
+                  <div class="control-label"><label for="liquid-drain-ms">Drain time</label><output for="liquid-drain-ms">1.25 s</output></div>
+                  <input id="liquid-drain-ms" data-setting="drainMs" type="range" min="500" max="8000" step="250" value="1250">
+                </div>
               </div>
             </div>
           </div>
