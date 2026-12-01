@@ -218,7 +218,7 @@ input { accent-color: var(--accent); }
   max-width: min(100%, 15rem);
   margin: 0;
   padding: .24rem .7rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--input-border);
   border-radius: 999px;
   background: var(--surface);
   color: var(--muted);
@@ -227,7 +227,7 @@ input { accent-color: var(--accent); }
   line-height: 1.25;
   cursor: pointer;
 }
-.main-connection-status:hover { border-color: var(--input-border); background: var(--raised); }
+.main-connection-status:hover { border-color: var(--highlight-border); background: var(--raised); }
 .main-connection-status::after {
   content: "";
   width: .4rem;
@@ -290,6 +290,7 @@ input { accent-color: var(--accent); }
   --ink: #f5f0fc;
   --muted: #b1bacd;
   --line: #3b455c;
+  --border: #3b455c;
   --surface: #1c222f;
   --raised: #222838;
   --raised-hover: #243b30;
@@ -648,7 +649,7 @@ input { accent-color: var(--accent); }
   min-width: 44px;
   min-height: 44px;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 1px solid var(--input-border);
   border-radius: .5rem;
   background: var(--surface);
   color: var(--muted);

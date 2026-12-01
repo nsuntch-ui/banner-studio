@@ -1,17 +1,22 @@
 const cachePrefix = "banner-studio-shell-";
-const cacheName = cachePrefix + "ed43355a3d90";
-const assetPaths = ["./","./font.js?v=81ff6526cd90","./device.js?v=43bae6534214","./editor.js?v=d5623d303625","./styles.css?v=3bbce47863a9","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
+const cacheName = cachePrefix + "1c35fe0d6085";
+const assetPaths = ["./","./font.js?v=81ff6526cd90","./device.js?v=58e814a71158","./editor.js?v=b50ba79ac647","./styles.css?v=870ead349389","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
 const scope = self.registration.scope;
 const appUrl = new URL("./", scope).href;
 const indexUrl = new URL("index.html", scope).href;
 const appAssets = new Set(assetPaths.map(path => new URL(path, scope).href));
 
 self.addEventListener("install", event => {
+  const initialInstall = !self.registration?.active;
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
     await cache.addAll(assetPaths.map(path => new Request(new URL(path, scope), { cache: "reload" })));
-    await self.skipWaiting();
+    if (initialInstall) await self.skipWaiting();
   })());
+});
+
+self.addEventListener("message", event => {
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", event => {

@@ -248,10 +248,11 @@ const bannerDevice = (() => {
   }
 
   async function localNetworkPermission() {
+    if (typeof globalThis.navigator?.permissions?.query !== "function") return "unsupported";
     try {
-      return (await globalThis.navigator?.permissions?.query({ name: "local-network" }))?.state ?? "prompt";
+      return (await globalThis.navigator.permissions.query({ name: "local-network" }))?.state ?? "unsupported";
     } catch {
-      return "prompt";
+      return "unsupported";
     }
   }
 

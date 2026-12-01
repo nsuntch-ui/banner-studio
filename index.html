@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=3bbce47863a9">
+  <link rel="stylesheet" href="styles.css?v=870ead349389">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=43bae6534214"></script>
-  <script defer src="editor.js?v=d5623d303625"></script>
+  <script defer src="device.js?v=58e814a71158"></script>
+  <script defer src="editor.js?v=b50ba79ac647"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -40,16 +40,16 @@
         <figure class="preview">
           <div class="preview-toolbar">
             <figcaption><b>Banner preview</b><span>64 × 8</span></figcaption>
-            <span id="preview-live-pill" class="preview-sync-pill" aria-hidden="true" hidden></span>
+            <span id="preview-live-pill" class="preview-sync-pill" hidden></span>
             <button id="pause" type="button">Pause preview</button>
           </div>
           <div class="matrix-frame"><canvas id="matrix" width="768" height="96" role="img" aria-label="Simulated 64 by 8 LED display">LED banner preview</canvas></div>
           <div id="preview-recovery" class="preview-recovery" hidden>
             <p id="preview-recovery-text" class="preview-recovery-text"></p>
             <div id="preview-recovery-actions" class="preview-recovery-actions">
-              <button id="preview-apply-draft" class="stage-action primary" type="button" hidden>Apply draft</button>
-              <button id="preview-use-banner" class="ghost stage-action" type="button" hidden>Use banner settings</button>
-              <button id="preview-retry-save" class="ghost stage-action" type="button" hidden>Check save status</button>
+              <button id="preview-apply-draft" class="stage-action primary" type="button" aria-describedby="preview-recovery-text" hidden>Apply draft</button>
+              <button id="preview-use-banner" class="ghost stage-action" type="button" aria-describedby="preview-recovery-text" hidden>Use banner settings</button>
+              <button id="preview-retry-save" class="ghost stage-action" type="button" aria-describedby="preview-recovery-text" hidden>Check save status</button>
             </div>
           </div>
         </figure>
@@ -113,7 +113,7 @@
             <p id="active-effect-heading" class="active-effect-heading" tabindex="-1">Marquee settings</p>
             <div data-effect-panel="marquee" data-scroll-default="18">
               <div id="marquee-color-mode-field" data-choice-label="Color style">
-                <select id="marquee-color-mode" data-setting="colorMode" hidden><option value="solid">Solid</option><option value="rainbow">Rainbow</option></select>
+                <select id="marquee-color-mode" data-setting="colorMode" aria-controls="marquee-color-field marquee-rainbow-field" hidden><option value="solid">Solid</option><option value="rainbow">Rainbow</option></select>
               </div>
               <label id="marquee-color-field" class="swatch">Text color<input data-setting="color" type="color" value="#aaff73"></label>
               <div id="marquee-rainbow-field" class="range-control" hidden>
@@ -124,7 +124,7 @@
 
             <div data-effect-panel="gradient" data-scroll-default="0" hidden>
               <div data-choice-label="Gradient style">
-                <select id="gradient-direction" data-setting="direction" hidden><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option><option value="color-pulse">Color Pulse</option></select>
+                <select id="gradient-direction" data-setting="direction" aria-controls="gradient-pulse-field" hidden><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option><option value="color-pulse">Color Pulse</option></select>
               </div>
               <div class="pair">
                 <label class="swatch">Start color<input data-setting="start" type="color" value="#62e3ff"></label>
@@ -156,7 +156,7 @@
                 <input id="typing-speed" data-setting="speed" data-unit=" letters/s" type="range" min="1" max="15" value="6">
               </div>
               <div data-choice-label="Cursor">
-                <select id="typing-cursor" data-setting="cursor" hidden><option value="block">Block</option><option value="underline">Underline</option><option value="star">Asterisk</option><option value="hidden">Hidden</option></select>
+                <select id="typing-cursor" data-setting="cursor" aria-controls="typing-cursor-color-field" hidden><option value="block">Block</option><option value="underline">Underline</option><option value="star">Asterisk</option><option value="hidden">Hidden</option></select>
               </div>
               <div class="pair typewriter-colors">
                 <label class="swatch">Text color<input data-setting="color" type="color" value="#ffb878"></label>
@@ -198,7 +198,7 @@
 
             <div data-effect-panel="multi-color" data-scroll-default="18" hidden>
               <div data-choice-label="Number of colors">
-                <select id="multi-color-count" data-setting="colorCount" hidden>
+                <select id="multi-color-count" data-setting="colorCount" aria-controls="multi-color-third multi-color-fourth multi-color-fifth" hidden>
                   <option value="2">Two</option>
                   <option value="3" selected>Three</option>
                   <option value="4">Four</option>
@@ -232,7 +232,7 @@
                   </div>
                 </div>
               </fieldset>
-              <p id="palette-reorder-status" class="sr-only" role="status"></p>
+              <p id="palette-reorder-status" class="sr-only" role="status" aria-atomic="true"></p>
               <span id="palette-drag-preview" aria-hidden="true" hidden></span>
               <fieldset id="multi-color-presets" class="choices">
                 <legend>Presets</legend>
@@ -286,7 +286,7 @@
 
             <div data-effect-panel="sine-wave" data-scroll-default="18" hidden>
               <div data-choice-label="Wave shape">
-                <select id="sine-style" data-setting="sineStyle" hidden>
+                <select id="sine-style" data-setting="sineStyle" aria-controls="sine-counter-fields" hidden>
                   <option value="wave">Wave</option><option value="ripple">Elastic Ripple</option><option value="counter">Counter Wave</option>
                 </select>
               </div>
@@ -356,7 +356,7 @@
                 <label class="swatch">Scrambled color<input data-setting="scrambleColor" type="color" value="#4d87a9"></label>
               </div>
               <label id="cipher-accent-field" class="toggle compact-toggle" hidden>
-                <span>Color lock</span><input id="cipher-accent" data-setting="cipherAccent" type="checkbox">
+                <span>Color lock</span><input id="cipher-accent" data-setting="cipherAccent" type="checkbox" aria-controls="cipher-lock-controls">
               </label>
               <div id="cipher-lock-controls" class="effect-detail" hidden>
                 <label class="swatch">Lock color<input id="cipher-lock-color" data-setting="cipherLockColor" type="color" value="#bc85ff"></label>
@@ -372,7 +372,7 @@
                 <select id="drop-landing" data-setting="dropLanding" hidden><option value="soft">Soft bounce</option><option value="firm">Firm landing</option></select>
               </div>
               <div data-choice-label="Arrival order">
-                <select id="drop-order" data-setting="dropOrder" hidden><option value="left">Left first</option><option value="right">Right first</option><option value="together">Together</option></select>
+                <select id="drop-order" data-setting="dropOrder" aria-controls="drop-spread-field" hidden><option value="left">Left first</option><option value="right">Right first</option><option value="together">Together</option></select>
               </div>
               <div id="drop-spread-field" data-choice-label="Arrival spread">
                 <select id="drop-spread" data-setting="dropSpread" hidden>
@@ -390,7 +390,7 @@
                 <div class="control-label"><label for="drop-hold">Hold text</label><output for="drop-hold">2.5 s</output></div>
                 <input id="drop-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
               </div>
-              <label class="toggle compact-toggle"><span>Drop away on exit</span><input data-setting="animatedExit" type="checkbox" checked></label>
+              <label class="toggle compact-toggle"><span>Drop away on exit</span><input data-setting="animatedExit" type="checkbox" checked aria-controls="drop-exit-field"></label>
               <div id="drop-exit-field" class="range-control">
                 <div class="control-label"><label for="drop-exit">Exit time</label><output for="drop-exit">1.25 s</output></div>
                 <input id="drop-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
@@ -411,7 +411,7 @@
                 <input id="curtain-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
               </div>
               <div class="transition-toggles">
-                <label class="toggle compact-toggle"><span>Slide apart on exit</span><input data-setting="animatedExit" type="checkbox" checked></label>
+                <label class="toggle compact-toggle"><span>Slide apart on exit</span><input data-setting="animatedExit" type="checkbox" checked aria-controls="curtain-exit-field"></label>
                 <label class="toggle compact-toggle"><span>Seam glow</span><input data-setting="seamGlow" type="checkbox"></label>
               </div>
               <div id="curtain-exit-field" class="range-control">
@@ -474,7 +474,7 @@
                 <input id="rain-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
               </div>
               <div data-choice-label="Exit">
-                <select id="rain-exit-mode" data-setting="rainExit" hidden>
+                <select id="rain-exit-mode" data-setting="rainExit" aria-controls="rain-exit-field" hidden>
                   <option value="off">Off</option>
                   <option value="dissolve" selected>Dissolve</option>
                   <option value="wash-out">Wash out</option>
@@ -496,7 +496,7 @@
                 <input id="liquid-fill-ms" data-setting="fillMs" type="range" min="500" max="8000" step="250" value="2000">
               </div>
               <div data-choice-label="After fill">
-                <select id="liquid-fill-end" data-setting="fillEnd" hidden>
+                <select id="liquid-fill-end" data-setting="fillEnd" aria-controls="liquid-drain-controls" hidden>
                   <option value="drain" selected>Drain and repeat</option>
                   <option value="hold">Hold full</option>
                 </select>
@@ -524,10 +524,10 @@
             </div>
             <p id="scroll-state-hint" class="hint" hidden></p>
             <div id="scroll-direction-field" data-choice-label="Scroll direction">
-              <select id="scroll-direction" hidden><option value="left">Left</option><option value="right">Right</option><option value="bounce">Bounce</option></select>
+              <select id="scroll-direction" aria-controls="repeat-options turn-pause-field" hidden><option value="left">Left</option><option value="right">Right</option><option value="bounce">Bounce</option></select>
             </div>
             <div id="repeat-options" data-choice-label="Repeat">
-              <select id="repeat-mode" hidden><option value="continuous">Continuous</option><option value="pause">With pause</option></select>
+              <select id="repeat-mode" aria-controls="repeat-pause-field" hidden><option value="continuous">Continuous</option><option value="pause">With pause</option></select>
             </div>
             <div id="repeat-pause-field" class="range-control" hidden>
               <div class="control-label"><label for="repeat-pause">Pause between passes</label><output id="repeat-pause-value" for="repeat-pause">1.5 s</output></div>
@@ -622,6 +622,7 @@
             <button id="retry" class="ghost" type="button" hidden>Apply draft</button>
             <button id="settings-use-banner" class="ghost" type="button" hidden>Use banner settings</button>
             <button id="reconnect" class="ghost" type="button" hidden>Reconnect</button>
+            <button id="cancel-handoff" class="ghost" type="button" hidden>Keep saved banner</button>
             <button id="settings-install-app" class="ghost" type="button" hidden>Install on this phone</button>
           </div>
         </div>
