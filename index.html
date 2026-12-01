@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=d2d50e5aed9b">
+  <link rel="stylesheet" href="styles.css?v=8351c1669df6">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=78413bd9423a"></script>
-  <script defer src="editor.js?v=09cfcc2a86dc"></script>
+  <script defer src="editor.js?v=d0a00c5a5150"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -24,7 +24,8 @@
     <div class="top-inner">
       <div class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><div><strong>LED BANNER</strong><span class="studio-family">Untch Family Studio</span></div></div>
       <div class="top-actions">
-        <button id="main-connection-status" class="main-connection-status" data-state="disconnected" type="button" aria-haspopup="dialog" aria-controls="settings-dialog">Disconnected</button>
+        <button id="main-connection-status" class="main-connection-status" data-state="disconnected" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-describedby="connection-status-help">Disconnected</button>
+        <span id="connection-status-help" class="sr-only">Connection options</span>
         <button id="settings-button" class="icon-button" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog"><span aria-hidden="true">⚙</span></button>
       </div>
     </div>
@@ -71,6 +72,7 @@
           <div class="control-label message-label">
             <label for="message">Message</label>
             <output id="count" for="message">8 / 64</output>
+            <span id="message-draft-note" hidden>Draft not sent</span>
           </div>
           <input id="message" type="text" maxlength="64" value="WELCOME!" autocomplete="off" spellcheck="false" aria-describedby="message-error message-preview-note">
           <p id="message-error" class="error" aria-live="polite" hidden>Use letters A–Z, numbers, spaces, or . , ! ? * : -</p>
@@ -481,12 +483,9 @@
       <h2 id="offline-title">Connect directly</h2>
       <button id="offline-close" class="ghost" type="button" autofocus>Close</button>
     </header>
-    <section id="offline-lan-section" class="settings-section" aria-labelledby="offline-lan-title" hidden>
-      <h3 id="offline-lan-title">On home Wi-Fi</h3>
-      <a id="offline-lan-link" class="ghost offline-direct-link" target="_blank" rel="noopener" hidden>Open direct controls</a>
-    </section>
     <section class="settings-section" aria-labelledby="offline-hotspot-title">
       <h3 id="offline-hotspot-title">Use the banner’s hotspot</h3>
+      <p id="offline-hotspot-status" class="hint" role="status"></p>
       <ol class="offline-steps">
         <li>Open your phone’s Wi‑Fi settings and join <strong id="offline-network-name">Banner-Setup</strong> with your setup card password. If warned “No internet”, stay connected.</li>
         <li>Return here to open the controls or set up Wi-Fi.</li>
@@ -509,7 +508,7 @@
 
     <div class="settings-body">
       <section id="connection-bar" class="settings-section connection-bar settings-connection" aria-labelledby="connection-title" data-state="sim" data-settings-section="connection">
-        <h3 id="connection-title">Banner connection</h3>
+        <h3 id="connection-title" tabindex="-1">Banner connection</h3>
         <div id="first-connection" class="device-form" hidden>
           <p id="first-connection-error" class="error" role="status" hidden></p>
           <div id="connect-setup-step" class="connect-step">
@@ -549,7 +548,8 @@
           <p class="hint">Local network access is blocked. Tap Chrome’s address bar site settings → Permissions → allow Local network access, then tap Reconnect.</p>
         </div>
         <div id="settings-direct-action" class="offline-action">
-          <button id="offline-mode" class="ghost" type="button" aria-haspopup="dialog" aria-controls="offline-dialog" hidden>Direct controls</button>
+          <a id="offline-lan-link" class="ghost" target="_blank" rel="noopener" hidden>Open local editor on home Wi-Fi</a>
+          <button id="offline-mode" class="ghost" type="button" aria-haspopup="dialog" aria-controls="offline-dialog" hidden>Use banner hotspot</button>
         </div>
 
         <details id="device-panel" class="device-panel" hidden>

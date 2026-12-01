@@ -145,7 +145,6 @@ input { accent-color: var(--accent); }
 .brand-icon i { height: 4px; border-radius: 1px; background: var(--accent); }
 .brand-icon i:nth-child(3n) { opacity: .55; }
 .top-actions { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; justify-content: flex-end; }
-.offline-action:has(button:not([hidden])) { margin-top: .65rem; }
 .offline-shortcut {
   min-height: 44px;
   min-width: 44px;
@@ -228,6 +227,15 @@ input { accent-color: var(--accent); }
   cursor: pointer;
 }
 .main-connection-status:hover { border-color: var(--input-border); background: var(--raised); }
+.main-connection-status::after {
+  content: "";
+  width: .4rem;
+  height: .4rem;
+  flex: 0 0 auto;
+  border-inline-end: 1.5px solid currentColor;
+  border-block-end: 1.5px solid currentColor;
+  transform: translateY(-.08rem) rotate(45deg);
+}
 .main-connection-status::before,
 .preview-sync-pill::before {
   content: "";
@@ -449,6 +457,7 @@ input { accent-color: var(--accent); }
 .control-label { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem .7rem; flex-wrap: wrap; font-weight: 600; }
 .control-label output, .group-value { color: var(--muted); font-weight: 500; font-size: .8rem; font-variant-numeric: tabular-nums; }
 .message-label { justify-content: flex-start; }
+#message-draft-note { color: var(--warning); font-size: .8rem; font-weight: 600; }
 #message {
   width: 100%;
   margin-top: .32rem;
@@ -803,7 +812,9 @@ input { accent-color: var(--accent); }
 .connection-summary { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
 .connection-meta { display: grid; gap: .42rem; min-width: 0; }
 .connection-badges { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
-.connection-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.connection-actions, .offline-action { display: flex; flex-wrap: wrap; gap: .5rem; }
+.offline-action:has(> :not([hidden])) { margin-top: .65rem; }
+.offline-action > a { display: inline-flex; align-items: center; justify-content: center; }
 .device-panel { margin-top: .65rem; border-top: 1px solid var(--border); }
 .device-panel summary,
 .pairing-manual summary,
@@ -873,6 +884,7 @@ input { accent-color: var(--accent); }
   width: min(100% - 1.5rem, 34rem);
   max-height: 84vh;
   max-height: 84dvh;
+  scroll-padding-block-start: var(--settings-header-clearance, 4.75rem);
   padding: 0;
   border: 1px solid var(--input-border);
   border-radius: 1.05rem;
