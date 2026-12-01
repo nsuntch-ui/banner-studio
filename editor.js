@@ -385,24 +385,117 @@ function bindPalettePresets() {
 }
 
 function bindPaletteReorder() {
+  const grid = paletteSlots[0]?.parentElement;
+  if (!grid) return;
+  const grips = paletteSlots.map(slot => slot.querySelector("[data-palette-grip]"));
+  if (grips.some(grip => !grip)) return;
   const swatches = paletteSlots.map(slot => slot.querySelector('input[type="color"]'));
-  paletteSlots.forEach((slot, index) => {
-    for (const button of slot.querySelectorAll("[data-move-swatch]")) {
-      button.addEventListener("click", () => {
-        const delta = Number(button.dataset.moveSwatch);
-        const target = index + delta;
-        const count = Number(multiColorCount?.value ?? 3);
-        if (target < 0 || target >= count || !swatches[index] || !swatches[target]) return;
-        const moved = swatches[index].value;
-        swatches[index].value = swatches[target].value;
-        swatches[target].value = moved;
-        editor.dispatchEvent(new Event("input", { bubbles: true }));
-        const destination = paletteSlots[target];
-        const nextFocus = destination.querySelector(`[data-move-swatch="${delta}"]:not(:disabled)`) ??
-          destination.querySelector("[data-move-swatch]:not(:disabled)");
-        nextFocus?.focus();
-      });
-    }
+  const status = document.querySelector("#palette-reorder-status");
+  const dragPreview = document.querySelector("#palette-drag-preview");
+  const arrows = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+  let selected = -1;
+  let drag = null;
+  let skipPointerClick = false;
+
+  function showReorder() {
+    grid.classList.toggle("is-dragging", Boolean(drag?.active));
+    if (dragPreview) dragPreview.hidden = !drag?.active;
+    const source = drag?.active ? drag.from : selected;
+    paletteSlots.forEach((slot, index) => {
+      slot.toggleAttribute("data-reorder-source", index === source);
+      slot.toggleAttribute("data-reorder-target", Boolean(drag?.active && index === drag.to && index !== source));
+      const pressed = String(index === selected);
+      if (grips[index].getAttribute("aria-pressed") !== pressed) grips[index].setAttribute("aria-pressed", pressed);
+    });
+  }
+
+  function moveSwatch(from, to) {
+    const count = draft.effect === "multi-color" ? draft.settings.colorCount : 0;
+    if (from === to || from < 0 || to < 0 || from >= count || to >= count) return;
+    const colors = swatches.slice(0, count).map(input => input.value);
+    const [moved] = colors.splice(from, 1);
+    colors.splice(to, 0, moved);
+    colors.forEach((color, index) => { swatches[index].value = color; });
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+    grips[to].focus();
+    if (status) status.textContent = `Moved color ${from + 1} to position ${to + 1} of ${count}.`;
+  }
+
+  function slotAtPoint(event) {
+    const slot = document.elementFromPoint(event.clientX, event.clientY)?.closest(".palette-slot");
+    return paletteSlots.indexOf(slot);
+  }
+
+  function endDrag(event, drop) {
+    if (!drag || drag.id !== event.pointerId) return;
+    const { from, active } = drag;
+    drag = null;
+    if (!active) return;
+    showReorder();
+    if (drop) moveSwatch(from, slotAtPoint(event));
+  }
+
+  grid.addEventListener("focusout", event => {
+    if (selected < 0 || grid.contains(event.relatedTarget)) return;
+    selected = -1;
+    showReorder();
+  });
+
+  grips.forEach((grip, index) => {
+    grip.addEventListener("pointerdown", event => {
+      if (drag || !event.isPrimary || event.button !== 0) return;
+      skipPointerClick = false;
+      drag = { id: event.pointerId, from: index, to: index, x: event.clientX, y: event.clientY, active: false };
+      grip.setPointerCapture(event.pointerId);
+    });
+    grip.addEventListener("pointermove", event => {
+      if (!drag || drag.id !== event.pointerId) return;
+      const target = slotAtPoint(event);
+      const wasDragging = drag.active;
+      if (!drag.active) {
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
+        drag.active = true;
+        skipPointerClick = true;
+        selected = -1;
+      }
+      if (dragPreview) {
+        dragPreview.style.transform = `translate3d(${event.clientX}px, ${event.clientY}px, 0)`;
+        if (!wasDragging) dragPreview.style.backgroundColor = swatches[index].value;
+      }
+      if (!wasDragging || target !== drag.to) {
+        drag.to = target;
+        showReorder();
+      }
+    });
+    grip.addEventListener("pointerup", event => endDrag(event, true));
+    grip.addEventListener("pointercancel", event => endDrag(event, false));
+    grip.addEventListener("lostpointercapture", event => endDrag(event, false));
+    grip.addEventListener("click", event => {
+      // A captured pointer can still click its grip when released after a drag.
+      if (skipPointerClick && event.detail > 0) return;
+      const source = selected < draft.settings.colorCount ? selected : -1;
+      selected = source < 0 ? index : -1;
+      showReorder();
+      if (source >= 0) moveSwatch(source, index);
+      if (selected >= 0 && status) status.textContent = `Color ${index + 1} selected. Choose a new position.`;
+      if (source === index && status) status.textContent = "Reordering canceled.";
+    });
+    grip.addEventListener("keydown", event => {
+      const delta = arrows[event.key];
+      if (delta) {
+        event.preventDefault();
+        selected = -1;
+        showReorder();
+        moveSwatch(index, index + delta);
+      } else if (event.key === "Escape" && (selected >= 0 || drag)) {
+        event.preventDefault();
+        if (drag) skipPointerClick = true;
+        drag = null;
+        selected = -1;
+        showReorder();
+        if (status) status.textContent = "Reordering canceled.";
+      }
+    });
   });
 }
 
@@ -1131,13 +1224,6 @@ function updateEditor(checkDraftCompatibility = false) {
   }
   extraSwatches.forEach((swatch, index) => {
     if (swatch) swatch.hidden = index + 3 > (draft.settings.colorCount ?? 0);
-  });
-  const paletteCount = Number(multiColorCount?.value ?? 3);
-  paletteSlots.forEach((slot, index) => {
-    const leftButton = slot.querySelector('[data-move-swatch="-1"]');
-    const rightButton = slot.querySelector('[data-move-swatch="1"]');
-    if (leftButton) leftButton.disabled = index === 0;
-    if (rightButton) rightButton.disabled = index >= paletteCount - 1;
   });
   if (multiColorPattern?.parentElement) multiColorPattern.parentElement.hidden = !(draft.settings.colorCount > 2);
   if (draft.effect === "multi-color") {

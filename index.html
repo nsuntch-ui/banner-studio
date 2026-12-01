@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=8351c1669df6">
+  <link rel="stylesheet" href="styles.css?v=208eb9a65bcc">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=78413bd9423a"></script>
-  <script defer src="editor.js?v=d0a00c5a5150"></script>
+  <script defer src="editor.js?v=cb4b4e0b6da2"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -23,11 +23,7 @@
   <header class="top-bar">
     <div class="top-inner">
       <div class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><div><strong>LED BANNER</strong><span class="studio-family">Untch Family Studio</span></div></div>
-      <div class="top-actions">
-        <button id="main-connection-status" class="main-connection-status" data-state="disconnected" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-describedby="connection-status-help">Disconnected</button>
-        <span id="connection-status-help" class="sr-only">Connection options</span>
-        <button id="settings-button" class="icon-button" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog"><span aria-hidden="true">⚙</span></button>
-      </div>
+      <button id="settings-button" class="icon-button" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog"><span aria-hidden="true">⚙</span></button>
     </div>
   </header>
 
@@ -36,6 +32,8 @@
       <section class="stage" aria-labelledby="stage-title">
         <div class="stage-heading">
           <h1 id="stage-title">Workbench</h1>
+          <button id="main-connection-status" class="main-connection-status" data-state="disconnected" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-describedby="connection-status-help">Disconnected</button>
+          <span id="connection-status-help" class="sr-only">Connection options</span>
           <p id="connection-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
           <button id="install-app" class="offline-shortcut stage-action" type="button" hidden>Install on this phone</button>
         </div>
@@ -207,44 +205,32 @@
               <p id="multi-color-capability-note" class="hint capability-note" hidden></p>
               <fieldset class="choices">
                 <legend>Palette</legend>
+                <p id="palette-reorder-help" class="hint">Drag a grip, or select a grip and then its destination. Arrow keys move the focused color.</p>
                 <div class="palette-swatches">
                   <div class="palette-slot">
                     <label class="palette-swatch"><input data-setting="color1" type="color" value="#ffcc73"><span>Color 1</span></label>
-                    <div class="palette-move">
-                      <button type="button" data-move-swatch="-1" aria-label="Move Color 1 left" title="Move Color 1 left" disabled>←</button>
-                      <button type="button" data-move-swatch="1" aria-label="Move Color 1 right" title="Move Color 1 right">→</button>
-                    </div>
+                    <button class="palette-grip" type="button" data-palette-grip aria-label="Reorder color 1" aria-pressed="false" aria-describedby="palette-reorder-help"></button>
                   </div>
                   <div class="palette-slot">
                     <label class="palette-swatch"><input data-setting="color2" type="color" value="#ff789f"><span>Color 2</span></label>
-                    <div class="palette-move">
-                      <button type="button" data-move-swatch="-1" aria-label="Move Color 2 left" title="Move Color 2 left">←</button>
-                      <button type="button" data-move-swatch="1" aria-label="Move Color 2 right" title="Move Color 2 right">→</button>
-                    </div>
+                    <button class="palette-grip" type="button" data-palette-grip aria-label="Reorder color 2" aria-pressed="false" aria-describedby="palette-reorder-help"></button>
                   </div>
                   <div class="palette-slot" id="multi-color-third">
                     <label class="palette-swatch"><input data-setting="color3" type="color" value="#70b7ff"><span>Color 3</span></label>
-                    <div class="palette-move">
-                      <button type="button" data-move-swatch="-1" aria-label="Move Color 3 left" title="Move Color 3 left">←</button>
-                      <button type="button" data-move-swatch="1" aria-label="Move Color 3 right" title="Move Color 3 right" disabled>→</button>
-                    </div>
+                    <button class="palette-grip" type="button" data-palette-grip aria-label="Reorder color 3" aria-pressed="false" aria-describedby="palette-reorder-help"></button>
                   </div>
                   <div class="palette-slot" id="multi-color-fourth" hidden>
                     <label class="palette-swatch"><input data-setting="color4" type="color" value="#b995ff"><span>Color 4</span></label>
-                    <div class="palette-move">
-                      <button type="button" data-move-swatch="-1" aria-label="Move Color 4 left" title="Move Color 4 left">←</button>
-                      <button type="button" data-move-swatch="1" aria-label="Move Color 4 right" title="Move Color 4 right">→</button>
-                    </div>
+                    <button class="palette-grip" type="button" data-palette-grip aria-label="Reorder color 4" aria-pressed="false" aria-describedby="palette-reorder-help"></button>
                   </div>
                   <div class="palette-slot" id="multi-color-fifth" hidden>
                     <label class="palette-swatch"><input data-setting="color5" type="color" value="#76e3bf"><span>Color 5</span></label>
-                    <div class="palette-move">
-                      <button type="button" data-move-swatch="-1" aria-label="Move Color 5 left" title="Move Color 5 left">←</button>
-                      <button type="button" data-move-swatch="1" aria-label="Move Color 5 right" title="Move Color 5 right" disabled>→</button>
-                    </div>
+                    <button class="palette-grip" type="button" data-palette-grip aria-label="Reorder color 5" aria-pressed="false" aria-describedby="palette-reorder-help"></button>
                   </div>
                 </div>
               </fieldset>
+              <p id="palette-reorder-status" class="sr-only" role="status"></p>
+              <span id="palette-drag-preview" aria-hidden="true" hidden></span>
               <fieldset id="multi-color-presets" class="choices">
                 <legend>Presets</legend>
                 <div class="palette-presets-list">
