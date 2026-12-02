@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=56382c27a7da">
+  <link rel="stylesheet" href="styles.css?v=9213afa39ec9">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=856bedcbe303"></script>
-  <script defer src="editor.js?v=faa609038ced"></script>
+  <script defer src="editor.js?v=6999554ef991"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -80,23 +80,31 @@
         <section class="library" aria-labelledby="library-title">
           <div class="library-header">
             <h2 id="library-title">Effect library</h2>
-            <button id="customize-effect-jump" type="button" class="ghost customize-effect-jump">Customize Marquee ↓</button>
+            <div class="library-pagination" role="group" aria-label="Effect library pages">
+              <button id="effect-page-previous" type="button" aria-label="Previous effect page" aria-controls="effect-picker" aria-disabled="true">&lt;</button>
+              <span id="effect-page-label" role="status">Scrolling</span>
+              <button id="effect-page-next" type="button" aria-label="Next effect page" aria-controls="effect-picker" aria-disabled="false">&gt;</button>
+            </div>
           </div>
           <fieldset class="effect-picker" id="effect-picker">
             <legend class="sr-only">Effect</legend>
-            <label><input type="radio" name="effect" value="marquee" checked><span class="effect-card"><span class="effect-sample sample-marquee" aria-hidden="true">HELLO<span> ›</span></span><strong>Marquee</strong><small>Scrolling text</small></span></label>
-            <label><input type="radio" name="effect" value="gradient"><span class="effect-card"><span class="effect-sample sample-gradient" aria-hidden="true">HELLO</span><strong>Gradient</strong><small>Blend two colors</small></span></label>
-            <label><input type="radio" name="effect" value="typewriter"><span class="effect-card"><span class="effect-sample sample-typewriter" aria-hidden="true">HI<span> ▮</span></span><strong>Typewriter</strong><small>Letter by letter</small></span></label>
-            <label><input type="radio" name="effect" value="rainbow-wave"><span class="effect-card"><span class="effect-sample sample-rainbow-wave" aria-hidden="true"><span>HELLO</span></span><strong>Rainbow Wave</strong><small>Flowing colors</small></span></label>
-            <label><input type="radio" name="effect" value="multi-color"><span class="effect-card"><span class="effect-sample sample-multi-color" aria-hidden="true"><span>H</span><span>E</span><span>L</span><span>L</span><span>O</span></span><strong>Multi-Color</strong><small>Custom palette</small></span></label>
-            <label><input type="radio" name="effect" value="sine-wave"><span class="effect-card"><span class="effect-sample sample-sine-wave" aria-hidden="true"><span>W</span><span>A</span><span>V</span><span>E</span></span><strong>Sine Wave</strong><small>Rippling text</small></span></label>
-            <label><input type="radio" name="effect" value="cipher"><span class="effect-card"><span class="effect-sample sample-cipher" aria-hidden="true">HE<span>*?0</span></span><strong>Cipher</strong><small>Decode text</small></span></label>
-            <label><input type="radio" name="effect" value="drop-bounce"><span class="effect-card"><span class="effect-sample sample-drop-bounce" aria-hidden="true"><span>D</span><span>R</span>OP</span><strong>Drop Bounce</strong><small>Falling letters</small></span></label>
-            <label><input type="radio" name="effect" value="curtain"><span class="effect-card"><span class="effect-sample sample-curtain" aria-hidden="true"><span>HE</span><span>LLO</span></span><strong>Curtain</strong><small>Sliding halves</small></span></label>
-            <label><input type="radio" name="effect" value="zipper"><span class="effect-card"><span class="effect-sample sample-zipper" aria-hidden="true"><span>ZIP</span></span><strong>Zipper</strong><small>Interleaved reveal</small></span></label>
-            <label><input type="radio" name="effect" value="radar"><span class="effect-card"><span class="effect-sample sample-radar" aria-hidden="true"><span>RAD</span><span></span></span><strong>Radar</strong><small>Sweeping beam</small></span></label>
-            <label><input type="radio" name="effect" value="matrix-rain"><span class="effect-card"><span class="effect-sample sample-matrix-rain" aria-hidden="true"><span>R</span><span>A</span><span>I</span><span>N</span></span><strong>Matrix Rain</strong><small>Falling light trails</small></span></label>
-            <label><input type="radio" name="effect" value="liquid-fill"><span class="effect-card"><span class="effect-sample sample-liquid-fill" aria-hidden="true"><span>FILL</span></span><strong>Liquid Fill</strong><small>Rising color</small></span></label>
+            <div class="effect-page" data-effect-page="Scrolling">
+              <label><input type="radio" name="effect" value="marquee" checked><span class="effect-card"><span class="effect-sample sample-marquee" aria-hidden="true">HELLO<span> ›</span></span><strong>Marquee</strong><small>Scrolling text</small></span></label>
+              <label><input type="radio" name="effect" value="gradient"><span class="effect-card"><span class="effect-sample sample-gradient" aria-hidden="true">HELLO</span><strong>Gradient</strong><small>Blend two colors</small></span></label>
+              <label><input type="radio" name="effect" value="rainbow-wave"><span class="effect-card"><span class="effect-sample sample-rainbow-wave" aria-hidden="true"><span>HELLO</span></span><strong>Rainbow Wave</strong><small>Flowing colors</small></span></label>
+              <label><input type="radio" name="effect" value="multi-color"><span class="effect-card"><span class="effect-sample sample-multi-color" aria-hidden="true"><span>H</span><span>E</span><span>L</span><span>L</span><span>O</span></span><strong>Multi-Color</strong><small>Custom palette</small></span></label>
+              <label><input type="radio" name="effect" value="sine-wave"><span class="effect-card"><span class="effect-sample sample-sine-wave" aria-hidden="true"><span>W</span><span>A</span><span>V</span><span>E</span></span><strong>Sine Wave</strong><small>Rippling text</small></span></label>
+              <label><input type="radio" name="effect" value="cipher"><span class="effect-card"><span class="effect-sample sample-cipher" aria-hidden="true">HE<span>*?0</span></span><strong>Cipher</strong><small>Decode text</small></span></label>
+              <label><input type="radio" name="effect" value="liquid-fill"><span class="effect-card"><span class="effect-sample sample-liquid-fill" aria-hidden="true"><span>FILL</span></span><strong>Liquid Fill</strong><small>Rising color</small></span></label>
+            </div>
+            <div class="effect-page" data-effect-page="Stationary" hidden>
+              <label><input type="radio" name="effect" value="typewriter"><span class="effect-card"><span class="effect-sample sample-typewriter" aria-hidden="true">HI<span> ▮</span></span><strong>Typewriter</strong><small>Letter by letter</small></span></label>
+              <label><input type="radio" name="effect" value="drop-bounce"><span class="effect-card"><span class="effect-sample sample-drop-bounce" aria-hidden="true"><span>D</span><span>R</span>OP</span><strong>Drop Bounce</strong><small>Falling letters</small></span></label>
+              <label><input type="radio" name="effect" value="curtain"><span class="effect-card"><span class="effect-sample sample-curtain" aria-hidden="true"><span>HE</span><span>LLO</span></span><strong>Curtain</strong><small>Sliding halves</small></span></label>
+              <label><input type="radio" name="effect" value="zipper"><span class="effect-card"><span class="effect-sample sample-zipper" aria-hidden="true"><span>ZIP</span></span><strong>Zipper</strong><small>Interleaved reveal</small></span></label>
+              <label><input type="radio" name="effect" value="radar"><span class="effect-card"><span class="effect-sample sample-radar" aria-hidden="true"><span>RAD</span><span></span></span><strong>Radar</strong><small>Sweeping beam</small></span></label>
+              <label><input type="radio" name="effect" value="matrix-rain"><span class="effect-card"><span class="effect-sample sample-matrix-rain" aria-hidden="true"><span>R</span><span>A</span><span>I</span><span>N</span></span><strong>Matrix Rain</strong><small>Falling light trails</small></span></label>
+            </div>
           </fieldset>
           <p id="effect-capability-note" class="hint capability-note" hidden></p>
         </section>

@@ -32,9 +32,11 @@ const quickBrightness = document.querySelector("#quick-brightness");
 const quickBrightnessValue = document.querySelector("#quick-brightness-value");
 const messagePreviewNote = document.querySelector("#message-preview-note");
 const messageDraftNote = document.querySelector("#message-draft-note");
-const customizeEffectJump = document.querySelector("#customize-effect-jump");
+const effectLibraryPages = [...document.querySelectorAll("[data-effect-page]")];
+const effectPagePrevious = document.querySelector("#effect-page-previous");
+const effectPageNext = document.querySelector("#effect-page-next");
+const effectPageLabel = document.querySelector("#effect-page-label");
 const effectCapabilityNote = document.querySelector("#effect-capability-note");
-const tuningTitle = document.querySelector("#tuning-title");
 const activeEffectHeading = document.querySelector("#active-effect-heading");
 const firstConnection = document.querySelector("#first-connection");
 const firstConnectionError = document.querySelector("#first-connection-error");
@@ -848,12 +850,32 @@ function supportsDraft(config) {
     (config.effect !== "multi-color" || config.settings.colorCount <= 3 || supportsFiveColors());
 }
 
+let effectLibraryPage = 0;
+
+function showEffectLibraryPage(index) {
+  const page = effectLibraryPages[index];
+  if (!page || index === effectLibraryPage) return;
+  const restoreFocus = effectLibraryPages[effectLibraryPage].contains(document.activeElement);
+  effectLibraryPage = index;
+  effectLibraryPages.forEach(item => { item.hidden = item !== page; });
+  effectPageLabel.textContent = page.dataset.effectPage;
+  effectPagePrevious.setAttribute("aria-disabled", String(index === 0));
+  effectPageNext.setAttribute("aria-disabled", String(index === effectLibraryPages.length - 1));
+  if (restoreFocus) {
+    (index === 0 ? effectPageNext : effectPagePrevious).focus({ preventScroll: true });
+  }
+}
+
 function setControls(config) {
   message.value = config.message;
   brightness.value = config.brightness;
   enabled.checked = config.enabled;
   if (allCaps) allCaps.checked = config.allCaps ?? true;
-  editor.querySelector(`input[name=effect][value="${config.effect}"]`).checked = true;
+  const effectChoice = editor.querySelector(`input[name=effect][value="${config.effect}"]`);
+  if (!effectChoice.checked) {
+    effectChoice.checked = true;
+    showEffectLibraryPage(effectLibraryPages.indexOf(effectChoice.closest?.("[data-effect-page]")));
+  }
   motionByEffect.set(config.effect, { repeat: "continuous", pauseMs: 1500, ...config.motion });
   activeEffect = undefined;
   if (turnPause && config.effect === "marquee") turnPause.value = config.settings.turnPauseMs ?? 0;
@@ -1362,7 +1384,6 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
     quickBrightness.setAttribute?.("aria-valuetext", `${draft.brightness}%`);
   }
   if (quickBrightnessValue) quickBrightnessValue.value = `${draft.brightness}%`;
-  if (customizeEffectJump) customizeEffectJump.textContent = `Customize ${effectTitle(draft.effect)} ↓`;
   if (activeEffectHeading) activeEffectHeading.textContent = `${effectTitle(draft.effect)} settings`;
   const scrollableEffect = effectPanels.find(section => section.dataset.effectPanel === draft.effect)?.dataset.scrollDefault !== undefined;
   const stationary = draft.motion.speed === 0;
@@ -3194,12 +3215,8 @@ function activateTuningPanel(name) {
 for (const button of tuningGroups.length ? tuningButtons : []) {
   button.addEventListener("click", () => activateTuningPanel(button.dataset.panelButton));
 }
-customizeEffectJump?.addEventListener("click", () => {
-  activateTuningPanel("style");
-  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-  tuningTitle?.scrollIntoView?.({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
-  activeEffectHeading?.focus?.({ preventScroll: true });
-});
+effectPagePrevious?.addEventListener("click", () => showEffectLibraryPage(effectLibraryPage - 1));
+effectPageNext?.addEventListener("click", () => showEffectLibraryPage(effectLibraryPage + 1));
 applyAppearance(layoutTheme, "layout");
 applyAppearance(colorScheme, "palette");
 updateEditor();
