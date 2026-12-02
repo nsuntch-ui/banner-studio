@@ -84,6 +84,10 @@ const marqueeColorField = document.querySelector("#marquee-color-field");
 const marqueeRainbowField = document.querySelector("#marquee-rainbow-field");
 const gradientPulseField = document.querySelector("#gradient-pulse-field");
 const gradientBreathControls = document.querySelector("#gradient-breath-controls");
+const gradientAnchorField = document.querySelector("#gradient-anchor-field");
+const gradientShimmerField = document.querySelector("#gradient-shimmer-field");
+const gradientShimmerControls = document.querySelector("#gradient-shimmer-controls");
+const gradientCapabilityNote = document.querySelector("#gradient-capability-note");
 const gradientDirection = document.querySelector("#gradient-direction");
 const gradientPulseOption = document.querySelector('#gradient-direction option[value="color-pulse"]');
 const waveAnchorField = document.querySelector("#wave-anchor-field");
@@ -166,7 +170,7 @@ const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, wave
   radarBeamColor: "#50e7bf", radarDirection: "right", radarTrail: "afterglow",
   rainColor: "#4bd173", rainDensity: "medium", rainExit: "dissolve",
   fillColor: "#2fe8d0", fillMs: 2000, fillEnd: "drain", fillHoldMs: 2000, drainMs: 1250,
-  zipperPattern: "rows", zipperDirection: "inward" };
+  zipperPattern: "rows", zipperDirection: "inward", gradientAnchor: "text", gradientShimmer: false, shimmerStrength: 15 };
 const choiceBindings = [];
 const palettePresets = [];
 const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain", "radar", "matrix-rain", "liquid-fill", "zipper"];
@@ -736,6 +740,7 @@ function startAnimation(state) {
     turnElapsed: 0,
     rainbowPhase: 0,
     colorPulsePhase: 0,
+    shimmerPhase: 0,
     breathPhase: 0,
     sinePhase: 0,
     counterPhase: 0,
@@ -1287,6 +1292,8 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
   const canRainbow = !device || features.includes("marquee-rainbow");
   const canColorPulse = !device || features.includes("gradient-color-pulse");
   const canTuneBreath = !device || features.includes("gradient-breathing");
+  const canAnchorGradient = !device || features.includes("gradient-anchor");
+  const canShimmerGradient = !device || features.includes("gradient-shimmer");
   const canPauseTurn = !device || features.includes("marquee-turn-pause");
   const canAnchorWave = !device || features.includes("rainbow-wave-anchor");
   const canOffsetWave = !device || features.includes("rainbow-wave-offset");
@@ -1359,8 +1366,10 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
   } else if (draft.effect === "gradient" && !canColorPulse) {
     draft.settings.pulseMs = 2500;
   }
-  if (draft.effect === "gradient" && !canTuneBreath) {
-    Object.assign(draft.settings, { breathMs: 3250, breathDepth: 70 });
+  if (draft.effect === "gradient") {
+    if (!canTuneBreath) Object.assign(draft.settings, { breathMs: 3250, breathDepth: 70 });
+    if (!canAnchorGradient) draft.settings.gradientAnchor = "text";
+    if (!canShimmerGradient) Object.assign(draft.settings, { gradientShimmer: false, shimmerStrength: 15 });
   }
   if (draft.effect === "marquee" && !canPauseTurn) draft.settings.turnPauseMs = 0;
   const valid = validMessage(draft.message);
@@ -1455,6 +1464,14 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
   if (marqueeRainbowField) marqueeRainbowField.hidden = !rainbow;
   if (gradientPulseField) gradientPulseField.hidden = draft.settings.direction !== "color-pulse";
   if (gradientBreathControls) gradientBreathControls.hidden = !canTuneBreath || !draft.settings.pulse;
+  if (gradientAnchorField) gradientAnchorField.hidden = !canAnchorGradient || draft.settings.direction !== "horizontal";
+  if (gradientShimmerField) gradientShimmerField.hidden = !canShimmerGradient;
+  if (gradientShimmerControls) gradientShimmerControls.hidden = !canShimmerGradient || !draft.settings.gradientShimmer;
+  if (gradientCapabilityNote) {
+    const missing = [!canAnchorGradient && "Gradient anchor", !canShimmerGradient && "Shimmer"].filter(Boolean);
+    gradientCapabilityNote.hidden = missing.length === 0;
+    gradientCapabilityNote.textContent = missing.length ? `Update the banner firmware to use ${missing.join(" and ")}.` : "";
+  }
   if (sineCounterFields) sineCounterFields.hidden = draft.settings.sineStyle !== "counter";
   if (multiColorCount?.options) {
     const maximum = supportsFiveColors() ? 5 : 3;
@@ -2173,6 +2190,13 @@ function messageGlyphColumns(text, left) {
   return columns;
 }
 
+function shimmerLight(cycle, x, y, strength) {
+  const phase = (cycle + ((37 * x + 17 * y + 13 * x * y) & 63) / 64) % 1;
+  const rise = 1 - Math.abs(2 * phase - 1);
+  const glint = rise * rise * (3 - 2 * rise);
+  return 1 - strength / 100 * (1 - glint);
+}
+
 function drawText(text, start, getColor, light, shifts) {
   for (let index = 0; index < text.length; index++) {
     const left = start + index * 6;
@@ -2345,6 +2369,7 @@ function advanceAnimation(state, elapsed) {
     animation.rainbowPhase = phase - Math.floor(phase);
   } else if (state.effect === "gradient") {
     animation.colorPulsePhase = (animation.colorPulsePhase + elapsed * 1000 / (state.settings.pulseMs ?? 2500)) % 1;
+    animation.shimmerPhase = (animation.shimmerPhase + elapsed / 3.5) % 1;
     if (state.settings.pulse) {
       const breathMs = device && !deviceState?.features?.includes("gradient-breathing")
         ? Math.PI * 1000 : state.settings.breathMs ?? 3250;
@@ -3106,9 +3131,12 @@ function drawEffect(text, state) {
       ? 1 - (settings.breathDepth ?? 70) / 100 * (1 - Math.cos(animation.breathPhase * 2 * Math.PI)) / 2 : 1;
     const colorPulse = settings.direction === "color-pulse"
       ? (1 - Math.cos(animation.colorPulsePhase * 2 * Math.PI)) / 2 : null;
+    const fixed = settings.gradientAnchor === "display";
     drawText(text, left, (x, y) => {
-      const ratio = colorPulse ?? (settings.direction === "vertical" ? Math.min(y / 6, 1) : (x - left) / colorSpan);
-      return start.map((component, index) => component + (end[index] - component) * ratio);
+      const ratio = colorPulse ?? (settings.direction === "vertical" ? Math.min(y / 6, 1)
+        : fixed ? x / (width - 1) : (x - left) / colorSpan);
+      const glint = settings.gradientShimmer ? shimmerLight(animation.shimmerPhase, x, y, settings.shimmerStrength) : 1;
+      return start.map((component, index) => (component + (end[index] - component) * ratio) * glint);
     }, light * breath);
     return;
   }

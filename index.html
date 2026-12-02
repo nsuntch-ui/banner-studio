@@ -6,8 +6,8 @@
   <title>Banner Studio</title>
   <link rel="stylesheet" href="styles.css?v=9213afa39ec9">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=856bedcbe303"></script>
-  <script defer src="editor.js?v=6999554ef991"></script>
+  <script defer src="device.js?v=3e67b7b7468d"></script>
+  <script defer src="editor.js?v=3a182696e5ab"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -133,7 +133,13 @@
 
             <div data-effect-panel="gradient" data-scroll-default="0" hidden>
               <div data-choice-label="Gradient style">
-                <select id="gradient-direction" data-setting="direction" aria-controls="gradient-pulse-field" hidden><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option><option value="color-pulse">Color Pulse</option></select>
+                <select id="gradient-direction" data-setting="direction" aria-controls="gradient-anchor-field gradient-pulse-field" hidden><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option><option value="color-pulse">Color Pulse</option></select>
+              </div>
+              <div id="gradient-anchor-field" data-choice-label="Gradient anchor">
+                <select id="gradient-anchor" data-setting="gradientAnchor" hidden>
+                  <option value="text">Follow text</option>
+                  <option value="display">Fixed to display</option>
+                </select>
               </div>
               <div class="pair">
                 <label class="swatch">Start color<input data-setting="start" type="color" value="#62e3ff"></label>
@@ -154,6 +160,12 @@
                   <input id="breath-depth" data-setting="breathDepth" data-unit="%" type="range" min="0" max="100" step="1" value="70">
                 </div>
               </div>
+              <label id="gradient-shimmer-field" class="toggle">Shimmer<input id="gradient-shimmer" data-setting="gradientShimmer" type="checkbox" aria-controls="gradient-shimmer-controls"></label>
+              <div id="gradient-shimmer-controls" class="range-control" hidden>
+                <div class="control-label"><label for="gradient-shimmer-strength">Shimmer strength</label><output for="gradient-shimmer-strength">15%</output></div>
+                <input id="gradient-shimmer-strength" data-setting="shimmerStrength" data-unit="%" type="range" min="5" max="25" step="1" value="15">
+              </div>
+              <p id="gradient-capability-note" class="hint capability-note" hidden></p>
             </div>
 
             <div data-effect-panel="typewriter" hidden>

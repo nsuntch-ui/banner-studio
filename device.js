@@ -74,6 +74,9 @@ const bannerDevice = (() => {
       data.set("pulseMs", config.settings.pulseMs ?? 2500);
       data.set("breathMs", config.settings.breathMs ?? 3250);
       data.set("breathDepth", config.settings.breathDepth ?? 70);
+      data.set("gradientAnchor", config.settings.gradientAnchor ?? "text");
+      data.set("gradientShimmer", Number(config.settings.gradientShimmer ?? false));
+      data.set("shimmerStrength", config.settings.shimmerStrength ?? 15);
     } else if (config.effect === "typewriter") {
       data.set("typingRhythm", config.settings.typingRhythm ?? "robotic");
       data.set("typingExit", config.settings.typingExit ?? "restart");
@@ -149,6 +152,10 @@ const bannerDevice = (() => {
           !interval(settings.pulseMs, 500, 10000)) ||
         (config.effect === "gradient" && features.includes("gradient-breathing") &&
           (!interval(settings.breathMs, 500, 10000) || !range(settings.breathDepth, 0, 100))) ||
+        (config.effect === "gradient" && features.includes("gradient-anchor") &&
+          !["text", "display"].includes(settings.gradientAnchor)) ||
+        (config.effect === "gradient" && features.includes("gradient-shimmer") &&
+          (typeof settings.gradientShimmer !== "boolean" || !range(settings.shimmerStrength, 5, 25))) ||
         (config.effect === "typewriter" && typeof settings.speed !== "number") ||
         (config.effect === "typewriter" && features.includes("typewriter-style") &&
           (!["robotic", "human"].includes(settings.typingRhythm) ||
@@ -290,6 +297,11 @@ const bannerDevice = (() => {
     if (!features.includes("gradient-breathing")) {
       body.delete("breathMs");
       body.delete("breathDepth");
+    }
+    if (!features.includes("gradient-anchor")) body.delete("gradientAnchor");
+    if (!features.includes("gradient-shimmer")) {
+      body.delete("gradientShimmer");
+      body.delete("shimmerStrength");
     }
     if (!features.includes("marquee-turn-pause")) body.delete("turnPauseMs");
     if (!features.includes("typewriter-style")) {
