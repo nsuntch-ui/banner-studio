@@ -97,6 +97,7 @@ const cipherLockControls = document.querySelector("#cipher-lock-controls");
 const dropSpreadField = document.querySelector("#drop-spread-field");
 const dropExitField = document.querySelector("#drop-exit-field");
 const curtainExitField = document.querySelector("#curtain-exit-field");
+const zipperExitField = document.querySelector("#zipper-exit-field");
 const radarExitField = document.querySelector("#radar-exit-field");
 const rainExitField = document.querySelector("#rain-exit-field");
 const liquidDrainControls = document.querySelector("#liquid-drain-controls");
@@ -162,10 +163,11 @@ const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, wave
   typingRhythm: "robotic", typingExit: "restart", typingShift: "snap", breathMs: 3250, breathDepth: 70,
   radarBeamColor: "#50e7bf", radarDirection: "right", radarTrail: "afterglow",
   rainColor: "#4bd173", rainDensity: "medium", rainExit: "dissolve",
-  fillColor: "#2fe8d0", fillMs: 2000, fillEnd: "drain", fillHoldMs: 2000, drainMs: 1250 };
+  fillColor: "#2fe8d0", fillMs: 2000, fillEnd: "drain", fillHoldMs: 2000, drainMs: 1250,
+  zipperPattern: "rows", zipperDirection: "inward" };
 const choiceBindings = [];
 const palettePresets = [];
-const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain", "radar", "matrix-rain", "liquid-fill"];
+const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain", "radar", "matrix-rain", "liquid-fill", "zipper"];
 const secondsSettings = ["pulseMs", "breathMs", "decodeMs", "enterMs", "holdMs", "exitMs", "fillMs", "fillHoldMs", "drainMs"];
 const effectTitles = {
   marquee: "Marquee",
@@ -177,6 +179,7 @@ const effectTitles = {
   cipher: "Cipher",
   "drop-bounce": "Drop Bounce",
   curtain: "Curtain",
+  zipper: "Zipper",
   radar: "Radar",
   "matrix-rain": "Matrix Rain",
   "liquid-fill": "Liquid Fill",
@@ -1321,10 +1324,11 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
   if (draft.effect === "drop-bounce" && !canDropSpread) draft.settings.dropSpread = "standard";
   if (dropExitField) dropExitField.hidden = !canExitTime || !draft.settings.animatedExit;
   if (curtainExitField) curtainExitField.hidden = !canExitTime || !draft.settings.animatedExit;
+  if (zipperExitField) zipperExitField.hidden = !canExitTime || !draft.settings.animatedExit;
   if (radarExitField) radarExitField.hidden = !draft.settings.animatedExit;
   if (rainExitField) rainExitField.hidden = draft.settings.rainExit === "off";
   if (liquidDrainControls) liquidDrainControls.hidden = draft.settings.fillEnd !== "drain";
-  if ((draft.effect === "drop-bounce" || draft.effect === "curtain") && !canExitTime) {
+  if (bannerDevice.isTransition(draft.effect) && !canExitTime) {
     draft.settings.exitMs = draft.settings.enterMs;
   }
   if (!canRepeat) Object.assign(draft.motion, { repeat: "continuous", pauseMs: 1500 });
@@ -2765,6 +2769,32 @@ function dropOffset(settings, index, first, last, phase, progress) {
   return Math.round(-1.7 * Math.sin(Math.PI * (step - 0.72) / 0.28));
 }
 
+function drawZipper(text, start, light, settings) {
+  const phase = animation.transitionPhase;
+  if (phase === "gap") return;
+  const amount = phase === "enter" ? animation.transitionProgress
+    : phase === "exit" ? 1 - animation.transitionProgress : 1;
+  if (amount <= 0) return;
+  const left = Math.max(0, start);
+  const right = Math.min(width, start + textWidth(text)) - 1;
+  const span = Math.floor((right - left) / 2);
+  const stagger = Math.max(1, span);
+  const limit = amount * (4 * span + stagger);
+  const outward = settings.zipperDirection === "outward";
+  const checkerboard = settings.zipperPattern === "checkerboard";
+  const columns = messageGlyphColumns(text, start);
+  const color = rgb(settings.color);
+  for (let x = left; x <= right; x++) {
+    if (!columns[x]) continue;
+    const depth = Math.min(x - left, right - x);
+    const front = 4 * (outward ? span - depth : depth);
+    for (let y = 0; y < height; y++) {
+      const lane = (y + (checkerboard ? x : 0)) & 1;
+      if ((columns[x] & (1 << y)) && front + lane * stagger <= limit) pixel(x, y, color, light);
+    }
+  }
+}
+
 function drawTransition(text, left, light, effect, settings) {
   const phase = animation.transitionPhase;
   if (phase === "gap") return;
@@ -3098,7 +3128,8 @@ function drawEffect(text, state) {
     return;
   }
   if (bannerDevice.isTransition(effect)) {
-    drawTransition(text, left, light, effect, settings);
+    if (effect === "zipper") drawZipper(text, left, light, settings);
+    else drawTransition(text, left, light, effect, settings);
     return;
   }
   if (effect === "radar") {

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=870ead349389">
+  <link rel="stylesheet" href="styles.css?v=56382c27a7da">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=58e814a71158"></script>
-  <script defer src="editor.js?v=b50ba79ac647"></script>
+  <script defer src="device.js?v=856bedcbe303"></script>
+  <script defer src="editor.js?v=faa609038ced"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -93,6 +93,7 @@
             <label><input type="radio" name="effect" value="cipher"><span class="effect-card"><span class="effect-sample sample-cipher" aria-hidden="true">HE<span>*?0</span></span><strong>Cipher</strong><small>Decode text</small></span></label>
             <label><input type="radio" name="effect" value="drop-bounce"><span class="effect-card"><span class="effect-sample sample-drop-bounce" aria-hidden="true"><span>D</span><span>R</span>OP</span><strong>Drop Bounce</strong><small>Falling letters</small></span></label>
             <label><input type="radio" name="effect" value="curtain"><span class="effect-card"><span class="effect-sample sample-curtain" aria-hidden="true"><span>HE</span><span>LLO</span></span><strong>Curtain</strong><small>Sliding halves</small></span></label>
+            <label><input type="radio" name="effect" value="zipper"><span class="effect-card"><span class="effect-sample sample-zipper" aria-hidden="true"><span>ZIP</span></span><strong>Zipper</strong><small>Interleaved reveal</small></span></label>
             <label><input type="radio" name="effect" value="radar"><span class="effect-card"><span class="effect-sample sample-radar" aria-hidden="true"><span>RAD</span><span></span></span><strong>Radar</strong><small>Sweeping beam</small></span></label>
             <label><input type="radio" name="effect" value="matrix-rain"><span class="effect-card"><span class="effect-sample sample-matrix-rain" aria-hidden="true"><span>R</span><span>A</span><span>I</span><span>N</span></span><strong>Matrix Rain</strong><small>Falling light trails</small></span></label>
             <label><input type="radio" name="effect" value="liquid-fill"><span class="effect-card"><span class="effect-sample sample-liquid-fill" aria-hidden="true"><span>FILL</span></span><strong>Liquid Fill</strong><small>Rising color</small></span></label>
@@ -417,6 +418,35 @@
               <div id="curtain-exit-field" class="range-control">
                 <div class="control-label"><label for="curtain-exit">Exit time</label><output for="curtain-exit">1.25 s</output></div>
                 <input id="curtain-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+            </div>
+
+            <div data-effect-panel="zipper" hidden>
+              <div data-choice-label="Pattern">
+                <select id="zipper-pattern" data-setting="zipperPattern" hidden>
+                  <option value="rows" selected>Interleaved rows</option>
+                  <option value="checkerboard">Checkerboard</option>
+                </select>
+              </div>
+              <div data-choice-label="Reveal direction">
+                <select id="zipper-direction" data-setting="zipperDirection" hidden>
+                  <option value="inward" selected>Inward</option>
+                  <option value="outward">Outward</option>
+                </select>
+              </div>
+              <label class="swatch">Text color<input data-setting="color" type="color" value="#96edc9"></label>
+              <div class="range-control">
+                <div class="control-label"><label for="zipper-enter">Reveal time</label><output for="zipper-enter">1.25 s</output></div>
+                <input id="zipper-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="zipper-hold">Hold time</label><output for="zipper-hold">2.5 s</output></div>
+                <input id="zipper-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
+              </div>
+              <label class="toggle compact-toggle"><span>Unzip on exit</span><input data-setting="animatedExit" type="checkbox" checked aria-controls="zipper-exit-field"></label>
+              <div id="zipper-exit-field" class="range-control">
+                <div class="control-label"><label for="zipper-exit">Exit time</label><output for="zipper-exit">1.25 s</output></div>
+                <input id="zipper-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
               </div>
             </div>
 

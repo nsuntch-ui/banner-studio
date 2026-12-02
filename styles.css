@@ -809,6 +809,14 @@ input { accent-color: var(--accent); }
 .sample-drop-bounce span:nth-child(2) { transform: translateY(-.12em); }
 .sample-curtain { color: #f5bfdf; }
 .sample-curtain span + span { border-inline-start: 1px solid #a55e8e; margin-inline-start: .14em; padding-inline-start: .14em; }
+.sample-zipper { color: #96edc9; }
+@supports (background-clip: text) {
+  .sample-zipper span {
+    background: repeating-linear-gradient(#96edc9 0 2px, #529b83 2px 4px);
+    background-clip: text;
+    color: transparent;
+  }
+}
 .sample-marquee { color: #bdfb89; }
 .sample-marquee span { color: #77af55; }
 .sample-gradient { background: linear-gradient(100deg, #182739, #322143); color: #edc2fd; }

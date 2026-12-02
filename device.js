@@ -21,6 +21,7 @@ const bannerDevice = (() => {
       cipherOrder: /^(forward|reverse|outside-in)$/, decodeMs: /^\d+$/, holdMs: /^\d+$/, scrambleRate: /^\d+$/ },
     "drop-bounce": { ...transitionFields, dropLanding: /^(soft|firm)$/, dropOrder: /^(left|right|together)$/ },
     curtain: { ...transitionFields, curtainAxis: /^(sides|top-bottom)$/, seamGlow: /^(true|false)$/ },
+    zipper: { ...transitionFields, zipperPattern: /^(rows|checkerboard)$/, zipperDirection: /^(inward|outward)$/ },
     radar: { color, radarBeamColor: color, radarDirection: /^(left|right|alternate)$/,
       radarTrail: /^(sharp|afterglow)$/, enterMs: /^\d+$/, holdMs: /^\d+$/, animatedExit: /^(true|false)$/,
       exitMs: /^\d+$/ },
@@ -31,7 +32,7 @@ const bannerDevice = (() => {
   };
 
   function isTransition(effect) {
-    return effect === "drop-bounce" || effect === "curtain";
+    return effect === "drop-bounce" || effect === "curtain" || effect === "zipper";
   }
 
   function isStationaryEffect(effect) {
