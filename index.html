@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=9213afa39ec9">
+  <link rel="stylesheet" href="styles.css?v=cc77e42daf23">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=3e67b7b7468d"></script>
-  <script defer src="editor.js?v=3a182696e5ab"></script>
+  <script defer src="device.js?v=f0bdbe22e946"></script>
+  <script defer src="editor.js?v=e2d36859c2f3"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -107,6 +107,7 @@
             </div>
           </fieldset>
           <p id="effect-capability-note" class="hint capability-note" hidden></p>
+          <button id="saved-looks-open" class="ghost saved-looks-open" type="button" aria-haspopup="dialog" aria-controls="saved-looks-dialog">Saved looks</button>
         </section>
       </section>
 
@@ -610,6 +611,33 @@
 
     </form>
   </main>
+  <dialog id="saved-looks-dialog" class="settings-dialog" aria-labelledby="saved-looks-title">
+    <header class="settings-header">
+      <h2 id="saved-looks-title">Saved looks</h2>
+      <button id="saved-looks-close" class="ghost" type="button" autofocus>Close</button>
+    </header>
+    <section class="settings-section saved-looks-body">
+      <div class="saved-looks-location">
+        <p id="saved-looks-source" class="hint"></p>
+        <button id="saved-looks-location" class="ghost" type="button" hidden>Browser looks</button>
+      </div>
+      <p id="saved-looks-status" class="hint" role="status"></p>
+      <ol id="saved-looks-list" class="saved-looks-list"></ol>
+      <button id="saved-looks-add" class="ghost" type="button" hidden>Add a look</button>
+      <form id="saved-looks-form" class="saved-looks-form" hidden>
+        <p id="saved-looks-form-title"></p>
+        <label id="saved-looks-name-field" class="field" for="saved-looks-name">Look name
+          <input id="saved-looks-name" type="text" maxlength="32" autocomplete="off" aria-describedby="saved-looks-form-status">
+        </label>
+        <div class="saved-looks-actions">
+          <button id="saved-looks-confirm" class="ghost" type="submit">Save look</button>
+          <button id="saved-looks-delete" class="ghost" type="button" hidden>Delete…</button>
+          <button id="saved-looks-cancel" class="ghost" type="button">Cancel</button>
+        </div>
+        <p id="saved-looks-form-status" class="hint" role="status"></p>
+      </form>
+    </section>
+  </dialog>
   <dialog id="offline-dialog" class="settings-dialog offline-dialog" aria-labelledby="offline-title">
     <header class="settings-header">
       <h2 id="offline-title">Connect directly</h2>

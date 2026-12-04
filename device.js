@@ -269,6 +269,34 @@ const bannerDevice = (() => {
       .then(checkState);
   }
 
+  function validLookName(name) {
+    return typeof name === "string" && name.trim() === name && name.length > 0 &&
+      !/[\u0000-\u001f\u007f]/.test(name) && new TextEncoder().encode(name).length <= 32;
+  }
+
+  function checkLook(look, state) {
+    if (!range(look?.slot, 1, 10) || !range(look.token, 1, 4294967295) || !validLookName(look.name)) {
+      throw new Error("A saved look has an invalid name or slot.");
+    }
+    const { effect, motion, settings } = look.appearance ?? {};
+    const config = { effect, motion, settings, message: "", brightness: 0, enabled: true, allCaps: true };
+    checkState({ version: 1, width: 64, height: 8, instance: "", revision: 0, save: "saved",
+      effects: state?.effects, features: state?.features, config });
+    return { slot: look.slot, token: look.token, name: look.name, appearance: { effect, motion, settings } };
+  }
+
+  async function lookRequest(device, state, method = "GET", params) {
+    const data = await request(device.origin, "/api/v1/looks", {
+      method, headers: { "X-Banner-Key": device.key },
+      ...(params && { body: new URLSearchParams(params) }),
+    }, 5000);
+    if (!Array.isArray(data?.looks) || data.looks.length > 10 ||
+        new Set(data.looks.map(look => look?.slot)).size !== data.looks.length) {
+      throw new Error("The banner returned an invalid list of saved looks.");
+    }
+    return data.looks.map(look => checkLook(look, state));
+  }
+
   function wifiRecovery(device, onHotspot) {
     return request(device.origin, onHotspot ? "/api/v1/wifi/reconnect" : "/api/v1/wifi/setup", {
       method: "POST", headers: { "X-Banner-Key": device.key },
@@ -335,5 +363,6 @@ const bannerDevice = (() => {
     }, undefined, true).then(checkState);
   }
 
-  return { address, fields, isTransition, validKey, handoff, appLink, claim, localNetworkPermission, wifiRecovery, forgetWiFi, pair, get, put };
+  return { address, fields, isTransition, validKey, handoff, appLink, claim, localNetworkPermission,
+    wifiRecovery, forgetWiFi, pair, get, put, validLookName, checkLook, lookRequest };
 })();

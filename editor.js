@@ -871,6 +871,242 @@ function showEffectLibraryPage(index) {
   }
 }
 
+function bindSavedLooks() {
+  const open = document.querySelector("#saved-looks-open");
+  const dialog = document.querySelector("#saved-looks-dialog");
+  if (!open || !dialog?.querySelector) return;
+  const find = id => dialog.querySelector("#saved-looks-" + id);
+  const close = find("close");
+  const sourceLabel = find("source");
+  const locationButton = find("location");
+  const status = find("status");
+  const list = find("list");
+  const add = find("add");
+  const form = find("form");
+  const formTitle = find("form-title");
+  const nameField = find("name-field");
+  const nameInput = find("name");
+  const confirm = find("confirm");
+  const erase = find("delete");
+  const cancel = find("cancel");
+  const feedback = find("form-status");
+  const limit = 10;
+  const initialSlots = 3;
+  let view = null;
+
+  const bannerSource = () => deviceState?.features?.includes("saved-looks") ? device : null;
+  const isCurrent = state => view === state && dialog.open;
+  const storageKey = slot => `banner-studio.look.v1.${slot}`;
+
+  function closeLooks() {
+    dialog.close();
+    open.focus({ preventScroll: true });
+  }
+
+  function browserLooks() {
+    const looks = [];
+    for (let slot = 1; slot <= limit; slot++) {
+      const raw = localStorage.getItem(storageKey(slot));
+      if (!raw) continue;
+      try {
+        const entry = bannerDevice.checkLook(JSON.parse(raw));
+        if (entry.slot === slot) looks.push(entry);
+      } catch {
+        // A damaged slot can be reused without affecting the other looks.
+      }
+    }
+    return looks;
+  }
+
+  function renderLooks(state) {
+    list.replaceChildren();
+    const count = Math.max(initialSlots, ...state.looks.map(look => look.slot));
+    for (let slot = 1; slot <= count; slot++) {
+      const look = state.looks.find(entry => entry.slot === slot);
+      const item = document.createElement("li");
+      const summary = document.createElement("div");
+      const label = document.createElement("strong");
+      const detail = document.createElement("small");
+      label.textContent = look?.name ?? `Slot ${slot}`;
+      detail.textContent = look ? effectTitle(look.appearance.effect) : "Empty";
+      summary.append(label, detail);
+      const actions = document.createElement("div");
+      actions.className = "saved-looks-actions";
+      const button = (text, action) => {
+        const element = document.createElement("button");
+        element.type = "button";
+        element.className = "ghost";
+        element.textContent = text;
+        element.setAttribute("aria-label", `${text} ${label.textContent}`);
+        element.addEventListener("click", () => { if (!state.busy) action(element); });
+        actions.append(element);
+        return element;
+      };
+      if (look) button("Apply", () => applyLook(look)).dataset.lookSlot = slot;
+      button(look ? "Manage" : "Save", trigger => editLook(slot, look, trigger)).dataset.lookSlot = slot;
+      item.append(summary, actions);
+      list.append(item);
+    }
+    add.hidden = count >= limit || state.looks.length < count;
+    sourceLabel.textContent = `${state.banner ? "On this banner" : "In this browser"} · ${state.looks.length} of ${limit} saved`;
+  }
+
+  function editLook(slot, look, trigger) {
+    if (!view || view.busy) return;
+    view.edit = { slot, look, trigger, remove: false };
+    form.hidden = false;
+    formTitle.textContent = look ? `Replace ${look.name} with the current effect and settings?` : "Save the current effect and settings";
+    nameInput.value = look?.name ?? `Look ${slot}`;
+    nameField.hidden = false;
+    erase.hidden = !look;
+    confirm.textContent = look ? "Replace look" : "Save look";
+    feedback.textContent = "";
+    nameInput.focus();
+    nameInput.select();
+  }
+
+  function hideForm() {
+    const trigger = view?.edit?.trigger;
+    if (view) view.edit = null;
+    form.hidden = true;
+    trigger?.focus({ preventScroll: true });
+  }
+
+  function ensureSource(state, requireOnline = true) {
+    if (state.source !== bannerSource() || state.epoch !== sessionEpoch) {
+      throw new Error("The connection changed. Close and reopen Saved looks.");
+    }
+    if (requireOnline && state.banner && !online) throw new Error("Reconnect to the banner to manage its saved looks.");
+  }
+
+  function applyLook(look) {
+    try {
+      ensureSource(view, false);
+    } catch (error) {
+      status.textContent = error.message;
+      return;
+    }
+    const next = { ...draft, ...look.appearance };
+    if (!supportsDraft(next)) {
+      status.textContent = "This look uses options that require newer banner firmware.";
+      return;
+    }
+    setControls(next);
+    updateEditor(false, true);
+    closeLooks();
+    announceConnection(`Selected ${look.name}`);
+  }
+
+  async function loadLooks(browserOnly = false) {
+    const source = bannerSource();
+    const state = { source, banner: browserOnly ? null : source, epoch: sessionEpoch, looks: [], busy: true, edit: null };
+    view = state;
+    form.hidden = true;
+    confirm.disabled = false;
+    erase.disabled = false;
+    cancel.disabled = false;
+    add.hidden = true;
+    list.replaceChildren();
+    sourceLabel.textContent = state.banner ? "On this banner" : "In this browser";
+    locationButton.hidden = !source;
+    locationButton.textContent = state.banner ? "Browser looks" : "Banner looks";
+    status.textContent = "Loading looks…";
+    try {
+      ensureSource(state);
+      state.looks = state.banner ? await bannerDevice.lookRequest(state.banner, deviceState) : browserLooks();
+      if (!isCurrent(state)) return;
+      ensureSource(state);
+      renderLooks(state);
+      status.textContent = "";
+    } catch (error) {
+      if (isCurrent(state)) status.textContent = error.message;
+    } finally {
+      state.busy = false;
+    }
+  }
+
+  open.addEventListener("click", () => {
+    if (dialog.open) return;
+    dialog.showModal();
+    loadLooks();
+  });
+  locationButton.addEventListener("click", () => {
+    if (view && !view.busy) loadLooks(Boolean(view.banner));
+  });
+  close.addEventListener("click", closeLooks);
+  dialog.addEventListener("cancel", event => {
+    event.preventDefault();
+    if (!form.hidden && !view?.busy) hideForm();
+    else closeLooks();
+  });
+  cancel.addEventListener("click", hideForm);
+  add.addEventListener("click", () => {
+    if (!view || add.hidden) return;
+    editLook(Math.max(initialSlots, ...view.looks.map(look => look.slot)) + 1, null, add);
+  });
+  erase.addEventListener("click", () => {
+    if (!view?.edit?.look || view.busy) return;
+    view.edit.remove = true;
+    formTitle.textContent = `Delete ${view.edit.look.name}?`;
+    nameField.hidden = true;
+    erase.hidden = true;
+    confirm.textContent = "Delete look";
+    feedback.textContent = "";
+    confirm.focus();
+  });
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const state = view;
+    if (!state?.edit || state.busy) return;
+    const { slot, look, remove } = state.edit;
+    const token = look?.token ?? 0;
+    const name = nameInput.value.trim();
+    state.busy = true;
+    confirm.disabled = true;
+    erase.disabled = true;
+    cancel.disabled = true;
+    feedback.textContent = remove ? "Deleting…" : "Saving…";
+    try {
+      ensureSource(state);
+      if (!remove && !bannerDevice.validLookName(name)) throw new Error("Enter a short name for this look.");
+      if (state.banner) {
+        if (!remove && (!sameConfig(draft, applied) || applying || waitingForRetry || !validMessage(draft.message))) {
+          throw new Error("Wait for the current effect to reach the banner, then try again.");
+        }
+        const params = remove ? { slot, token } : { slot, token, name, instance: deviceState.instance, revision: deviceState.revision };
+        state.looks = await bannerDevice.lookRequest(state.banner, deviceState, remove ? "POST" : "PUT", params);
+      } else {
+        const current = browserLooks().find(entry => entry.slot === slot);
+        if ((current?.token ?? 0) !== token) throw new Error("This slot changed in another tab. Reopen Saved looks and try again.");
+        if (remove) localStorage.removeItem(storageKey(slot));
+        else {
+          const { effect, motion, settings } = draft;
+          let next;
+          do { next = crypto.getRandomValues(new Uint32Array(1))[0]; } while (!next || next === token);
+          localStorage.setItem(storageKey(slot), JSON.stringify({ slot, token: next, name, appearance: { effect, motion, settings } }));
+        }
+        state.looks = browserLooks();
+      }
+      if (!isCurrent(state)) return;
+      ensureSource(state);
+      hideForm();
+      renderLooks(state);
+      status.textContent = remove ? `Deleted ${look.name}.` : `Saved ${name}.`;
+      (list.querySelector(`[data-look-slot="${slot}"]`) ?? close).focus({ preventScroll: true });
+    } catch (error) {
+      if (isCurrent(state)) feedback.textContent = error.message;
+    } finally {
+      state.busy = false;
+      if (isCurrent(state)) {
+        confirm.disabled = false;
+        erase.disabled = false;
+        cancel.disabled = false;
+      }
+    }
+  });
+}
+
 function setControls(config) {
   message.value = config.message;
   brightness.value = config.brightness;
@@ -3245,6 +3481,7 @@ for (const button of tuningGroups.length ? tuningButtons : []) {
 }
 effectPagePrevious?.addEventListener("click", () => showEffectLibraryPage(effectLibraryPage - 1));
 effectPageNext?.addEventListener("click", () => showEffectLibraryPage(effectLibraryPage + 1));
+bindSavedLooks();
 applyAppearance(layoutTheme, "layout");
 applyAppearance(colorScheme, "palette");
 updateEditor();
