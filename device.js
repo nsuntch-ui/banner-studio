@@ -61,6 +61,7 @@ const bannerDevice = (() => {
       enabled: Number(config.enabled), allCaps: Number(config.allCaps ?? true), scrollSpeed: config.motion.speed,
       scrollDirection: config.motion.direction, alignment: config.motion.alignment,
       repeat: config.motion.repeat ?? "continuous", pauseMs: config.motion.pauseMs ?? 1500,
+      longText: config.motion.longText ?? "clip", pageMs: config.motion.pageMs ?? 3000,
     });
     for (const name of Object.keys(effects[config.effect])) {
       const value = config.settings[name];
@@ -142,6 +143,8 @@ const bannerDevice = (() => {
         !["left", "center", "right"].includes(motion.alignment) ||
         (features.includes("repeat") &&
           (!["continuous", "pause"].includes(motion.repeat) || !interval(motion.pauseMs, 250, 12000))) ||
+        ((features.includes("paged-text") || motion.longText !== undefined) &&
+          (!["clip", "pages"].includes(motion.longText) || !interval(motion.pageMs, 1000, 10000))) ||
         !Object.entries(spec).every(([name, pattern]) => validSetting(pattern, settings[name])) ||
         (config.effect === "marquee" && features.includes("marquee-rainbow") &&
           (!["solid", "rainbow"].includes(settings.colorMode) || !range(settings.colorSpeed, 0, 60))) ||
@@ -316,6 +319,10 @@ const bannerDevice = (() => {
     if (!features.includes("repeat")) {
       body.delete("repeat");
       body.delete("pauseMs");
+    }
+    if (!features.includes("paged-text")) {
+      body.delete("longText");
+      body.delete("pageMs");
     }
     if (!features.includes("marquee-rainbow")) {
       body.delete("colorMode");

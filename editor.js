@@ -71,6 +71,8 @@ const scrollSpeed = document.querySelector("#scroll-speed");
 const scrollSpeedValue = document.querySelector("#scroll-speed-value");
 const scrollDirection = document.querySelector("#scroll-direction");
 const alignment = document.querySelector("#alignment");
+const longText = document.querySelector("#long-text");
+const pageHold = document.querySelector("#page-hold");
 const repeatOptions = document.querySelector("#repeat-options");
 const repeatMode = document.querySelector("#repeat-mode");
 const repeatPauseField = document.querySelector("#repeat-pause-field");
@@ -734,6 +736,9 @@ function startAnimation(state) {
   return {
     time: 0,
     textX: initialTextX(state),
+    pages: [],
+    pageIndex: 0,
+    pagePhase: 0,
     bounceDirection: 1,
     passWait: null,
     turnHolding: false,
@@ -779,11 +784,14 @@ function readEditor() {
     alignment.value = motion.alignment;
     if (repeatMode) repeatMode.value = motion.repeat;
     if (repeatPause) repeatPause.value = motion.pauseMs;
+    if (longText) longText.value = motion.longText ?? "clip";
+    if (pageHold) pageHold.value = motion.pageMs ?? 3000;
     activeEffect = effect;
   }
   const scrollable = panel.dataset.scrollDefault !== undefined;
   const motion = { speed: scrollable ? scrollSpeed.valueAsNumber : 0, direction: scrollDirection.value,
-    alignment: alignment.value, repeat: repeatMode?.value || "continuous", pauseMs: repeatPause?.valueAsNumber || 1500 };
+    alignment: alignment.value, repeat: repeatMode?.value || "continuous", pauseMs: repeatPause?.valueAsNumber || 1500,
+    longText: longText?.value || "clip", pageMs: pageHold?.valueAsNumber || 3000 };
   motionByEffect.set(effect, motion);
   scrollOptions.hidden = !scrollable;
   const settings = {};
@@ -852,7 +860,8 @@ function initialTextX(state) {
 
 function supportsDraft(config) {
   return supportsEffect(config.effect) &&
-    (config.effect !== "multi-color" || config.settings.colorCount <= 3 || supportsFiveColors());
+    (config.effect !== "multi-color" || config.settings.colorCount <= 3 || supportsFiveColors()) &&
+    (config.motion.longText !== "pages" || !device || deviceState?.features?.includes("paged-text"));
 }
 
 let effectLibraryPage = 0;
@@ -880,6 +889,7 @@ function bindSavedLooks() {
   const sourceLabel = find("source");
   const locationButton = find("location");
   const status = find("status");
+  const refresh = find("refresh");
   const list = find("list");
   const add = find("add");
   const form = find("form");
@@ -952,7 +962,7 @@ function bindSavedLooks() {
   }
 
   function editLook(slot, look, trigger) {
-    if (!view || view.busy) return;
+    if (!view || view.busy || view.needsRefresh) return;
     view.edit = { slot, look, trigger, remove: false };
     form.hidden = false;
     formTitle.textContent = look ? `Replace ${look.name} with the current effect and settings?` : "Save the current effect and settings";
@@ -997,6 +1007,14 @@ function bindSavedLooks() {
     announceConnection(`Selected ${look.name}`);
   }
 
+  function requireLookRefresh(state, message) {
+    state.needsRefresh = true;
+    refresh.hidden = false;
+    add.hidden = true;
+    status.textContent = message;
+    if (!form.hidden) refresh.focus({ preventScroll: true });
+  }
+
   async function loadLooks(browserOnly = false) {
     const source = bannerSource();
     const state = { source, banner: browserOnly ? null : source, epoch: sessionEpoch, looks: [], busy: true, edit: null };
@@ -1005,10 +1023,12 @@ function bindSavedLooks() {
     confirm.disabled = false;
     erase.disabled = false;
     cancel.disabled = false;
+    refresh.hidden = true;
     add.hidden = true;
     list.replaceChildren();
     sourceLabel.textContent = state.banner ? "On this banner" : "In this browser";
     locationButton.hidden = !source;
+    locationButton.disabled = true;
     locationButton.textContent = state.banner ? "Browser looks" : "Banner looks";
     status.textContent = "Loading looks…";
     try {
@@ -1019,9 +1039,14 @@ function bindSavedLooks() {
       renderLooks(state);
       status.textContent = "";
     } catch (error) {
-      if (isCurrent(state)) status.textContent = error.message;
+      if (isCurrent(state)) {
+        requireLookRefresh(state, state.banner && online && !error.status
+          ? "Couldn’t load the banner’s looks. Check the connection and refresh."
+          : error.message);
+      }
     } finally {
       state.busy = false;
+      if (isCurrent(state)) locationButton.disabled = false;
     }
   }
 
@@ -1032,6 +1057,11 @@ function bindSavedLooks() {
   });
   locationButton.addEventListener("click", () => {
     if (view && !view.busy) loadLooks(Boolean(view.banner));
+  });
+  refresh.addEventListener("click", () => {
+    if (!view || view.busy) return;
+    close.focus({ preventScroll: true });
+    loadLooks(!view.banner);
   });
   close.addEventListener("click", closeLooks);
   dialog.addEventListener("cancel", event => {
@@ -1058,11 +1088,13 @@ function bindSavedLooks() {
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const state = view;
-    if (!state?.edit || state.busy) return;
+    if (!state?.edit || state.busy || state.needsRefresh) return;
     const { slot, look, remove } = state.edit;
     const token = look?.token ?? 0;
     const name = nameInput.value.trim();
+    let requestedBannerWrite = false;
     state.busy = true;
+    locationButton.disabled = true;
     confirm.disabled = true;
     erase.disabled = true;
     cancel.disabled = true;
@@ -1075,10 +1107,15 @@ function bindSavedLooks() {
           throw new Error("Wait for the current effect to reach the banner, then try again.");
         }
         const params = remove ? { slot, token } : { slot, token, name, instance: deviceState.instance, revision: deviceState.revision };
+        requestedBannerWrite = true;
         state.looks = await bannerDevice.lookRequest(state.banner, deviceState, remove ? "POST" : "PUT", params);
       } else {
         const current = browserLooks().find(entry => entry.slot === slot);
-        if ((current?.token ?? 0) !== token) throw new Error("This slot changed in another tab. Reopen Saved looks and try again.");
+        if ((current?.token ?? 0) !== token) {
+          const conflict = new Error("This slot changed in another tab.");
+          conflict.status = 409;
+          throw conflict;
+        }
         if (remove) localStorage.removeItem(storageKey(slot));
         else {
           const { effect, motion, settings } = draft;
@@ -1095,13 +1132,24 @@ function bindSavedLooks() {
       status.textContent = remove ? `Deleted ${look.name}.` : `Saved ${name}.`;
       (list.querySelector(`[data-look-slot="${slot}"]`) ?? close).focus({ preventScroll: true });
     } catch (error) {
-      if (isCurrent(state)) feedback.textContent = error.message;
+      if (isCurrent(state)) {
+        if (error.status === 409) {
+          feedback.textContent = error.message;
+          requireLookRefresh(state, "Refresh saved looks to see the current slots.");
+        } else if (requestedBannerWrite && (!error.status || error.status >= 500)) {
+          feedback.textContent = remove ? "Couldn’t confirm the deletion." : "Couldn’t confirm the save.";
+          requireLookRefresh(state, "Refresh saved looks to see what the banner kept.");
+        } else {
+          feedback.textContent = error.message;
+        }
+      }
     } finally {
       state.busy = false;
       if (isCurrent(state)) {
-        confirm.disabled = false;
-        erase.disabled = false;
+        confirm.disabled = Boolean(state.needsRefresh);
+        erase.disabled = Boolean(state.needsRefresh);
         cancel.disabled = false;
+        locationButton.disabled = false;
       }
     }
   });
@@ -1117,6 +1165,8 @@ function setControls(config) {
     effectChoice.checked = true;
     showEffectLibraryPage(effectLibraryPages.indexOf(effectChoice.closest?.("[data-effect-page]")));
   }
+  if (longText) longText.value = config.motion.longText ?? "clip";
+  if (pageHold) pageHold.value = config.motion.pageMs ?? 3000;
   motionByEffect.set(config.effect, { repeat: "continuous", pauseMs: 1500, ...config.motion });
   activeEffect = undefined;
   if (turnPause && config.effect === "marquee") turnPause.value = config.settings.turnPauseMs ?? 0;
@@ -1637,18 +1687,30 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
   scrollDirectionField.hidden = stationary;
   const typingFollow = draft.effect === "typewriter" && canFollow && valid && textWidth(draft.message) > width;
   alignmentField.hidden = !stationary || typingFollow;
-  clipNote.hidden = !stationary || !valid || textWidth(draft.message) <= width;
+  const wideStationary = valid && stationary && textWidth(draft.message) > width;
+  const canPage = !device || features.includes("paged-text");
+  const showPaging = wideStationary && supportsTextPages(draft.effect);
+  const paging = showPaging && draft.motion.longText === "pages";
+  if (longText && pageHold) {
+    document.querySelector("#long-text-field").hidden = !showPaging || !canPage;
+    document.querySelector("#page-hold-field").hidden = !paging || !canPage;
+    const pageHoldValue = document.querySelector("#page-hold-value");
+    pageHoldValue.value = `${draft.motion.pageMs / 1000} s`;
+    pageHold.setAttribute("aria-valuetext", pageHoldValue.value);
+  }
+  clipNote.hidden = !wideStationary || paging;
   clipNote.textContent = typingFollow
     ? "Long messages start at the left and shift to keep new text in view."
     : "Text outside the display is cropped.";
   if (messagePreviewNote) {
-    const wideStationary = valid && draft.message.length > 0 && stationary && textWidth(draft.message) > width;
     messagePreviewNote.hidden = !wideStationary;
     if (wideStationary) {
       messagePreviewNote.textContent = typingFollow
         ? `Long text (${textWidth(draft.message)} px > 64 px): starts left and pans to follow new letters.`
-        : `Stationary (${draft.motion.alignment}): text wider than 64 px is cropped on the display.` +
-          (scrollableEffect ? " Increase scroll speed in Text movement to scroll." : "");
+        : paging ? `${splitTextPages(draft.message).length} pages · ${draft.motion.pageMs / 1000} s each`
+          : `Stationary (${draft.motion.alignment}): text wider than 64 px is cropped on the display.` +
+            (showPaging && canPage ? " Choose Show in pages in Text movement." :
+              scrollableEffect ? " Increase scroll speed in Text movement to scroll." : "");
     }
   }
   if (motionStaticNote) {
@@ -1823,7 +1885,14 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
     }
     animation.passWait = null;
   } else if (display.motion.speed === 0) {
-    animation.textX = alignedTextX(display);
+    const paged = display.motion.longText === "pages" && supportsTextPages(display.effect) && textWidth(display.message) > width;
+    const wasPaged = animation.pages.length > 0;
+    animation.pages = paged ? splitTextPages(display.message) : [];
+    if (!wasPaged || !paged || display.message !== previous.message) {
+      animation.pageIndex = 0;
+      animation.pagePhase = 0;
+    }
+    animation.textX = alignedTextX(display, animation.pages[animation.pageIndex]);
     animation.passWait = null;
   } else if (animation.passWait !== null &&
       (display.motion.repeat !== "pause" || previous.motion.direction !== display.motion.direction)) {
@@ -1832,6 +1901,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
     else if (display.motion.direction === "right") animation.textX = -textWidth(display.message);
     if (display.effect === "cipher" && display.motion.direction !== "bounce") animation.cipherAges.fill(-1);
   }
+  if (display.motion.speed > 0) animation.pages = [];
   if (display.effect === "cipher" && animation.cipherUsingGate !== usesCipherGate(display)) {
     animation.cipherUsingGate = usesCipherGate(display);
     animation.cipherAges.fill(-1);
@@ -2453,8 +2523,26 @@ function textWidth(text) {
   return Math.max(0, text.length * 6 - 1);
 }
 
-function alignedTextX(state) {
-  const space = width - textWidth(state.message);
+function supportsTextPages(effect) {
+  return effect === "marquee" || effect === "gradient";
+}
+
+function splitTextPages(message) {
+  const capacity = Math.floor((width + 1) / 6);
+  const pages = [];
+  let remaining = message.trim();
+  while (remaining.length > capacity) {
+    const space = remaining.lastIndexOf(" ", capacity);
+    const end = space > 0 ? space : capacity;
+    pages.push(remaining.slice(0, end).trimEnd());
+    remaining = remaining.slice(end).trimStart();
+  }
+  if (remaining || !pages.length) pages.push(remaining);
+  return pages;
+}
+
+function alignedTextX(state, text = state.message) {
+  const space = width - textWidth(text);
   if (state.motion.alignment === "left") return 0;
   if (state.motion.alignment === "right") return space;
   return Math.floor(space / 2);
@@ -2592,6 +2680,15 @@ function advanceRepeatedScroll(state, elapsed) {
 
 function advanceAnimation(state, elapsed) {
   animation.time += elapsed;
+  if (animation.pages.length > 1) {
+    animation.pagePhase += elapsed * 1000 / state.motion.pageMs;
+    if (animation.pagePhase >= 1) {
+      const pagesPassed = Math.floor(animation.pagePhase);
+      animation.pagePhase -= pagesPassed;
+      animation.pageIndex = (animation.pageIndex + pagesPassed) % animation.pages.length;
+      animation.textX = alignedTextX(state, animation.pages[animation.pageIndex]);
+    }
+  }
   const cipher = state.effect === "cipher";
   const positionReveal = cipher && usesCipherGate(state);
   const previousX = animation.textX;
@@ -3449,7 +3546,8 @@ function paint() {
     context.fillStyle = "#667486";
     context.fillRect((display.settings.cipherGate ?? 32) * cell + cell / 2, 0, 1, canvas.height);
   }
-  const text = display.allCaps ? display.message.toUpperCase() : display.message;
+  const page = animation.pages[animation.pageIndex] ?? display.message;
+  const text = display.allCaps ? page.toUpperCase() : page;
   if (display.enabled && display.brightness > 0 && text.length && animation.passWait === null) drawEffect(text, display);
 }
 
