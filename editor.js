@@ -870,9 +870,10 @@ function initialTextX(state) {
 }
 
 function supportsDraft(config) {
+  const pagingFeature = textPagingFeature(config.effect);
   return supportsEffect(config.effect) &&
     (config.effect !== "multi-color" || config.settings.colorCount <= 3 || supportsFiveColors()) &&
-    (config.motion.longText !== "pages" || !device || deviceState?.features?.includes("paged-text"));
+    (config.motion.longText !== "pages" || !device || !pagingFeature || deviceState?.features?.includes(pagingFeature));
 }
 
 let effectLibraryPage = 0;
@@ -1210,6 +1211,9 @@ function formatAppliedSummary(config) {
 
 function unsupportedFeatureLabel(config) {
   if (!supportsEffect(config.effect)) return effectTitle(config.effect);
+  if (config.motion.longText === "pages" && !deviceState?.features?.includes(textPagingFeature(config.effect))) {
+    return "Show in pages";
+  }
   if (config.effect === "multi-color" && config.settings.colorCount > 3 && !supportsFiveColors()) {
     return `${config.settings.colorCount}-color palette`;
   }
@@ -1700,12 +1704,17 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
   const typingFollow = draft.effect === "typewriter" && canFollow && valid && textWidth(draft.message) > width;
   alignmentField.hidden = !stationary || typingFollow;
   const wideStationary = valid && stationary && displayTextWidth(draft) > width;
-  const canPage = !device || features.includes("paged-text");
-  const showPaging = wideStationary && supportsTextPages(draft.effect);
+  const pagingFeature = textPagingFeature(draft.effect);
+  const stagedPages = pagingFeature === "reveal-paging";
+  const canPage = !device || features.includes(pagingFeature);
+  const showPaging = wideStationary && Boolean(pagingFeature);
   const paging = showPaging && draft.motion.longText === "pages";
   if (longText && pageHold) {
-    document.querySelector("#long-text-field").hidden = !showPaging || !canPage;
-    document.querySelector("#page-hold-field").hidden = !paging || !canPage;
+    const pendingPaging = pagingFeature && !canPage && draft.motion.longText === "pages";
+    document.querySelector("#long-text-field").hidden = !(showPaging && canPage) && !pendingPaging;
+    const pagesOption = longText.querySelector?.('option[value="pages"]');
+    if (pagesOption) pagesOption.disabled = !canPage;
+    document.querySelector("#page-hold-field").hidden = stagedPages || !paging || !canPage;
     const pageHoldValue = document.querySelector("#page-hold-value");
     pageHoldValue.value = `${draft.motion.pageMs / 1000} s`;
     pageHold.setAttribute("aria-valuetext", pageHoldValue.value);
@@ -1719,7 +1728,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
     if (wideStationary) {
       messagePreviewNote.textContent = typingFollow
         ? `Long text (${textWidth(draft.message)} px > 64 px): starts left and pans to follow new letters.`
-        : paging ? `${splitTextPages(draft.message).length} pages · ${draft.motion.pageMs / 1000} s each`
+        : paging ? `${splitTextPages(draft.message).length} pages · ${(stagedPages ? draft.settings.holdMs : draft.motion.pageMs) / 1000} s ${stagedPages ? "hold" : "each"}`
           : `Stationary (${draft.motion.alignment}): text wider than 64 px is cropped on the display.` +
             (showPaging && canPage ? " Choose Show in pages in Text movement." :
               scrollableEffect ? " Increase scroll speed in Text movement to scroll." : "");
@@ -1897,12 +1906,22 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
     }
     animation.passWait = null;
   } else if (display.motion.speed === 0) {
-    const paged = display.motion.longText === "pages" && supportsTextPages(display.effect) && textWidth(display.message) > width;
+    const paged = display.motion.longText === "pages" && textPagingFeature(display.effect) && textWidth(display.message) > width;
     const wasPaged = animation.pages.length > 0;
     animation.pages = paged ? splitTextPages(display.message) : [];
     if (!wasPaged || !paged || display.message !== previous.message) {
       animation.pageIndex = 0;
       animation.pagePhase = 0;
+      if (paged && usesRevealStages(display.effect)) {
+        const phase = paused ? "hold" : "enter";
+        animation.transitionPhase = phase;
+        animation.radarPhase = phase;
+        animation.rainPhase = phase;
+        animation.transitionProgress = 0;
+        animation.transitionHoldAge = 0;
+        animation.radarProgress = 0;
+        animation.rainProgress = 0;
+      }
     }
     animation.textX = alignedTextX(display, animation.pages[animation.pageIndex]);
     animation.passWait = null;
@@ -2541,8 +2560,19 @@ function displayTextWidth(state, text = state.message) {
   return length;
 }
 
-function supportsTextPages(effect) {
-  return effect === "marquee" || effect === "gradient";
+function usesRevealStages(effect) {
+  return bannerDevice.isTransition(effect) || effect === "radar" || effect === "matrix-rain";
+}
+
+function textPagingFeature(effect) {
+  if (usesRevealStages(effect)) return "reveal-paging";
+  return effect === "marquee" || effect === "gradient" ? "paged-text" : null;
+}
+
+function advanceTextPage(state, count = 1) {
+  if (animation.pages.length < 2) return;
+  animation.pageIndex = (animation.pageIndex + count) % animation.pages.length;
+  animation.textX = alignedTextX(state, animation.pages[animation.pageIndex]);
 }
 
 function splitTextPages(message) {
@@ -2698,13 +2728,12 @@ function advanceRepeatedScroll(state, elapsed) {
 
 function advanceAnimation(state, elapsed) {
   animation.time += elapsed;
-  if (animation.pages.length > 1) {
+  if (animation.pages.length > 1 && !usesRevealStages(state.effect)) {
     animation.pagePhase += elapsed * 1000 / state.motion.pageMs;
     if (animation.pagePhase >= 1) {
       const pagesPassed = Math.floor(animation.pagePhase);
       animation.pagePhase -= pagesPassed;
-      animation.pageIndex = (animation.pageIndex + pagesPassed) % animation.pages.length;
-      animation.textX = alignedTextX(state, animation.pages[animation.pageIndex]);
+      advanceTextPage(state, pagesPassed);
     }
   }
   const cipher = state.effect === "cipher";
@@ -2742,11 +2771,11 @@ function advanceAnimation(state, elapsed) {
       if (animation.cipherProgress < previous) animation.cipherAges.fill(-1);
     }
   } else if (bannerDevice.isTransition(state.effect)) {
-    advanceTransition(state.settings, elapsed);
+    advanceTransition(state, elapsed);
   } else if (state.effect === "radar") {
-    advanceRadar(state.settings, elapsed);
+    advanceRadar(state, elapsed);
   } else if (state.effect === "matrix-rain") {
-    advanceMatrixRain(state.settings, elapsed);
+    advanceMatrixRain(state, elapsed);
   } else if (state.effect === "liquid-fill") {
     advanceLiquidFill(state.settings, elapsed);
   } else if (state.effect === "snowfall") {
@@ -2896,7 +2925,8 @@ function advanceTypewriter(state, elapsed) {
   updateTypingFollow(state, chaseElapsed);
 }
 
-function advanceTransition(settings, elapsed) {
+function advanceTransition(state, elapsed) {
+  const { settings } = state;
   const duration = { enter: settings.enterMs / 1000, hold: settings.holdMs / 1000,
     exit: (settings.exitMs ?? settings.enterMs) / 1000, gap: 0.25 };
   const next = { enter: "hold", hold: settings.animatedExit ? "exit" : "gap", exit: "gap", gap: "enter" };
@@ -2917,10 +2947,12 @@ function advanceTransition(settings, elapsed) {
     animation.transitionPhase = next[phase];
     animation.transitionProgress = 0;
     if (animation.transitionPhase === "hold") animation.transitionHoldAge = 0;
+    if (phase === "gap") advanceTextPage(state);
   }
 }
 
-function advanceRadar(settings, elapsed) {
+function advanceRadar(state, elapsed) {
+  const { settings } = state;
   const duration = {
     enter: (settings.enterMs ?? 1250) / 1000,
     hold: (settings.holdMs ?? 2500) / 1000,
@@ -2948,6 +2980,7 @@ function advanceRadar(settings, elapsed) {
       animation.radarPhase = "gap";
     } else {
       animation.radarPhase = "enter";
+      advanceTextPage(state);
       animation.radarEnterRight = settings.radarDirection === "alternate"
         ? !animation.radarEnterRight
         : settings.radarDirection !== "left";
@@ -2955,7 +2988,8 @@ function advanceRadar(settings, elapsed) {
   }
 }
 
-function advanceMatrixRain(settings, elapsed) {
+function advanceMatrixRain(state, elapsed) {
+  const { settings } = state;
   const duration = {
     enter: (settings.enterMs ?? 1500) / 1000,
     hold: (settings.holdMs ?? 2500) / 1000,
@@ -2981,6 +3015,7 @@ function advanceMatrixRain(settings, elapsed) {
     } else {
       animation.rainCycle = (animation.rainCycle + 1) & 0xffff;
       animation.rainPhase = "enter";
+      advanceTextPage(state);
     }
   }
 }
