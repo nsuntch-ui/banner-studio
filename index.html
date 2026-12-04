@@ -6,8 +6,8 @@
   <title>Banner Studio</title>
   <link rel="stylesheet" href="styles.css?v=cc77e42daf23">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=3b2527c6d1c7"></script>
-  <script defer src="editor.js?v=ddca36d0644f"></script>
+  <script defer src="device.js?v=815ccfb8fe29"></script>
+  <script defer src="editor.js?v=afe53d18f156"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -96,6 +96,8 @@
               <label><input type="radio" name="effect" value="sine-wave"><span class="effect-card"><span class="effect-sample sample-sine-wave" aria-hidden="true"><span>W</span><span>A</span><span>V</span><span>E</span></span><strong>Sine Wave</strong><small>Rippling text</small></span></label>
               <label><input type="radio" name="effect" value="cipher"><span class="effect-card"><span class="effect-sample sample-cipher" aria-hidden="true">HE<span>*?0</span></span><strong>Cipher</strong><small>Decode text</small></span></label>
               <label><input type="radio" name="effect" value="liquid-fill"><span class="effect-card"><span class="effect-sample sample-liquid-fill" aria-hidden="true"><span>FILL</span></span><strong>Liquid Fill</strong><small>Rising color</small></span></label>
+              <label><input type="radio" name="effect" value="snowfall"><span class="effect-card"><span class="effect-sample sample-rainbow-wave" aria-hidden="true">· SNOW ·</span><strong>Snowfall</strong><small>Falling flakes</small></span></label>
+              <label><input type="radio" name="effect" value="icon-parade"><span class="effect-card"><span class="effect-sample sample-multi-color" aria-hidden="true"><span>♥</span> HI</span><strong>Icon Parade</strong><small>Pixel art with text</small></span></label>
             </div>
             <div class="effect-page" data-effect-page="Stationary" hidden>
               <label><input type="radio" name="effect" value="typewriter"><span class="effect-card"><span class="effect-sample sample-typewriter" aria-hidden="true">HI<span> ▮</span></span><strong>Typewriter</strong><small>Letter by letter</small></span></label>
@@ -561,6 +563,29 @@
                   <div class="control-label"><label for="liquid-drain-ms">Drain time</label><output for="liquid-drain-ms">1.25 s</output></div>
                   <input id="liquid-drain-ms" data-setting="drainMs" type="range" min="500" max="8000" step="250" value="1250">
                 </div>
+              </div>
+            </div>
+            <div data-effect-panel="snowfall" data-scroll-default="0" hidden>
+              <label class="swatch">Text color<input type="color" data-setting="color" value="#86dfff"></label>
+              <div data-choice-label="Flake density">
+                <select id="snow-density" data-setting="snowDensity" hidden><option value="low">Light</option><option value="medium" selected>Medium</option><option value="high">Heavy</option></select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="snow-speed">Fall speed</label><output for="snow-speed">3 px/s</output></div>
+                <input id="snow-speed" type="range" min="1" max="8" value="3" data-setting="snowSpeed" data-unit=" px/s">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="snow-light">Flake brightness</label><output for="snow-light">50%</output></div>
+                <input id="snow-light" type="range" min="20" max="70" value="50" data-setting="snowLight" data-unit="%">
+              </div>
+            </div>
+            <div data-effect-panel="icon-parade" data-scroll-default="18" hidden>
+              <div class="pair">
+                <label class="swatch">Text color<input type="color" data-setting="color" value="#ffeaab"></label>
+                <label class="swatch">Icon color<input type="color" data-setting="iconColor" value="#ff778f"></label>
+              </div>
+              <div data-choice-label="Icon">
+                <select id="parade-icon" data-setting="paradeIcon" hidden><option value="heart">Heart</option><option value="arrow">Arrow</option><option value="snowflake">Snowflake</option><option value="rotate">Rotate</option></select>
               </div>
             </div>
           </div>

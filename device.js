@@ -29,6 +29,8 @@ const bannerDevice = (() => {
       enterMs: /^\d+$/, holdMs: /^\d+$/, rainExit: /^(off|dissolve|wash-out)$/, exitMs: /^\d+$/ },
     "liquid-fill": { color, fillColor: color, fillMs: /^\d+$/, fillEnd: /^(drain|hold)$/,
       fillHoldMs: /^\d+$/, drainMs: /^\d+$/ },
+    snowfall: { color, snowDensity: /^(low|medium|high)$/, snowSpeed: /^\d+$/, snowLight: /^\d+$/ },
+    "icon-parade": { color, iconColor: color, paradeIcon: /^(heart|arrow|snowflake|rotate)$/ },
   };
 
   function isTransition(effect) {
@@ -146,6 +148,7 @@ const bannerDevice = (() => {
         ((features.includes("paged-text") || motion.longText !== undefined) &&
           (!["clip", "pages"].includes(motion.longText) || !interval(motion.pageMs, 1000, 10000))) ||
         !Object.entries(spec).every(([name, pattern]) => validSetting(pattern, settings[name])) ||
+        (config.effect === "snowfall" && (!range(settings.snowSpeed, 1, 8) || !range(settings.snowLight, 20, 70))) ||
         (config.effect === "marquee" && features.includes("marquee-rainbow") &&
           (!["solid", "rainbow"].includes(settings.colorMode) || !range(settings.colorSpeed, 0, 60))) ||
         (config.effect === "marquee" && features.includes("marquee-turn-pause") &&

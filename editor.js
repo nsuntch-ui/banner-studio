@@ -175,7 +175,7 @@ const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, wave
   zipperPattern: "rows", zipperDirection: "inward", gradientAnchor: "text", gradientShimmer: false, shimmerStrength: 15 };
 const choiceBindings = [];
 const palettePresets = [];
-const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain", "radar", "matrix-rain", "liquid-fill", "zipper"];
+const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain", "radar", "matrix-rain", "liquid-fill", "zipper", "snowfall", "icon-parade"];
 const secondsSettings = ["pulseMs", "breathMs", "decodeMs", "enterMs", "holdMs", "exitMs", "fillMs", "fillHoldMs", "drainMs"];
 const effectTitles = {
   marquee: "Marquee",
@@ -191,7 +191,16 @@ const effectTitles = {
   radar: "Radar",
   "matrix-rain": "Matrix Rain",
   "liquid-fill": "Liquid Fill",
+  snowfall: "Snowfall",
+  "icon-parade": "Icon Parade",
 };
+const paradeIcons = [
+  [0b0110110, 0b1111111, 0b1111111, 0b0111110, 0b0011100, 0b0001000, 0],
+  [0b0001000, 0b0000100, 0b0000010, 0b1111111, 0b0000010, 0b0000100, 0b0001000],
+  [0b0010100, 0b0001000, 0b1001001, 0b0111110, 0b1001001, 0b0001000, 0b0010100],
+];
+const paradeWidth = 7;
+const paradeTextOffset = paradeWidth + 2;
 const layoutDescriptions = {
   workbench: "Controls beside preview on wide screens; effect cards and tabs on phones.",
   compact: "Tighter spacing for smaller screens.",
@@ -739,6 +748,8 @@ function startAnimation(state) {
     pages: [],
     pageIndex: 0,
     pagePhase: 0,
+    snowPhase: 0,
+    paradePhase: 0,
     bounceDirection: 1,
     passWait: null,
     turnHolding: false,
@@ -979,7 +990,7 @@ function bindSavedLooks() {
     const trigger = view?.edit?.trigger;
     if (view) view.edit = null;
     form.hidden = true;
-    trigger?.focus({ preventScroll: true });
+    (view?.needsRefresh ? refresh : trigger)?.focus({ preventScroll: true });
   }
 
   function ensureSource(state, requireOnline = true) {
@@ -1011,6 +1022,7 @@ function bindSavedLooks() {
     state.needsRefresh = true;
     refresh.hidden = false;
     add.hidden = true;
+    for (const action of list.querySelectorAll("button")) action.disabled = true;
     status.textContent = message;
     if (!form.hidden) refresh.focus({ preventScroll: true });
   }
@@ -1687,7 +1699,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
   scrollDirectionField.hidden = stationary;
   const typingFollow = draft.effect === "typewriter" && canFollow && valid && textWidth(draft.message) > width;
   alignmentField.hidden = !stationary || typingFollow;
-  const wideStationary = valid && stationary && textWidth(draft.message) > width;
+  const wideStationary = valid && stationary && displayTextWidth(draft) > width;
   const canPage = !device || features.includes("paged-text");
   const showPaging = wideStationary && supportsTextPages(draft.effect);
   const paging = showPaging && draft.motion.longText === "pages";
@@ -1898,7 +1910,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
       (display.motion.repeat !== "pause" || previous.motion.direction !== display.motion.direction)) {
     animation.passWait = null;
     if (display.motion.direction === "left") animation.textX = width;
-    else if (display.motion.direction === "right") animation.textX = -textWidth(display.message);
+    else if (display.motion.direction === "right") animation.textX = -displayTextWidth(display);
     if (display.effect === "cipher" && display.motion.direction !== "bounce") animation.cipherAges.fill(-1);
   }
   if (display.motion.speed > 0) animation.pages = [];
@@ -2523,6 +2535,12 @@ function textWidth(text) {
   return Math.max(0, text.length * 6 - 1);
 }
 
+function displayTextWidth(state, text = state.message) {
+  const length = textWidth(text);
+  if (state.effect === "icon-parade") return length ? paradeTextOffset + length : paradeWidth;
+  return length;
+}
+
 function supportsTextPages(effect) {
   return effect === "marquee" || effect === "gradient";
 }
@@ -2542,7 +2560,7 @@ function splitTextPages(message) {
 }
 
 function alignedTextX(state, text = state.message) {
-  const space = width - textWidth(text);
+  const space = width - displayTextWidth(state, text);
   if (state.motion.alignment === "left") return 0;
   if (state.motion.alignment === "right") return space;
   return Math.floor(space / 2);
@@ -2560,7 +2578,7 @@ function turnPauseSeconds({ effect, motion, settings }) {
 }
 
 function advancePausedBounce(state, elapsed, pause) {
-  const room = width - textWidth(state.message);
+  const room = width - displayTextWidth(state);
   const left = Math.min(0, room);
   const right = Math.max(0, room);
   const speed = state.motion.speed;
@@ -2603,7 +2621,7 @@ function advancePausedBounce(state, elapsed, pause) {
 }
 
 function advanceScroll(state, elapsed, travel) {
-  const length = textWidth(state.message);
+  const length = displayTextWidth(state);
   const { direction, speed } = state.motion;
   const step = speed * elapsed;
   if (direction === "left") {
@@ -2656,7 +2674,7 @@ function advanceScroll(state, elapsed, travel) {
 
 function advanceRepeatedScroll(state, elapsed) {
   const { direction, speed, pauseMs } = state.motion;
-  const length = textWidth(state.message);
+  const length = displayTextWidth(state);
   const leftward = direction === "left";
   const stepDirection = leftward ? -1 : 1;
   animation.bounceDirection = stepDirection;
@@ -2731,6 +2749,10 @@ function advanceAnimation(state, elapsed) {
     advanceMatrixRain(state.settings, elapsed);
   } else if (state.effect === "liquid-fill") {
     advanceLiquidFill(state.settings, elapsed);
+  } else if (state.effect === "snowfall") {
+    animation.snowPhase = (animation.snowPhase + elapsed * state.settings.snowSpeed) % 10;
+  } else if (state.effect === "icon-parade" && state.settings.paradeIcon === "rotate") {
+    animation.paradePhase = (animation.paradePhase + elapsed / 3) % paradeIcons.length;
   }
   if (state.motion.speed > 0) {
     const pause = turnPauseSeconds(state);
@@ -3441,6 +3463,32 @@ function drawLiquidFill(text, left, light, settings) {
   drawText(text, left, (_, y) => rowColors[y], light);
 }
 
+function drawSnowfall(state, light) {
+  const count = { low: 6, medium: 12, high: 18 }[state.settings.snowDensity];
+  const strength = light * state.settings.snowLight / 100;
+  const color = [208, 232, 255];
+  for (let index = 0; index < count; index++) {
+    const x = (index * 23 + 11) % width;
+    const position = (animation.snowPhase + (index * 17 % 31) * 10 / 31) % 10 - 1;
+    const y = Math.floor(position);
+    const fraction = position - y;
+    trailPixel(x, y, color, 1 - fraction, strength);
+    trailPixel(x, y + 1, color, fraction, strength);
+  }
+}
+
+function drawParadeIcon(left, state, light) {
+  const { paradeIcon, iconColor } = state.settings;
+  const index = paradeIcon === "rotate" ? Math.floor(animation.paradePhase)
+    : ["heart", "arrow", "snowflake"].indexOf(paradeIcon);
+  const color = rgb(iconColor);
+  paradeIcons[index].forEach((row, y) => {
+    for (let x = 0; x < paradeWidth; x++) {
+      if (row & (1 << (paradeWidth - 1 - x))) pixel(left + x, y, color, light);
+    }
+  });
+}
+
 function drawEffect(text, state) {
   const { settings, effect } = state;
   const light = state.brightness / 100;
@@ -3526,6 +3574,12 @@ function drawEffect(text, state) {
     drawLiquidFill(text, left, light, settings);
     return;
   }
+  if (effect === "snowfall" || effect === "icon-parade") {
+    if (effect === "icon-parade") drawParadeIcon(left, state, light);
+    const color = rgb(settings.color);
+    drawText(text, effect === "icon-parade" ? left + paradeTextOffset : left, () => color, light);
+    return;
+  }
 
   drawTypewriter(text, left, light, settings);
 }
@@ -3548,7 +3602,9 @@ function paint() {
   }
   const page = animation.pages[animation.pageIndex] ?? display.message;
   const text = display.allCaps ? page.toUpperCase() : page;
-  if (display.enabled && display.brightness > 0 && text.length && animation.passWait === null) drawEffect(text, display);
+  if (!display.enabled || display.brightness === 0) return;
+  if (display.effect === "snowfall") drawSnowfall(display, display.brightness / 100);
+  if ((text.length || display.effect === "icon-parade") && animation.passWait === null) drawEffect(text, display);
 }
 
 function animate(timestamp) {
