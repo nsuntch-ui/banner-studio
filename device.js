@@ -26,7 +26,7 @@ const bannerDevice = (() => {
       radarTrail: /^(sharp|afterglow)$/, enterMs: /^\d+$/, holdMs: /^\d+$/, animatedExit: /^(true|false)$/,
       exitMs: /^\d+$/ },
     "matrix-rain": { color, rainColor: color, rainDensity: /^(low|medium|high)$/,
-      enterMs: /^\d+$/, holdMs: /^\d+$/, rainExit: /^(off|dissolve|wash-out)$/, exitMs: /^\d+$/ },
+      enterMs: /^\d+$/, holdMs: /^\d+$/, rainExit: /^(off|dissolve|wash-out|rain-down)$/, exitMs: /^\d+$/ },
     "liquid-fill": { color, fillColor: color, fillMs: /^\d+$/, fillEnd: /^(drain|hold)$/,
       fillHoldMs: /^\d+$/, drainMs: /^\d+$/ },
     snowfall: { color, snowDensity: /^(low|medium|high)$/, snowSpeed: /^\d+$/, snowLight: /^\d+$/ },
@@ -101,7 +101,12 @@ const bannerDevice = (() => {
       data.set("cipherLockMs", config.settings.cipherLockMs ?? 220);
     } else if (isTransition(config.effect)) {
       data.set("exitMs", config.settings.exitMs ?? config.settings.enterMs ?? 1250);
-      if (config.effect === "drop-bounce") data.set("dropSpread", config.settings.dropSpread ?? "standard");
+      if (config.effect === "drop-bounce") {
+        data.set("dropSpread", config.settings.dropSpread ?? "standard");
+        data.set("dropExitOrder", config.settings.animatedExit ? config.settings.dropExitOrder ?? "together" : "together");
+      }
+    } else if (config.effect === "radar") {
+      data.set("radarLook", config.settings.radarLook ?? "full");
     }
     return data;
   }
@@ -195,6 +200,10 @@ const bannerDevice = (() => {
           !interval(settings.fillHoldMs, 500, 10000) || !interval(settings.drainMs, 500, 8000))) ||
         (config.effect === "drop-bounce" && features.includes("drop-spread") &&
           !["tight", "standard", "wide"].includes(settings.dropSpread)) ||
+        (config.effect === "drop-bounce" && (features.includes("reveal-styles") || settings.dropExitOrder !== undefined) &&
+          !["together", "left", "right"].includes(settings.dropExitOrder)) ||
+        (config.effect === "radar" && (features.includes("reveal-styles") || settings.radarLook !== undefined) &&
+          !["full", "classic"].includes(settings.radarLook)) ||
         (config.effect === "curtain" && typeof settings.seamGlow !== "boolean") ||
         (config.effect === "cipher" && (!interval(settings.decodeMs, 750, 6000) ||
           !interval(settings.holdMs, 500, 10000) || !range(settings.scrambleRate, 2, 10) ||
@@ -365,6 +374,10 @@ const bannerDevice = (() => {
       body.delete("cipherLockMs");
     }
     if (!features.includes("drop-spread")) body.delete("dropSpread");
+    if (!features.includes("reveal-styles")) {
+      body.delete("dropExitOrder");
+      body.delete("radarLook");
+    }
     if (isTransition(config.effect) && !features.includes("transition-exit-time")) body.delete("exitMs");
     body.set("instance", base.instance);
     body.set("revision", base.revision);

@@ -6,8 +6,8 @@
   <title>Banner Studio</title>
   <link rel="stylesheet" href="styles.css?v=ca0e607a2c6d">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=815ccfb8fe29"></script>
-  <script defer src="editor.js?v=103d015daead"></script>
+  <script defer src="device.js?v=ce4c5ce584de"></script>
+  <script defer src="editor.js?v=ef9a7eb4483d"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -417,6 +417,7 @@
               <div data-choice-label="Exit">
                 <select id="drop-exit-style" data-setting="animatedExit" aria-controls="drop-exit-field" hidden>
                   <option value="false">None</option><option value="true" selected>Drop together</option>
+                  <option value="left" data-reveal-style>Left to right</option><option value="right" data-reveal-style>Right to left</option>
                 </select>
               </div>
               <div id="drop-exit-field" class="range-control">
@@ -488,6 +489,9 @@
                 <label class="swatch">Text color<input id="radar-color" data-setting="color" type="color" value="#e8fff5"></label>
                 <label class="swatch">Beam color<input id="radar-beam-color" data-setting="radarBeamColor" type="color" value="#50e7bf"></label>
               </div>
+              <div id="radar-look-field" data-choice-label="Radar style">
+                <select id="radar-look" data-setting="radarLook" hidden><option value="full">Full beam</option><option value="classic" data-reveal-style>Classic</option></select>
+              </div>
               <div data-choice-label="Sweep direction">
                 <select id="radar-direction" data-setting="radarDirection" hidden>
                   <option value="right" selected>Left to right</option>
@@ -545,6 +549,7 @@
                   <option value="off">None</option>
                   <option value="dissolve" selected>Dissolve</option>
                   <option value="wash-out">Wash out</option>
+                  <option value="rain-down" data-reveal-style>Rain down</option>
                 </select>
               </div>
               <div id="rain-exit-field" class="range-control">

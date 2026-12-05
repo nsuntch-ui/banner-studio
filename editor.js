@@ -169,7 +169,7 @@ const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, wave
   waveOffset: 0, color4: "#b995ff", color5: "#76e3bf", colorSaturation: "high", sineWholeLetters: false, cipherGate: 32, cipherAccent: false,
   cipherLockColor: "#bc85ff", cipherLockMs: 220, dropSpread: "standard",
   typingRhythm: "robotic", typingExit: "restart", typingShift: "snap", breathMs: 3250, breathDepth: 70,
-  radarBeamColor: "#50e7bf", radarDirection: "right", radarTrail: "afterglow",
+  radarBeamColor: "#50e7bf", radarDirection: "right", radarTrail: "afterglow", radarLook: "full",
   rainColor: "#4bd173", rainDensity: "medium", rainExit: "dissolve",
   fillColor: "#2fe8d0", fillMs: 2000, fillEnd: "drain", fillHoldMs: 2000, drainMs: 1250,
   zipperPattern: "rows", zipperDirection: "inward", gradientAnchor: "text", gradientShimmer: false, shimmerStrength: 15 };
@@ -773,6 +773,7 @@ function startAnimation(state) {
     transitionPhase: paused ? "hold" : "enter",
     transitionProgress: 0,
     transitionHoldAge: 0,
+    dropExitOrder: state.settings?.dropExitOrder ?? "together",
     radarPhase: paused ? "hold" : "enter",
     radarProgress: 0,
     radarEnterRight: state.settings?.radarDirection !== "left",
@@ -811,7 +812,11 @@ function readEditor() {
     if (input.type === "checkbox") value = input.checked;
     if (input.type === "range") value = input.valueAsNumber;
     if (input.dataset.setting === "colorCount") value = Number(value);
-    if (input.dataset.setting === "animatedExit") value = value === "true";
+    if (input.dataset.setting === "animatedExit") {
+      const cascade = value === "left" || value === "right";
+      if (effect === "drop-bounce") settings.dropExitOrder = cascade ? value : "together";
+      value = value === "true" || cascade;
+    }
     settings[input.dataset.setting] = value;
   }
   if (effect === "marquee") settings.turnPauseMs = turnPause?.valueAsNumber ?? 0;
@@ -874,7 +879,15 @@ function supportsDraft(config) {
   const pagingFeature = textPagingFeature(config.effect);
   return supportsEffect(config.effect) &&
     (config.effect !== "multi-color" || config.settings.colorCount <= 3 || supportsFiveColors()) &&
-    (config.motion.longText !== "pages" || !device || !pagingFeature || deviceState?.features?.includes(pagingFeature));
+    (config.motion.longText !== "pages" || !device || !pagingFeature || deviceState?.features?.includes(pagingFeature)) &&
+    (!device || deviceState?.features?.includes("reveal-styles") || !newRevealStyle(config));
+}
+
+function newRevealStyle({ effect, settings }) {
+  if (effect === "drop-bounce" && settings.animatedExit && ["left", "right"].includes(settings.dropExitOrder)) return "cascade exit";
+  if (effect === "radar" && settings.radarLook === "classic") return "Classic Radar";
+  if (effect === "matrix-rain" && settings.rainExit === "rain-down") return "Rain down";
+  return "";
 }
 
 let effectLibraryPage = 0;
@@ -1192,6 +1205,8 @@ function setControls(config) {
       : effectDefaults[setting];
     const value = config.settings[setting] ?? fallback ?? input.defaultValue;
     if (input.type === "checkbox") input.checked = value;
+    else if (config.effect === "drop-bounce" && setting === "animatedExit" && value &&
+        ["left", "right"].includes(config.settings.dropExitOrder)) input.value = config.settings.dropExitOrder;
     else input.value = value;
   }
 }
@@ -1218,7 +1233,7 @@ function unsupportedFeatureLabel(config) {
   if (config.effect === "multi-color" && config.settings.colorCount > 3 && !supportsFiveColors()) {
     return `${config.settings.colorCount}-color palette`;
   }
-  return "these settings";
+  return newRevealStyle(config) || "these settings";
 }
 
 function originHost(origin) {
@@ -1659,6 +1674,14 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
   if (zipperExitField) zipperExitField.hidden = !canExitTime || !draft.settings.animatedExit;
   if (radarExitField) radarExitField.hidden = !draft.settings.animatedExit;
   if (rainExitField) rainExitField.hidden = draft.settings.rainExit === "off";
+  const canUseRevealStyles = !device || features.includes("reveal-styles");
+  for (const { option } of choiceBindings) {
+    if (option.dataset?.revealStyle === undefined) continue;
+    option.disabled = !canUseRevealStyles;
+    option.hidden = option.disabled && !option.selected;
+  }
+  const radarLookField = document.querySelector("#radar-look-field");
+  if (radarLookField) radarLookField.hidden = !canUseRevealStyles && draft.settings.radarLook !== "classic";
   if (liquidDrainControls) liquidDrainControls.hidden = draft.settings.fillEnd !== "drain";
   if (bannerDevice.isTransition(draft.effect) && !canExitTime) {
     draft.settings.exitMs = draft.settings.enterMs;
@@ -2948,6 +2971,9 @@ function advanceTransition(state, elapsed) {
     animation.transitionPhase = next[phase];
     animation.transitionProgress = 0;
     if (animation.transitionPhase === "hold") animation.transitionHoldAge = 0;
+    if (state.effect === "drop-bounce" && animation.transitionPhase === "exit") {
+      animation.dropExitOrder = settings.dropExitOrder ?? "together";
+    }
     if (phase === "gap") advanceTextPage(state);
   }
 }
@@ -3196,11 +3222,13 @@ function drawCipher(text, left, light, state) {
 
 function dropOffset(settings, index, first, last, phase, progress) {
   if (phase === "hold") return 0;
-  if (phase === "exit") return Math.round(8 * progress ** 2);
-  const staggered = settings.dropOrder !== "together" && last > first;
-  const rank = settings.dropOrder === "right" ? last - index : index - first;
-  const spread = settings.dropSpread === "tight" ? 0.25 : settings.dropSpread === "wide" ? 0.65 : 0.45;
+  const exiting = phase === "exit";
+  const order = exiting ? animation.dropExitOrder : settings.dropOrder;
+  const staggered = order !== "together" && last > first;
+  const rank = order === "right" ? last - index : index - first;
+  const spread = exiting ? 0.55 : settings.dropSpread === "tight" ? 0.25 : settings.dropSpread === "wide" ? 0.65 : 0.45;
   const step = staggered ? Math.max(0, Math.min(1, (progress - spread * rank / (last - first)) / (1 - spread))) : progress;
+  if (exiting) return Math.round(8 * step ** 2);
   if (settings.dropLanding === "firm") return Math.round(-8 * (1 - step ** 2));
   if (step < 0.72) return Math.round(-8 * (1 - (step / 0.72) ** 2));
   return Math.round(-1.7 * Math.sin(Math.PI * (step - 0.72) / 0.28));
@@ -3308,6 +3336,7 @@ function drawRadar(text, left, light, settings) {
   const textColor = rgb(settings.color);
   const beamColor = rgb(settings.radarBeamColor ?? "#50e7bf");
   const beamActive = phase === "enter" || phase === "exit";
+  const classic = settings.radarLook === "classic";
   const maxDist = settings.radarTrail === "sharp" ? 0 : 4;
   const enterRight = animation.radarEnterRight;
   const sweepRight = phase === "enter" ? enterRight : !enterRight;
@@ -3322,6 +3351,17 @@ function drawRadar(text, left, light, settings) {
     const hasBeam = beamActive && dist >= 0 && dist <= maxDist;
     const beamFactor = hasBeam ? radarAfterglow[dist] : 0;
     const bits = columns[x];
+    if (classic) {
+      const activeHead = beamActive && x === headCol;
+      const distance = Math.abs(x - headCol);
+      const glyphColor = activeHead ? mixRgb(textColor, [255, 255, 255], 0.75)
+        : beamActive && distance <= maxDist ? mixRgb(textColor, [255, 196, 92], radarAfterglow[distance] * 0.65) : textColor;
+      for (let y = 0; y < height; y++) {
+        if ((revealed || activeHead) && (bits & (1 << y))) pixel(x, y, glyphColor, light);
+        else if (activeHead) trailPixel(x, y, beamColor, 0.18, light);
+      }
+      continue;
+    }
     for (let y = 0; y < height; y++) {
       const glyphLit = revealed && Boolean(bits & (1 << y));
       if (glyphLit) {
@@ -3363,6 +3403,23 @@ function drawMatrixRain(text, left, light, settings) {
   }
 
   if (phase === "exit") {
+    if (animation.rainExitMode === "rain-down") {
+      for (let x = 0; x < width; x++) {
+        const bits = columns[x];
+        if (!bits) continue;
+        const delay = ((x * 29 + cycle * 17) & 15) * 0.024;
+        const fall = Math.max(0, Math.min(1, (progress - delay) / 0.64));
+        const shift = Math.floor(fall * (height + 2));
+        const color = shift ? mixRgb(textColor, rainColor, Math.min(1, fall * 3)) : textColor;
+        for (let y = 0; y < height; y++) {
+          const source = y - shift;
+          if (source >= 0 && (bits & (1 << source))) pixel(x, y, color, light);
+          else if (shift && source >= -1 && (bits & (1 << (source + 1)))) trailPixel(x, y, rainColor, 0.45, light);
+          else if (shift && source >= -2 && (bits & (1 << (source + 2)))) trailPixel(x, y, rainColor, 0.2, light);
+        }
+      }
+      return;
+    }
     if (animation.rainExitMode === "dissolve") {
       const threshold = Math.floor(progress * 512);
       for (let x = 0; x < width; x++) {
