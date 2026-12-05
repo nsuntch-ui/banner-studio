@@ -755,7 +755,6 @@ input { accent-color: var(--accent); }
   padding-inline: 0;
   white-space: nowrap;
 }
-.transition-toggles { display: flex; flex-wrap: wrap; gap: .1rem .6rem; }
 
 .effect-picker { min-width: 0; padding: 0; border: 0; }
 .effect-page { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; }

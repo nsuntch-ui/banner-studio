@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=cc77e42daf23">
+  <link rel="stylesheet" href="styles.css?v=ca0e607a2c6d">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=815ccfb8fe29"></script>
-  <script defer src="editor.js?v=751ef86dbee1"></script>
+  <script defer src="editor.js?v=103d015daead"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -187,7 +187,7 @@
                 <label id="typing-cursor-color-field" class="swatch">Cursor color<input id="typing-cursor-color" data-setting="cursorColor" type="color" value="#ffb878"></label>
               </div>
               <div id="typing-exit-field" data-choice-label="Exit">
-                <select id="typing-exit" data-setting="typingExit" hidden><option value="restart">Restart</option><option value="backspace">Backspace</option></select>
+                <select id="typing-exit" data-setting="typingExit" hidden><option value="restart">None</option><option value="backspace">Backspace</option></select>
               </div>
               <div id="typing-shift-field" data-choice-label="Long text shift">
                 <select id="typing-shift" data-setting="typingShift" hidden><option value="snap">Snap</option><option value="smooth">Smooth</option></select>
@@ -414,7 +414,11 @@
                 <div class="control-label"><label for="drop-hold">Hold text</label><output for="drop-hold">2.5 s</output></div>
                 <input id="drop-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
               </div>
-              <label class="toggle compact-toggle"><span>Drop away on exit</span><input data-setting="animatedExit" type="checkbox" checked aria-controls="drop-exit-field"></label>
+              <div data-choice-label="Exit">
+                <select id="drop-exit-style" data-setting="animatedExit" aria-controls="drop-exit-field" hidden>
+                  <option value="false">None</option><option value="true" selected>Drop together</option>
+                </select>
+              </div>
               <div id="drop-exit-field" class="range-control">
                 <div class="control-label"><label for="drop-exit">Exit time</label><output for="drop-exit">1.25 s</output></div>
                 <input id="drop-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
@@ -426,6 +430,7 @@
                 <select id="curtain-axis" data-setting="curtainAxis" hidden><option value="sides">Left and right</option><option value="top-bottom">Top and bottom</option></select>
               </div>
               <label class="swatch">Text color<input data-setting="color" type="color" value="#f5bfdf"></label>
+              <label class="toggle compact-toggle"><span>Seam glow</span><input data-setting="seamGlow" type="checkbox"></label>
               <div class="range-control">
                 <div class="control-label"><label for="curtain-enter">Slide time</label><output for="curtain-enter">1.25 s</output></div>
                 <input id="curtain-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1250">
@@ -434,9 +439,10 @@
                 <div class="control-label"><label for="curtain-hold">Hold text</label><output for="curtain-hold">2.5 s</output></div>
                 <input id="curtain-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
               </div>
-              <div class="transition-toggles">
-                <label class="toggle compact-toggle"><span>Slide apart on exit</span><input data-setting="animatedExit" type="checkbox" checked aria-controls="curtain-exit-field"></label>
-                <label class="toggle compact-toggle"><span>Seam glow</span><input data-setting="seamGlow" type="checkbox"></label>
+              <div data-choice-label="Exit">
+                <select id="curtain-exit-style" data-setting="animatedExit" aria-controls="curtain-exit-field" hidden>
+                  <option value="false">None</option><option value="true" selected>Slide apart</option>
+                </select>
               </div>
               <div id="curtain-exit-field" class="range-control">
                 <div class="control-label"><label for="curtain-exit">Exit time</label><output for="curtain-exit">1.25 s</output></div>
@@ -466,7 +472,11 @@
                 <div class="control-label"><label for="zipper-hold">Hold time</label><output for="zipper-hold">2.5 s</output></div>
                 <input id="zipper-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
               </div>
-              <label class="toggle compact-toggle"><span>Unzip on exit</span><input data-setting="animatedExit" type="checkbox" checked aria-controls="zipper-exit-field"></label>
+              <div data-choice-label="Exit">
+                <select id="zipper-exit-style" data-setting="animatedExit" aria-controls="zipper-exit-field" hidden>
+                  <option value="false">None</option><option value="true" selected>Unzip</option>
+                </select>
+              </div>
               <div id="zipper-exit-field" class="range-control">
                 <div class="control-label"><label for="zipper-exit">Exit time</label><output for="zipper-exit">1.25 s</output></div>
                 <input id="zipper-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
@@ -499,7 +509,11 @@
                 <div class="control-label"><label for="radar-hold">Hold time</label><output for="radar-hold">2.5 s</output></div>
                 <input id="radar-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
               </div>
-              <label class="toggle compact-toggle"><span>Animated exit</span><input id="radar-animated-exit" data-setting="animatedExit" type="checkbox" checked aria-controls="radar-exit-field"></label>
+              <div data-choice-label="Exit">
+                <select id="radar-exit-style" data-setting="animatedExit" aria-controls="radar-exit-field" hidden>
+                  <option value="false">None</option><option value="true" selected>Return sweep</option>
+                </select>
+              </div>
               <div id="radar-exit-field" class="range-control">
                 <div class="control-label"><label for="radar-exit">Exit time</label><output for="radar-exit">1.25 s</output></div>
                 <input id="radar-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
@@ -528,7 +542,7 @@
               </div>
               <div data-choice-label="Exit">
                 <select id="rain-exit-mode" data-setting="rainExit" aria-controls="rain-exit-field" hidden>
-                  <option value="off">Off</option>
+                  <option value="off">None</option>
                   <option value="dissolve" selected>Dissolve</option>
                   <option value="wash-out">Wash out</option>
                 </select>

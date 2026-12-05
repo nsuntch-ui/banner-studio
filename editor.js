@@ -811,6 +811,7 @@ function readEditor() {
     if (input.type === "checkbox") value = input.checked;
     if (input.type === "range") value = input.valueAsNumber;
     if (input.dataset.setting === "colorCount") value = Number(value);
+    if (input.dataset.setting === "animatedExit") value = value === "true";
     settings[input.dataset.setting] = value;
   }
   if (effect === "marquee") settings.turnPauseMs = turnPause?.valueAsNumber ?? 0;
