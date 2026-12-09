@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=a8d660772c2c">
+  <link rel="stylesheet" href="styles.css?v=6eaaab282970">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=10f2a4cd2df6"></script>
-  <script defer src="editor.js?v=7de714ce47a2"></script>
+  <script defer src="device.js?v=ffe29cc23043"></script>
+  <script defer src="editor.js?v=4c7d9b01388c"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -113,6 +113,7 @@
             <div class="effect-page" data-effect-page="Seasonal" hidden>
               <label><input type="radio" name="effect" value="snowfall"><span class="effect-card"><span class="effect-sample sample-snowfall" aria-hidden="true">· SNOW ·</span><strong>Snowfall</strong><small>Falling flakes</small></span></label>
               <label><input type="radio" name="effect" value="candy-cane"><span class="effect-card"><span class="effect-sample sample-candy-cane" aria-hidden="true"><span>C</span><span>A</span><span>N</span><span>D</span><span>Y</span></span><strong>Candy Cane</strong><small>Diagonal stripes</small></span></label>
+              <label><input type="radio" name="effect" value="tree-lights"><span class="effect-card"><span class="effect-sample sample-tree-lights" aria-hidden="true">TR<span>E</span><span>E</span><span>S</span></span><strong>Tree Lights</strong><small>Twinkling bulbs</small></span></label>
             </div>
           </fieldset>
           <p id="effect-capability-note" class="hint capability-note" hidden></p>
@@ -639,6 +640,30 @@
                 <div class="control-label"><label for="cane-speed">Stripe speed</label><output for="cane-speed">4 px/s</output></div>
                 <input id="cane-speed" type="range" min="0" max="12" step="1" value="4" data-setting="caneSpeed" data-unit=" px/s" data-zero-label="Still" aria-describedby="cane-speed-hint">
                 <p id="cane-speed-hint" class="hint">Use Text movement to scroll the message.</p>
+              </div>
+            </div>
+            <div data-effect-panel="tree-lights" data-scroll-default="0" hidden>
+              <div class="tree-palette" data-choice-label="Bulb palette">
+                <select id="tree-palette" data-setting="treePalette" hidden>
+                  <option value="multicolor" data-swatch="#ff5757,#ffd166,#6cc8ff,#ff81cc" selected>Multicolor</option>
+                  <option value="warm-white" data-swatch="#ffd491">Warm white</option>
+                  <option value="frost" data-swatch="#80caff,#e8faff">Frost</option>
+                </select>
+              </div>
+              <div data-choice-label="Bulb density">
+                <select id="tree-density" data-setting="treeDensity" hidden>
+                  <option value="sparse">Sparse</option>
+                  <option value="balanced" selected>Balanced</option>
+                  <option value="full">Full</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="tree-speed">Twinkle speed</label><output for="tree-speed">100%</output></div>
+                <input id="tree-speed" type="range" min="0" max="200" step="10" value="100" data-setting="treeSpeed" data-unit="%" data-zero-label="Still">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="tree-glow">Bulb brightness</label><output for="tree-glow">75%</output></div>
+                <input id="tree-glow" type="range" min="0" max="100" step="5" value="75" data-setting="treeGlow" data-unit="%">
               </div>
             </div>
           </div>

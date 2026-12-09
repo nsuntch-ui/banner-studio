@@ -32,6 +32,8 @@ const bannerDevice = (() => {
     snowfall: { color, snowDensity: /^(low|medium|high)$/, snowSpeed: /^\d+$/, snowLight: /^\d+$/ },
     "icon-parade": { color, iconColor: color, paradeIcon: /^(heart|arrow|snowflake|rotate)$/ },
     "candy-cane": { canePalette: /^(classic|peppermint|frost-blue)$/, caneWidth: /^\d+$/, caneSpeed: /^\d+$/ },
+    "tree-lights": { treePalette: /^(multicolor|warm-white|frost)$/, treeDensity: /^(sparse|balanced|full)$/,
+      treeSpeed: /^\d+$/, treeGlow: /^\d+$/ },
   };
 
   function isTransition(effect) {
@@ -158,6 +160,8 @@ const bannerDevice = (() => {
         !Object.entries(spec).every(([name, pattern]) => validSetting(pattern, settings[name])) ||
         (config.effect === "snowfall" && (!range(settings.snowSpeed, 1, 8) || !range(settings.snowLight, 20, 70))) ||
         (config.effect === "candy-cane" && (!range(settings.caneWidth, 1, 6) || !range(settings.caneSpeed, 0, 12))) ||
+        (config.effect === "tree-lights" && (!range(settings.treeSpeed, 0, 200) || settings.treeSpeed % 10 !== 0 ||
+          !range(settings.treeGlow, 0, 100) || settings.treeGlow % 5 !== 0)) ||
         (config.effect === "marquee" && features.includes("marquee-rainbow") &&
           (!["solid", "rainbow"].includes(settings.colorMode) || !range(settings.colorSpeed, 0, 60))) ||
         (config.effect === "marquee" && features.includes("marquee-turn-pause") &&

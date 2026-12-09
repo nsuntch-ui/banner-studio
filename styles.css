@@ -584,13 +584,16 @@ input { accent-color: var(--accent); }
 .palette-dots { display: inline-flex; align-items: center; gap: 3px; }
 .palette-dots i {
   display: inline-block;
+  flex: 0 0 auto;
   width: .62rem;
   height: .62rem;
   border-radius: 50%;
   border: 1px solid var(--input-border);
 }
-.cane-palette .choice-options label { flex: 1 0 auto; }
-.cane-palette .choice-options label > span { width: 100%; flex-direction: column; gap: .18rem; padding-inline: .5rem; }
+.cane-palette .choice-options label,
+.tree-palette .choice-options label { flex: 1 0 auto; }
+.cane-palette .choice-options label > span,
+.tree-palette .choice-options label > span { width: 100%; flex-direction: column; gap: .18rem; padding-inline: .5rem; }
 
 .range-control { min-width: 0; }
 .range-control input {
@@ -895,6 +898,10 @@ input { accent-color: var(--accent); }
 .sample-icon-parade span { color: #ff778f; }
 .sample-candy-cane span:nth-child(odd) { color: #ff5c6c; }
 .sample-candy-cane span:nth-child(even) { color: #fff2e5; }
+.sample-tree-lights { color: #5fd688; }
+.sample-tree-lights span:nth-child(1) { color: #ff5757; }
+.sample-tree-lights span:nth-child(2) { color: #ffd166; }
+.sample-tree-lights span:nth-child(3) { color: #6cc8ff; }
 
 .mode, .connection-source, output { font: 500 .82rem var(--mono); color: var(--muted); }
 .mode, output { white-space: nowrap; }

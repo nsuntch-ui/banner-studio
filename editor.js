@@ -178,10 +178,11 @@ const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, wave
   rainColor: "#4bd173", rainDensity: "medium", rainExit: "dissolve",
   fillColor: "#2fe8d0", fillStyle: "level", fillMs: 2000, fillEnd: "drain", fillHoldMs: 2000, drainMs: 1250,
   zipperPattern: "rows", zipperDirection: "inward", gradientAnchor: "text", gradientShimmer: false, shimmerStrength: 15,
-  canePalette: "classic", caneWidth: 2, caneSpeed: 4 };
+  canePalette: "classic", caneWidth: 2, caneSpeed: 4,
+  treePalette: "multicolor", treeDensity: "balanced", treeSpeed: 100, treeGlow: 75 };
 const choiceBindings = [];
 const palettePresets = [];
-const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain", "radar", "matrix-rain", "liquid-fill", "zipper", "snowfall", "icon-parade", "candy-cane"];
+const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain", "radar", "matrix-rain", "liquid-fill", "zipper", "snowfall", "icon-parade", "candy-cane", "tree-lights"];
 const secondsSettings = ["pulseMs", "breathMs", "decodeMs", "enterMs", "holdMs", "exitMs", "fillMs", "fillHoldMs", "drainMs"];
 const effectTitles = {
   marquee: "Marquee",
@@ -200,6 +201,7 @@ const effectTitles = {
   snowfall: "Snowfall",
   "icon-parade": "Icon Parade",
   "candy-cane": "Candy Cane",
+  "tree-lights": "Tree Lights",
 };
 const paradeIcons = [
   [0b0110110, 0b1111111, 0b1111111, 0b0111110, 0b0011100, 0b0001000, 0],
@@ -760,6 +762,7 @@ function startAnimation(state) {
     snowPhase: 0,
     paradePhase: 0,
     canePhase: 0,
+    treePhase: 0,
     bounceDirection: 1,
     passWait: null,
     turnHolding: false,
@@ -3129,6 +3132,8 @@ function advanceAnimation(state, elapsed) {
     animation.paradePhase = (animation.paradePhase + elapsed / 3) % paradeIcons.length;
   } else if (state.effect === "candy-cane") {
     animation.canePhase = (animation.canePhase + elapsed * state.settings.caneSpeed) % 240;
+  } else if (state.effect === "tree-lights") {
+    animation.treePhase = (animation.treePhase + elapsed * (state.settings.treeSpeed ?? 100) / 100) % 16;
   }
   if (state.motion.speed > 0) {
     const pause = turnPauseSeconds(state);
@@ -3949,6 +3954,66 @@ function drawCandyCane(text, left, light, settings) {
   }, light);
 }
 
+const treeEvergreen = rgb("#237943");
+const treePalettes = {
+  multicolor: ["#ff5757", "#ffd166", "#6cc8ff", "#ff81cc"].map(rgb),
+  "warm-white": ["#ffd491"].map(rgb),
+  frost: ["#80caff", "#e8faff"].map(rgb),
+};
+
+function drawTreeLights(text, left, light, settings) {
+  const stops = treePalettes[settings.treePalette] ?? treePalettes.multicolor;
+  const density = settings.treeDensity ?? "balanced";
+  const glow = (settings.treeGlow ?? 75) / 100;
+  let eligibleOrdinal = 0;
+  for (let i = 0; i < text.length; i++) {
+    const glyph = bannerFont[text[i]] ?? bannerFont["?"];
+    const lit = [];
+    for (let y = 0; y < height; y++) {
+      for (let col = 0; col < glyph.length; col++) {
+        if (glyph[col] & (1 << y)) lit.push([col, y]);
+      }
+    }
+    const litCount = lit.length;
+    const eligible = litCount >= 5;
+    const ordinal = eligible ? eligibleOrdinal++ : -1;
+    const glyphX = left + i * 6;
+    if (glyphX + 5 <= 0 || glyphX >= width) continue;
+
+    const bulbPixels = new Map();
+    if (eligible && (density !== "sparse" || ordinal % 2 === 0)) {
+      const p0 = (13 * i + 7) % litCount;
+      const selected = [p0];
+      if (density === "full" && litCount >= 12) {
+        const [c0, r0] = lit[p0];
+        const start = (p0 + Math.ceil(litCount / 2)) % litCount;
+        for (let step = 0; step < litCount; step++) {
+          const idx = (start + step) % litCount;
+          const [c1, r1] = lit[idx];
+          if (Math.abs(c1 - c0) + Math.abs(r1 - r0) >= 3) {
+            selected.push(idx);
+            break;
+          }
+        }
+      }
+      for (let b = 0; b < selected.length; b++) {
+        const cycle = animation.treePhase * (3 + (i + 2 * b) % 3) / 16 + ((7 * i + 5 * b) % 16) / 16;
+        const p = (1 - Math.cos(2 * Math.PI * cycle)) / 2;
+        const blend = glow * (0.30 + 0.70 * p * p);
+        const stop = (i + Math.floor(i / 2) + b) % stops.length;
+        bulbPixels.set(selected[b], mixRgb(treeEvergreen, stops[stop], blend));
+      }
+    }
+
+    for (let k = 0; k < litCount; k++) {
+      const [col, y] = lit[k];
+      const column = glyphX + col;
+      if (column < 0 || column >= width) continue;
+      pixel(column, y, bulbPixels.get(k) ?? treeEvergreen, light);
+    }
+  }
+}
+
 function drawEffect(text, state) {
   const { settings, effect } = state;
   const light = state.brightness / 100;
@@ -4044,6 +4109,10 @@ function drawEffect(text, state) {
   }
   if (effect === "candy-cane") {
     drawCandyCane(text, left, light, settings);
+    return;
+  }
+  if (effect === "tree-lights") {
+    drawTreeLights(text, left, light, settings);
     return;
   }
 
