@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=ca0e607a2c6d">
+  <link rel="stylesheet" href="styles.css?v=8526d4438c92">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=ce4c5ce584de"></script>
-  <script defer src="editor.js?v=ef9a7eb4483d"></script>
+  <script defer src="editor.js?v=7a77942fac5b"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -23,7 +23,10 @@
   <header class="top-bar">
     <div class="top-inner">
       <div class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><div><strong>LED BANNER</strong><span class="studio-family">Untch Family Studio</span></div></div>
-      <button id="settings-button" class="icon-button" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog"><span aria-hidden="true">⚙</span></button>
+      <div class="top-actions">
+        <button id="saved-looks-open" class="icon-button" type="button" aria-label="Saved looks" title="Saved looks" aria-haspopup="dialog" aria-controls="saved-looks-dialog"><svg class="icon-glyph" aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/></svg></button>
+        <button id="settings-button" class="icon-button" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog"><span aria-hidden="true">⚙</span></button>
+      </div>
     </div>
   </header>
 
@@ -82,11 +85,12 @@
             <h2 id="library-title">Effect library</h2>
             <div class="library-pagination" role="group" aria-label="Effect library pages">
               <button id="effect-page-previous" type="button" aria-label="Previous effect page" aria-controls="effect-picker" aria-disabled="true">&lt;</button>
-              <span id="effect-page-label" role="status">Scrolling</span>
+              <span id="effect-page-label">Scrolling</span>
+              <span id="effect-page-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true">Page 1 of 3 — Scrolling</span>
               <button id="effect-page-next" type="button" aria-label="Next effect page" aria-controls="effect-picker" aria-disabled="false">&gt;</button>
             </div>
           </div>
-          <fieldset class="effect-picker" id="effect-picker">
+          <fieldset class="effect-picker" id="effect-picker" aria-describedby="effect-capability-note">
             <legend class="sr-only">Effect</legend>
             <div class="effect-page" data-effect-page="Scrolling">
               <label><input type="radio" name="effect" value="marquee" checked><span class="effect-card"><span class="effect-sample sample-marquee" aria-hidden="true">HELLO<span> ›</span></span><strong>Marquee</strong><small>Scrolling text</small></span></label>
@@ -96,8 +100,7 @@
               <label><input type="radio" name="effect" value="sine-wave"><span class="effect-card"><span class="effect-sample sample-sine-wave" aria-hidden="true"><span>W</span><span>A</span><span>V</span><span>E</span></span><strong>Sine Wave</strong><small>Rippling text</small></span></label>
               <label><input type="radio" name="effect" value="cipher"><span class="effect-card"><span class="effect-sample sample-cipher" aria-hidden="true">HE<span>*?0</span></span><strong>Cipher</strong><small>Decode text</small></span></label>
               <label><input type="radio" name="effect" value="liquid-fill"><span class="effect-card"><span class="effect-sample sample-liquid-fill" aria-hidden="true"><span>FILL</span></span><strong>Liquid Fill</strong><small>Rising color</small></span></label>
-              <label><input type="radio" name="effect" value="snowfall"><span class="effect-card"><span class="effect-sample sample-rainbow-wave" aria-hidden="true">· SNOW ·</span><strong>Snowfall</strong><small>Falling flakes</small></span></label>
-              <label><input type="radio" name="effect" value="icon-parade"><span class="effect-card"><span class="effect-sample sample-multi-color" aria-hidden="true"><span>♥</span> HI</span><strong>Icon Parade</strong><small>Pixel art with text</small></span></label>
+              <label><input type="radio" name="effect" value="icon-parade"><span class="effect-card"><span class="effect-sample sample-icon-parade" aria-hidden="true"><span>♥</span> HI</span><strong>Icon Parade</strong><small>Pixel art with text</small></span></label>
             </div>
             <div class="effect-page" data-effect-page="Stationary" hidden>
               <label><input type="radio" name="effect" value="typewriter"><span class="effect-card"><span class="effect-sample sample-typewriter" aria-hidden="true">HI<span> ▮</span></span><strong>Typewriter</strong><small>Letter by letter</small></span></label>
@@ -107,9 +110,11 @@
               <label><input type="radio" name="effect" value="radar"><span class="effect-card"><span class="effect-sample sample-radar" aria-hidden="true"><span>RAD</span><span></span></span><strong>Radar</strong><small>Sweeping beam</small></span></label>
               <label><input type="radio" name="effect" value="matrix-rain"><span class="effect-card"><span class="effect-sample sample-matrix-rain" aria-hidden="true"><span>R</span><span>A</span><span>I</span><span>N</span></span><strong>Matrix Rain</strong><small>Falling light trails</small></span></label>
             </div>
+            <div class="effect-page" data-effect-page="Seasonal" hidden>
+              <label><input type="radio" name="effect" value="snowfall"><span class="effect-card"><span class="effect-sample sample-snowfall" aria-hidden="true">· SNOW ·</span><strong>Snowfall</strong><small>Falling flakes</small></span></label>
+            </div>
           </fieldset>
           <p id="effect-capability-note" class="hint capability-note" hidden></p>
-          <button id="saved-looks-open" class="ghost saved-looks-open" type="button" aria-haspopup="dialog" aria-controls="saved-looks-dialog">Saved looks</button>
         </section>
       </section>
 
@@ -136,10 +141,10 @@
 
             <div data-effect-panel="gradient" data-scroll-default="0" hidden>
               <div data-choice-label="Gradient style">
-                <select id="gradient-direction" data-setting="direction" aria-controls="gradient-anchor-field gradient-pulse-field" hidden><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option><option value="color-pulse">Color Pulse</option></select>
+                <select id="gradient-direction" data-setting="direction" aria-controls="gradient-anchor-field gradient-pulse-field" aria-describedby="gradient-capability-note" hidden><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option><option value="color-pulse">Color Pulse</option></select>
               </div>
               <div id="gradient-anchor-field" data-choice-label="Gradient anchor">
-                <select id="gradient-anchor" data-setting="gradientAnchor" hidden>
+                <select id="gradient-anchor" data-setting="gradientAnchor" aria-describedby="gradient-capability-note" hidden>
                   <option value="text">Follow text</option>
                   <option value="display">Fixed to display</option>
                 </select>
@@ -163,7 +168,7 @@
                   <input id="breath-depth" data-setting="breathDepth" data-unit="%" type="range" min="0" max="100" step="1" value="70">
                 </div>
               </div>
-              <label id="gradient-shimmer-field" class="toggle">Shimmer<input id="gradient-shimmer" data-setting="gradientShimmer" type="checkbox" aria-controls="gradient-shimmer-controls"></label>
+              <label id="gradient-shimmer-field" class="toggle">Shimmer<input id="gradient-shimmer" data-setting="gradientShimmer" type="checkbox" aria-controls="gradient-shimmer-controls" aria-describedby="gradient-capability-note"></label>
               <div id="gradient-shimmer-controls" class="range-control" hidden>
                 <div class="control-label"><label for="gradient-shimmer-strength">Shimmer strength</label><output for="gradient-shimmer-strength">15%</output></div>
                 <input id="gradient-shimmer-strength" data-setting="shimmerStrength" data-unit="%" type="range" min="5" max="25" step="1" value="15">
@@ -190,7 +195,7 @@
                 <select id="typing-exit" data-setting="typingExit" hidden><option value="restart">None</option><option value="backspace">Backspace</option></select>
               </div>
               <div id="typing-shift-field" data-choice-label="Long text shift">
-                <select id="typing-shift" data-setting="typingShift" hidden><option value="snap">Snap</option><option value="smooth">Smooth</option></select>
+                <select id="typing-shift" data-setting="typingShift" aria-describedby="typing-shift-note" hidden><option value="snap">Snap</option><option value="smooth">Smooth</option></select>
                 <p id="typing-shift-note" class="hint" hidden></p>
               </div>
             </div>
@@ -222,7 +227,7 @@
 
             <div data-effect-panel="multi-color" data-scroll-default="18" hidden>
               <div data-choice-label="Number of colors">
-                <select id="multi-color-count" data-setting="colorCount" aria-controls="multi-color-third multi-color-fourth multi-color-fifth" hidden>
+                <select id="multi-color-count" data-setting="colorCount" aria-controls="multi-color-third multi-color-fourth multi-color-fifth" aria-describedby="multi-color-capability-note" hidden>
                   <option value="2">Two</option>
                   <option value="3" selected>Three</option>
                   <option value="4">Four</option>
@@ -347,14 +352,14 @@
 
             <div data-effect-panel="cipher" data-scroll-default="0" hidden>
               <div data-choice-label="Symbol set">
-                <select id="cipher-symbols" data-setting="cipherSymbols" hidden>
+                <select id="cipher-symbols" data-setting="cipherSymbols" aria-describedby="cipher-mode-note" hidden>
                   <option value="symbols">Symbols</option><option value="hex">Hex</option><option value="digits">Digits</option>
                 </select>
               </div>
               <p id="cipher-mode-note" class="hint"></p>
               <div id="cipher-timed-controls" class="cipher-timed-controls">
                 <div data-choice-label="Reveal order">
-                  <select id="cipher-order" data-setting="cipherOrder" hidden>
+                  <select id="cipher-order" data-setting="cipherOrder" aria-describedby="cipher-mode-note" hidden>
                     <option value="forward">Forward</option><option value="reverse">Reverse</option><option value="outside-in">Outside in</option>
                   </select>
                 </div>
@@ -368,8 +373,8 @@
                 </div>
               </div>
               <div id="cipher-gate-field" class="range-control" hidden>
-                <div class="control-label"><label for="cipher-reveal-point">Reveal point</label><output for="cipher-reveal-point">32</output></div>
-                <input id="cipher-reveal-point" data-setting="cipherGate" data-unit="" type="range" min="0" max="63" value="32">
+                <div class="control-label"><label for="cipher-reveal-point">Reveal point</label><output for="cipher-reveal-point">col 32</output></div>
+                <input id="cipher-reveal-point" data-setting="cipherGate" data-unit="" type="range" min="0" max="63" value="32" aria-describedby="cipher-mode-note" aria-valuetext="Column 32">
               </div>
               <div class="range-control">
                 <div class="control-label"><label for="cipher-scramble-rate">Scramble speed</label><output for="cipher-scramble-rate">6 changes/s</output></div>
@@ -411,11 +416,11 @@
                 <input id="drop-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1250">
               </div>
               <div class="range-control">
-                <div class="control-label"><label for="drop-hold">Hold text</label><output for="drop-hold">2.5 s</output></div>
+                <div class="control-label"><label for="drop-hold">Hold time</label><output for="drop-hold">2.5 s</output></div>
                 <input id="drop-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
               </div>
               <div data-choice-label="Exit">
-                <select id="drop-exit-style" data-setting="animatedExit" aria-controls="drop-exit-field" hidden>
+                <select id="drop-exit-style" data-setting="animatedExit" aria-controls="drop-exit-field" aria-describedby="drop-capability-note" hidden>
                   <option value="false">None</option><option value="true" selected>Drop together</option>
                   <option value="left" data-reveal-style>Left to right</option><option value="right" data-reveal-style>Right to left</option>
                 </select>
@@ -424,6 +429,7 @@
                 <div class="control-label"><label for="drop-exit">Exit time</label><output for="drop-exit">1.25 s</output></div>
                 <input id="drop-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
               </div>
+              <p id="drop-capability-note" class="hint capability-note" hidden></p>
             </div>
 
             <div data-effect-panel="curtain" hidden>
@@ -437,7 +443,7 @@
                 <input id="curtain-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1250">
               </div>
               <div class="range-control">
-                <div class="control-label"><label for="curtain-hold">Hold text</label><output for="curtain-hold">2.5 s</output></div>
+                <div class="control-label"><label for="curtain-hold">Hold time</label><output for="curtain-hold">2.5 s</output></div>
                 <input id="curtain-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
               </div>
               <div data-choice-label="Exit">
@@ -490,7 +496,7 @@
                 <label class="swatch">Beam color<input id="radar-beam-color" data-setting="radarBeamColor" type="color" value="#50e7bf"></label>
               </div>
               <div id="radar-look-field" data-choice-label="Radar style">
-                <select id="radar-look" data-setting="radarLook" hidden><option value="full">Full beam</option><option value="classic" data-reveal-style>Classic</option></select>
+                <select id="radar-look" data-setting="radarLook" aria-describedby="radar-capability-note" hidden><option value="full">Full beam</option><option value="classic" data-reveal-style>Classic</option></select>
               </div>
               <div data-choice-label="Sweep direction">
                 <select id="radar-direction" data-setting="radarDirection" hidden>
@@ -522,6 +528,7 @@
                 <div class="control-label"><label for="radar-exit">Exit time</label><output for="radar-exit">1.25 s</output></div>
                 <input id="radar-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
               </div>
+              <p id="radar-capability-note" class="hint capability-note" hidden></p>
             </div>
 
             <div data-effect-panel="matrix-rain" hidden>
@@ -545,7 +552,7 @@
                 <input id="rain-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
               </div>
               <div data-choice-label="Exit">
-                <select id="rain-exit-mode" data-setting="rainExit" aria-controls="rain-exit-field" hidden>
+                <select id="rain-exit-mode" data-setting="rainExit" aria-controls="rain-exit-field" aria-describedby="rain-capability-note" hidden>
                   <option value="off">None</option>
                   <option value="dissolve" selected>Dissolve</option>
                   <option value="wash-out">Wash out</option>
@@ -556,6 +563,7 @@
                 <div class="control-label"><label for="rain-exit">Exit time</label><output for="rain-exit">1.25 s</output></div>
                 <input id="rain-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
               </div>
+              <p id="rain-capability-note" class="hint capability-note" hidden></p>
             </div>
 
             <div data-effect-panel="liquid-fill" data-scroll-default="0" hidden>
@@ -615,7 +623,7 @@
             <p id="motion-static-note" class="hint" hidden></p>
             <div id="scroll-options" class="range-control">
               <div class="control-label"><label for="scroll-speed">Scroll speed</label><output id="scroll-speed-value" for="scroll-speed">18 px/s</output></div>
-              <input id="scroll-speed" type="range" min="0" max="50" value="18">
+              <input id="scroll-speed" type="range" min="0" max="50" value="18" aria-describedby="scroll-state-hint">
             </div>
             <p id="scroll-state-hint" class="hint" hidden></p>
             <div id="scroll-direction-field" data-choice-label="Scroll direction">
@@ -633,15 +641,16 @@
               <input id="turn-pause" type="range" min="0" max="3000" step="250" value="0">
             </div>
             <div id="alignment-field" data-choice-label="Text alignment" hidden>
-              <select id="alignment" hidden><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option></select>
+              <select id="alignment" aria-describedby="motion-static-note clip-note" hidden><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option></select>
             </div>
             <div id="long-text-field" data-choice-label="Long text" hidden>
-              <select id="long-text" aria-controls="page-hold-field" hidden><option value="clip">Crop</option><option value="pages">Show in pages</option></select>
+              <select id="long-text" aria-controls="page-hold-field" aria-describedby="page-hold-note clip-note" hidden><option value="clip">Crop</option><option value="pages">Show in pages</option></select>
             </div>
             <div id="page-hold-field" class="range-control" hidden>
               <div class="control-label"><label for="page-hold">Time per page</label><output id="page-hold-value" for="page-hold">3 s</output></div>
               <input id="page-hold" type="range" min="1000" max="10000" step="250" value="3000">
             </div>
+            <p id="page-hold-note" class="hint" hidden>Each page uses the effect’s hold time.</p>
             <p id="clip-note" class="hint" hidden>Text outside the display is cropped.</p>
           </div>
         </section>
@@ -670,12 +679,14 @@
     <section class="settings-section saved-looks-body">
       <div class="saved-looks-location">
         <p id="saved-looks-source" class="hint"></p>
-        <button id="saved-looks-location" class="ghost" type="button" hidden>Browser looks</button>
+        <button id="saved-looks-location" class="ghost" type="button" aria-describedby="saved-looks-location-hint" hidden>Browser looks</button>
       </div>
+      <p id="saved-looks-location-hint" class="hint"></p>
       <p id="saved-looks-status" class="hint" role="status"></p>
       <button id="saved-looks-refresh" class="ghost" type="button" hidden>Refresh saved looks</button>
       <ol id="saved-looks-list" class="saved-looks-list"></ol>
       <button id="saved-looks-add" class="ghost" type="button" hidden>Add a look</button>
+      <p id="saved-looks-limit-note" class="hint" hidden>All 10 slots used — manage or delete a look to free one.</p>
       <form id="saved-looks-form" class="saved-looks-form" hidden>
         <p id="saved-looks-form-title"></p>
         <label id="saved-looks-name-field" class="field" for="saved-looks-name">Look name

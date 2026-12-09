@@ -36,6 +36,7 @@ const effectLibraryPages = [...document.querySelectorAll("[data-effect-page]")];
 const effectPagePrevious = document.querySelector("#effect-page-previous");
 const effectPageNext = document.querySelector("#effect-page-next");
 const effectPageLabel = document.querySelector("#effect-page-label");
+const effectPageStatus = document.querySelector("#effect-page-status");
 const effectCapabilityNote = document.querySelector("#effect-capability-note");
 const activeEffectHeading = document.querySelector("#active-effect-heading");
 const firstConnection = document.querySelector("#first-connection");
@@ -73,6 +74,7 @@ const scrollDirection = document.querySelector("#scroll-direction");
 const alignment = document.querySelector("#alignment");
 const longText = document.querySelector("#long-text");
 const pageHold = document.querySelector("#page-hold");
+const pageHoldNote = document.querySelector("#page-hold-note");
 const repeatOptions = document.querySelector("#repeat-options");
 const repeatMode = document.querySelector("#repeat-mode");
 const repeatPauseField = document.querySelector("#repeat-pause-field");
@@ -104,10 +106,13 @@ const cipherAccentField = document.querySelector("#cipher-accent-field");
 const cipherLockControls = document.querySelector("#cipher-lock-controls");
 const dropSpreadField = document.querySelector("#drop-spread-field");
 const dropExitField = document.querySelector("#drop-exit-field");
+const dropCapabilityNote = document.querySelector("#drop-capability-note");
 const curtainExitField = document.querySelector("#curtain-exit-field");
 const zipperExitField = document.querySelector("#zipper-exit-field");
 const radarExitField = document.querySelector("#radar-exit-field");
+const radarCapabilityNote = document.querySelector("#radar-capability-note");
 const rainExitField = document.querySelector("#rain-exit-field");
+const rainCapabilityNote = document.querySelector("#rain-capability-note");
 const liquidDrainControls = document.querySelector("#liquid-drain-controls");
 const typingRhythmField = document.querySelector("#typing-rhythm-field");
 const typingExitField = document.querySelector("#typing-exit-field");
@@ -401,6 +406,8 @@ function bindChoices() {
     const legend = document.createElement("legend");
     const options = document.createElement("div");
     choices.className = "choices";
+    const describedBy = select.getAttribute?.("aria-describedby");
+    if (describedBy) choices.setAttribute("aria-describedby", describedBy);
     legend.textContent = field.dataset.choiceLabel;
     options.className = "choice-options";
     choices.append(legend, options);
@@ -892,18 +899,100 @@ function newRevealStyle({ effect, settings }) {
 
 let effectLibraryPage = 0;
 
+function visibleEffectLabels(page) {
+  return [...(page?.querySelectorAll?.("label") ?? [])].filter(label => {
+    const input = label.querySelector?.('input[name="effect"]');
+    return !label.hidden && input && !input.disabled;
+  });
+}
+
+function visibleLabelColumns(labels) {
+  if (!labels.length || typeof labels[0].getBoundingClientRect !== "function") return 4;
+  const firstTop = Math.round(labels[0].getBoundingClientRect().top);
+  let cols = 0;
+  for (const label of labels) {
+    if (Math.abs(Math.round(label.getBoundingClientRect().top) - firstTop) <= 4) cols++;
+    else break;
+  }
+  return Math.max(1, cols);
+}
+
+function syncEffectLibraryTabStops() {
+  for (const page of effectLibraryPages) {
+    for (const label of page.querySelectorAll?.("label") ?? []) {
+      label.removeAttribute?.("tabindex");
+    }
+  }
+  const page = effectLibraryPages[effectLibraryPage];
+  if (!page) return;
+  const checkedInPage = [...(page.querySelectorAll?.('input[name="effect"]') ?? [])]
+    .some(input => input.checked && !input.disabled && !input.parentElement?.hidden);
+  if (checkedInPage) return;
+  const firstVisible = visibleEffectLabels(page)[0];
+  firstVisible?.setAttribute?.("tabindex", "0");
+}
+
+function bindEffectLibraryKeyboard() {
+  for (const page of effectLibraryPages) {
+    for (const label of page.querySelectorAll?.("label") ?? []) {
+      label.addEventListener?.("keydown", event => {
+        const input = label.querySelector?.('input[name="effect"]');
+        if (event.key === "Enter" || event.key === " ") {
+          if (event.target === label) {
+            event.preventDefault();
+            if (!input || input.disabled || label.hidden) return;
+            input.click?.();
+            input.focus?.({ preventScroll: true });
+          } else if (event.key === "Enter") {
+            event.preventDefault();
+          }
+          return;
+        }
+        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key) || event.target !== label) return;
+        event.preventDefault();
+        const labels = visibleEffectLabels(page);
+        const index = labels.indexOf(label);
+        if (index === -1 || labels.length < 2) return;
+        const cols = visibleLabelColumns(labels);
+        const lastRowStart = Math.floor((labels.length - 1) / cols) * cols;
+        let nextIndex = index;
+        if (event.key === "ArrowRight") nextIndex = (index + 1) % labels.length;
+        else if (event.key === "ArrowLeft") nextIndex = (index - 1 + labels.length) % labels.length;
+        else if (event.key === "ArrowDown") {
+          nextIndex = index + cols < labels.length ? index + cols
+            : index < lastRowStart ? labels.length - 1 : index % cols;
+        } else if (event.key === "ArrowUp") {
+          nextIndex = index - cols >= 0 ? index - cols
+            : Math.min(labels.length - 1, lastRowStart + (index % cols));
+        }
+        const target = labels[nextIndex];
+        if (!target || target === label) return;
+        label.removeAttribute?.("tabindex");
+        target.setAttribute?.("tabindex", "0");
+        target.focus?.({ preventScroll: true });
+      });
+    }
+  }
+}
+
 function showEffectLibraryPage(index) {
   const page = effectLibraryPages[index];
-  if (!page || index === effectLibraryPage) return;
-  const restoreFocus = effectLibraryPages[effectLibraryPage].contains(document.activeElement);
-  effectLibraryPage = index;
-  effectLibraryPages.forEach(item => { item.hidden = item !== page; });
-  effectPageLabel.textContent = page.dataset.effectPage;
-  effectPagePrevious.setAttribute("aria-disabled", String(index === 0));
-  effectPageNext.setAttribute("aria-disabled", String(index === effectLibraryPages.length - 1));
-  if (restoreFocus) {
-    (index === 0 ? effectPageNext : effectPagePrevious).focus({ preventScroll: true });
+  if (!page) return;
+  if (index !== effectLibraryPage) {
+    const restoreFocus = effectLibraryPages[effectLibraryPage]?.contains?.(document.activeElement);
+    effectLibraryPage = index;
+    effectLibraryPages.forEach(item => { item.hidden = item !== page; });
+    if (effectPageLabel) effectPageLabel.textContent = page.dataset.effectPage;
+    if (effectPageStatus) {
+      effectPageStatus.textContent = `Page ${index + 1} of ${effectLibraryPages.length} — ${page.dataset.effectPage}`;
+    }
+    effectPagePrevious?.setAttribute?.("aria-disabled", String(index === 0));
+    effectPageNext?.setAttribute?.("aria-disabled", String(index === effectLibraryPages.length - 1));
+    if (restoreFocus) {
+      (index === 0 ? effectPageNext : effectPagePrevious)?.focus?.({ preventScroll: true });
+    }
   }
+  syncEffectLibraryTabStops();
 }
 
 function bindSavedLooks() {
@@ -914,10 +1003,12 @@ function bindSavedLooks() {
   const close = find("close");
   const sourceLabel = find("source");
   const locationButton = find("location");
+  const locationHint = find("location-hint");
   const status = find("status");
   const refresh = find("refresh");
   const list = find("list");
   const add = find("add");
+  const limitNote = find("limit-note");
   const form = find("form");
   const formTitle = find("form-title");
   const nameField = find("name-field");
@@ -934,9 +1025,36 @@ function bindSavedLooks() {
   const isCurrent = state => view === state && dialog.open;
   const storageKey = slot => `banner-studio.look.v1.${slot}`;
 
+  function setLookNotice(element, text, isError = false) {
+    if (!element) return;
+    element.textContent = text;
+    element.classList?.toggle("error", Boolean(isError && text));
+  }
+
+  function clearNameValidity() {
+    nameInput?.removeAttribute?.("aria-invalid");
+  }
+
+  function updateLocationControls(state) {
+    if (locationButton) {
+      locationButton.hidden = !state.source;
+      locationButton.textContent = state.banner ? "Browser looks" : "Banner looks";
+      locationButton.setAttribute?.("aria-label", state.banner ? "Switch to Browser looks" : "Switch to Banner looks");
+    }
+    if (locationHint) {
+      locationHint.textContent = state.source
+        ? (state.banner
+          ? "Showing looks saved on this banner across devices. Open Browser looks to access looks saved only in this browser."
+          : "Showing looks saved only in this browser. Apply one, switch to Banner looks, and save it to copy it to the banner.")
+        : device
+          ? "Stored in this browser only (connected banner firmware doesn’t support banner looks)."
+          : "Stored in this browser only. Connect a compatible banner to save looks on the banner.";
+    }
+  }
+
   function closeLooks() {
     dialog.close();
-    open.focus({ preventScroll: true });
+    open.focus?.({ preventScroll: true });
   }
 
   function browserLooks() {
@@ -984,7 +1102,9 @@ function bindSavedLooks() {
       list.append(item);
     }
     add.hidden = count >= limit || state.looks.length < count;
+    if (limitNote) limitNote.hidden = state.looks.length < limit;
     sourceLabel.textContent = `${state.banner ? "On this banner" : "In this browser"} · ${state.looks.length} of ${limit} saved`;
+    updateLocationControls(state);
   }
 
   function editLook(slot, look, trigger) {
@@ -996,7 +1116,8 @@ function bindSavedLooks() {
     nameField.hidden = false;
     erase.hidden = !look;
     confirm.textContent = look ? "Replace look" : "Save look";
-    feedback.textContent = "";
+    clearNameValidity();
+    setLookNotice(feedback, "", false);
     nameInput.focus();
     nameInput.select();
   }
@@ -1005,7 +1126,9 @@ function bindSavedLooks() {
     const trigger = view?.edit?.trigger;
     if (view) view.edit = null;
     form.hidden = true;
-    (view?.needsRefresh ? refresh : trigger)?.focus({ preventScroll: true });
+    clearNameValidity();
+    setLookNotice(feedback, "", false);
+    (view?.needsRefresh ? refresh : trigger)?.focus?.({ preventScroll: true });
   }
 
   function ensureSource(state, requireOnline = true) {
@@ -1019,27 +1142,31 @@ function bindSavedLooks() {
     try {
       ensureSource(view, false);
     } catch (error) {
-      status.textContent = error.message;
+      setLookNotice(status, error.message, true);
       return;
     }
     const next = { ...draft, ...look.appearance };
     if (!supportsDraft(next)) {
-      status.textContent = "This look uses options that require newer banner firmware.";
+      setLookNotice(status, "This look uses options that require newer banner firmware.", true);
       return;
     }
+    if (!device && initialPreviewConfig) localDraftEdited = !sameConfig(next, initialPreviewConfig);
     setControls(next);
-    updateEditor(false, true);
+    updateEditor(true, true, next);
     closeLooks();
     announceConnection(`Selected ${look.name}`);
   }
 
   function requireLookRefresh(state, message) {
     state.needsRefresh = true;
+    state.edit = null;
+    form.hidden = true;
     refresh.hidden = false;
     add.hidden = true;
+    if (limitNote) limitNote.hidden = true;
     for (const action of list.querySelectorAll("button")) action.disabled = true;
-    status.textContent = message;
-    if (!form.hidden) refresh.focus({ preventScroll: true });
+    setLookNotice(status, message, true);
+    refresh.focus?.({ preventScroll: true });
   }
 
   async function loadLooks(browserOnly = false) {
@@ -1047,24 +1174,34 @@ function bindSavedLooks() {
     const state = { source, banner: browserOnly ? null : source, epoch: sessionEpoch, looks: [], busy: true, edit: null };
     view = state;
     form.hidden = true;
+    clearNameValidity();
+    setLookNotice(feedback, "", false);
     confirm.disabled = false;
     erase.disabled = false;
     cancel.disabled = false;
     refresh.hidden = true;
     add.hidden = true;
+    if (limitNote) limitNote.hidden = true;
     list.replaceChildren();
     sourceLabel.textContent = state.banner ? "On this banner" : "In this browser";
-    locationButton.hidden = !source;
-    locationButton.disabled = true;
-    locationButton.textContent = state.banner ? "Browser looks" : "Banner looks";
-    status.textContent = "Loading looks…";
+    updateLocationControls(state);
+    if (locationButton) locationButton.disabled = true;
+    setLookNotice(status, "Loading looks…", false);
     try {
       ensureSource(state);
       state.looks = state.banner ? await bannerDevice.lookRequest(state.banner, deviceState) : browserLooks();
       if (!isCurrent(state)) return;
       ensureSource(state);
       renderLooks(state);
-      status.textContent = "";
+      const invalidDraft = !validMessage(draft.message);
+      const pendingDraft = invalidDraft || !sameConfig(draft, applied) || applying || waitingForRetry;
+      if (state.banner && pendingDraft) {
+        setLookNotice(status, invalidDraft
+          ? "Fix unsupported characters in Message before saving a banner look."
+          : "Wait for the current changes to finish reaching the banner before saving a look.", false);
+      } else {
+        setLookNotice(status, "", false);
+      }
     } catch (error) {
       if (isCurrent(state)) {
         requireLookRefresh(state, state.banner && online && !error.status
@@ -1087,16 +1224,21 @@ function bindSavedLooks() {
   });
   refresh.addEventListener("click", () => {
     if (!view || view.busy) return;
-    close.focus({ preventScroll: true });
+    close.focus?.({ preventScroll: true });
     loadLooks(!view.banner);
   });
   close.addEventListener("click", closeLooks);
   dialog.addEventListener("cancel", event => {
     event.preventDefault();
-    if (!form.hidden && !view?.busy) hideForm();
+    if (view?.busy) return;
+    if (!form.hidden) hideForm();
     else closeLooks();
   });
   cancel.addEventListener("click", hideForm);
+  nameInput.addEventListener("input", () => {
+    clearNameValidity();
+    if (feedback.classList?.contains("error")) setLookNotice(feedback, "", false);
+  });
   add.addEventListener("click", () => {
     if (!view || add.hidden) return;
     editLook(Math.max(initialSlots, ...view.looks.map(look => look.slot)) + 1, null, add);
@@ -1108,7 +1250,8 @@ function bindSavedLooks() {
     nameField.hidden = true;
     erase.hidden = true;
     confirm.textContent = "Delete look";
-    feedback.textContent = "";
+    clearNameValidity();
+    setLookNotice(feedback, "", false);
     confirm.focus();
   });
 
@@ -1125,10 +1268,15 @@ function bindSavedLooks() {
     confirm.disabled = true;
     erase.disabled = true;
     cancel.disabled = true;
-    feedback.textContent = remove ? "Deleting…" : "Saving…";
+    clearNameValidity();
+    setLookNotice(feedback, remove ? "Deleting…" : "Saving…", false);
     try {
       ensureSource(state);
-      if (!remove && !bannerDevice.validLookName(name)) throw new Error("Enter a short name for this look.");
+      if (!remove && !bannerDevice.validLookName(name)) {
+        nameInput.setAttribute?.("aria-invalid", "true");
+        nameInput.setAttribute?.("aria-describedby", "saved-looks-form-status");
+        throw new Error("Enter a short name for this look.");
+      }
       if (state.banner) {
         if (!remove && (!sameConfig(draft, applied) || applying || waitingForRetry || !validMessage(draft.message))) {
           throw new Error("Wait for the current effect to reach the banner, then try again.");
@@ -1156,18 +1304,20 @@ function bindSavedLooks() {
       ensureSource(state);
       hideForm();
       renderLooks(state);
-      status.textContent = remove ? `Deleted ${look.name}.` : `Saved ${name}.`;
-      (list.querySelector(`[data-look-slot="${slot}"]`) ?? close).focus({ preventScroll: true });
+      setLookNotice(status, remove ? `Deleted ${look.name}.` : `Saved ${name}.`, false);
+      (list.querySelector(`[data-look-slot="${slot}"]`) ?? close).focus?.({ preventScroll: true });
     } catch (error) {
       if (isCurrent(state)) {
         if (error.status === 409) {
-          feedback.textContent = error.message;
-          requireLookRefresh(state, "Refresh saved looks to see the current slots.");
+          setLookNotice(feedback, error.message, true);
+          requireLookRefresh(state, `${error.message} Refresh saved looks to see the current slots.`);
         } else if (requestedBannerWrite && (!error.status || error.status >= 500)) {
-          feedback.textContent = remove ? "Couldn’t confirm the deletion." : "Couldn’t confirm the save.";
-          requireLookRefresh(state, "Refresh saved looks to see what the banner kept.");
+          const msg = remove ? "Couldn’t confirm the deletion." : "Couldn’t confirm the save.";
+          setLookNotice(feedback, msg, true);
+          requireLookRefresh(state, `${msg} Refresh saved looks to see what the banner kept.`);
         } else {
-          feedback.textContent = error.message;
+          setLookNotice(feedback, error.message, true);
+          if (nameInput.getAttribute?.("aria-invalid") === "true") nameInput.focus?.();
         }
       }
     } finally {
@@ -1182,15 +1332,15 @@ function bindSavedLooks() {
   });
 }
 
-function setControls(config) {
+function setControls(config, revealPage = true) {
   message.value = config.message;
   brightness.value = config.brightness;
   enabled.checked = config.enabled;
   if (allCaps) allCaps.checked = config.allCaps ?? true;
   const effectChoice = editor.querySelector(`input[name=effect][value="${config.effect}"]`);
-  if (!effectChoice.checked) {
+  if (effectChoice) {
     effectChoice.checked = true;
-    showEffectLibraryPage(effectLibraryPages.indexOf(effectChoice.closest?.("[data-effect-page]")));
+    if (revealPage) showEffectLibraryPage(effectLibraryPages.indexOf(effectChoice.closest?.("[data-effect-page]")));
   }
   if (longText) longText.value = config.motion.longText ?? "clip";
   if (pageHold) pageHold.value = config.motion.pageMs ?? 3000;
@@ -1570,40 +1720,149 @@ function updateStatus(valid, dirty) {
   updateStickyPreviewClearance();
 }
 
+function compatibilityConfig(config, counterpart) {
+  const motion = { ...config.motion };
+  const settings = { ...config.settings };
+  const cMotion = counterpart.motion ?? {};
+  const cSettings = counterpart.settings ?? {};
+  const pagingFeature = textPagingFeature(config.effect);
+  if (motion.speed === 0) {
+    motion.direction = cMotion.direction ?? motion.direction;
+    motion.repeat = cMotion.repeat ?? motion.repeat;
+    motion.pauseMs = cMotion.pauseMs ?? motion.pauseMs;
+  } else {
+    motion.longText = cMotion.longText ?? motion.longText;
+    motion.pageMs = cMotion.pageMs ?? motion.pageMs;
+    if (motion.direction === "bounce" || motion.repeat !== "pause") {
+      motion.pauseMs = cMotion.pauseMs ?? motion.pauseMs;
+    }
+  }
+  if (!pagingFeature || motion.longText !== "pages") {
+    motion.pageMs = cMotion.pageMs ?? motion.pageMs;
+    if (!pagingFeature) motion.longText = cMotion.longText ?? motion.longText;
+  }
+  if (config.effect === "marquee") {
+    if (settings.colorMode !== "rainbow") settings.colorSpeed = cSettings.colorSpeed ?? settings.colorSpeed;
+    if (motion.direction !== "bounce" || motion.speed === 0) settings.turnPauseMs = cSettings.turnPauseMs ?? settings.turnPauseMs;
+  } else if (config.effect === "gradient") {
+    if (!settings.pulse) {
+      settings.breathMs = cSettings.breathMs ?? settings.breathMs;
+      settings.breathDepth = cSettings.breathDepth ?? settings.breathDepth;
+    }
+    if (!settings.gradientShimmer) settings.shimmerStrength = cSettings.shimmerStrength ?? settings.shimmerStrength;
+    if (settings.direction !== "color-pulse") settings.pulseMs = cSettings.pulseMs ?? settings.pulseMs;
+    if (settings.direction !== "horizontal") settings.gradientAnchor = cSettings.gradientAnchor ?? settings.gradientAnchor;
+  } else if (config.effect === "multi-color") {
+    if (!supportsFiveColors() && settings.colorCount <= 3) {
+      settings.color4 = cSettings.color4 ?? settings.color4;
+      settings.color5 = cSettings.color5 ?? settings.color5;
+    }
+    if (settings.colorCount <= 2) settings.colorPattern = cSettings.colorPattern ?? settings.colorPattern;
+  } else if (config.effect === "typewriter") {
+    if (settings.cursor === "hidden") settings.cursorColor = cSettings.cursorColor ?? settings.cursorColor;
+  } else if (config.effect === "sine-wave") {
+    if (settings.sineStyle !== "counter") {
+      settings.counterSpeed = cSettings.counterSpeed ?? settings.counterSpeed;
+      settings.counterStrength = cSettings.counterStrength ?? settings.counterStrength;
+    }
+  } else if (config.effect === "cipher") {
+    if (!settings.cipherAccent) {
+      settings.cipherLockColor = cSettings.cipherLockColor ?? settings.cipherLockColor;
+      settings.cipherLockMs = cSettings.cipherLockMs ?? settings.cipherLockMs;
+    }
+    if (motion.speed === 0) {
+      settings.cipherGate = cSettings.cipherGate ?? settings.cipherGate;
+    } else if (supportsCipherPosition()) {
+      settings.decodeMs = cSettings.decodeMs ?? settings.decodeMs;
+      settings.holdMs = cSettings.holdMs ?? settings.holdMs;
+      settings.cipherOrder = cSettings.cipherOrder ?? settings.cipherOrder;
+    }
+  } else if (config.effect === "drop-bounce") {
+    if (settings.dropOrder === "together") settings.dropSpread = cSettings.dropSpread ?? settings.dropSpread;
+    if (!settings.animatedExit) {
+      settings.exitMs = cSettings.exitMs ?? settings.exitMs;
+      settings.dropExitOrder = cSettings.dropExitOrder ?? settings.dropExitOrder;
+    }
+  } else if (config.effect === "curtain" || config.effect === "zipper" || config.effect === "radar") {
+    if (!settings.animatedExit) settings.exitMs = cSettings.exitMs ?? settings.exitMs;
+  } else if (config.effect === "matrix-rain") {
+    if (settings.rainExit === "off") settings.exitMs = cSettings.exitMs ?? settings.exitMs;
+  } else if (config.effect === "liquid-fill") {
+    if (settings.fillEnd === "hold") {
+      settings.fillHoldMs = cSettings.fillHoldMs ?? settings.fillHoldMs;
+      settings.drainMs = cSettings.drainMs ?? settings.drainMs;
+    }
+  }
+  return { ...config, motion, settings };
+}
+
 function buildDraftCompatibility(requestedDraft, nextDraft) {
   if (!requestedDraft || sameConfig(requestedDraft, nextDraft)) return null;
-  if (nextDraft.effect === "multi-color" && !supportsFiveColors() &&
-      requestedDraft.effect === "multi-color" && requestedDraft.settings.colorCount <= 3) {
-    const withoutHiddenColors = {
-      ...requestedDraft,
-      settings: { ...requestedDraft.settings, color4: nextDraft.settings.color4, color5: nextDraft.settings.color5 },
-    };
-    if (sameConfig(withoutHiddenColors, nextDraft)) return null;
+  if (requestedDraft.effect === nextDraft.effect &&
+      sameConfig(compatibilityConfig(requestedDraft, nextDraft), nextDraft)) {
+    return null;
   }
   const replacedColorPulse = requestedDraft.effect === "gradient" &&
     requestedDraft.settings.direction === "color-pulse" && nextDraft.settings.direction !== "color-pulse";
   const replacedCipherPos = requestedDraft.effect === "cipher" && nextDraft.effect === "cipher" &&
-    (requestedDraft.settings.cipherGate !== nextDraft.settings.cipherGate ||
+    ((requestedDraft.motion.speed > 0 && requestedDraft.settings.cipherGate !== nextDraft.settings.cipherGate) ||
      requestedDraft.settings.cipherAccent !== nextDraft.settings.cipherAccent);
+  const replacedGradientFeature = requestedDraft.effect === "gradient" && nextDraft.effect === "gradient" &&
+    ((requestedDraft.settings.direction === "horizontal" &&
+      (requestedDraft.settings.gradientAnchor ?? "text") !== (nextDraft.settings.gradientAnchor ?? "text")) ||
+     Boolean(requestedDraft.settings.gradientShimmer) !== Boolean(nextDraft.settings.gradientShimmer));
+  const replacedWaveFeature = requestedDraft.effect === "rainbow-wave" && nextDraft.effect === "rainbow-wave" &&
+    ((requestedDraft.settings.waveAnchor ?? "text") !== (nextDraft.settings.waveAnchor ?? "text") ||
+     (requestedDraft.settings.waveOffset ?? 0) !== (nextDraft.settings.waveOffset ?? 0));
+  const replacedSineWhole = requestedDraft.effect === "sine-wave" && nextDraft.effect === "sine-wave" &&
+    Boolean(requestedDraft.settings.sineWholeLetters) !== Boolean(nextDraft.settings.sineWholeLetters);
+  const replacedTypewriterFeature = requestedDraft.effect === "typewriter" && nextDraft.effect === "typewriter" &&
+    ((requestedDraft.settings.typingRhythm ?? "robotic") !== (nextDraft.settings.typingRhythm ?? "robotic") ||
+     (requestedDraft.settings.typingExit ?? "restart") !== (nextDraft.settings.typingExit ?? "restart") ||
+     (requestedDraft.settings.typingShift ?? "snap") !== (nextDraft.settings.typingShift ?? "snap") ||
+     (requestedDraft.settings.cursor !== "hidden" &&
+      (requestedDraft.settings.cursorColor ?? requestedDraft.settings.color) !== nextDraft.settings.cursorColor));
   let reason;
   if (replacedColorPulse) {
     reason = "This banner uses Horizontal in place of Gradient Color Pulse.";
   } else if (replacedCipherPos) {
-    const gateChanged = requestedDraft.settings.cipherGate !== nextDraft.settings.cipherGate;
+    const gateChanged = requestedDraft.motion.speed > 0 &&
+      requestedDraft.settings.cipherGate !== nextDraft.settings.cipherGate;
     const accentChanged = requestedDraft.settings.cipherAccent !== nextDraft.settings.cipherAccent;
     reason = gateChanged && accentChanged
       ? "This banner doesn’t support Reveal point or Color lock on Cipher."
       : gateChanged
       ? "This banner uses timed Cipher in place of Reveal point."
       : "This banner doesn’t support Color lock on Cipher.";
+  } else if (replacedGradientFeature) {
+    const anchorChanged = requestedDraft.settings.direction === "horizontal" &&
+      (requestedDraft.settings.gradientAnchor ?? "text") !== (nextDraft.settings.gradientAnchor ?? "text");
+    const shimmerChanged = Boolean(requestedDraft.settings.gradientShimmer) !== Boolean(nextDraft.settings.gradientShimmer);
+    reason = anchorChanged && shimmerChanged
+      ? "This banner doesn’t support Gradient anchor or Shimmer."
+      : anchorChanged
+      ? "This banner doesn’t support Gradient anchor."
+      : "This banner doesn’t support Shimmer.";
+  } else if (replacedWaveFeature) {
+    const anchorChanged = (requestedDraft.settings.waveAnchor ?? "text") !== (nextDraft.settings.waveAnchor ?? "text");
+    const offsetChanged = (requestedDraft.settings.waveOffset ?? 0) !== (nextDraft.settings.waveOffset ?? 0);
+    reason = anchorChanged && offsetChanged
+      ? "This banner doesn’t support Wave anchor or Shift colors."
+      : anchorChanged
+      ? "This banner doesn’t support Wave anchor."
+      : "This banner doesn’t support Shift colors.";
+  } else if (replacedSineWhole) {
+    reason = "This banner doesn’t support Move whole letters on Sine Wave.";
+  } else if (replacedTypewriterFeature) {
+    reason = "This banner doesn’t support these Typewriter options.";
   } else {
     reason = "This banner changed some options to values it supports.";
   }
   return { effect: nextDraft.effect, reason };
 }
 
-function updateEditor(checkDraftCompatibility = false, userInput = false) {
-  const requestedDraft = checkDraftCompatibility ? draft : null;
+function updateEditor(checkDraftCompatibility = false, userInput = false, compatibilityTarget = null) {
+  const requestedDraft = compatibilityTarget ?? (checkDraftCompatibility ? draft : null);
   const previous = previewState();
   const features = deviceState?.features ?? [];
   const canRepeat = !device || features.includes("repeat");
@@ -1687,6 +1946,10 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
     draft.settings.exitMs = draft.settings.enterMs;
   }
   if (!canRepeat) Object.assign(draft.motion, { repeat: "continuous", pauseMs: 1500 });
+  if (device && !features.includes("paged-text")) {
+    draft.motion.pageMs = 3000;
+    if (!textPagingFeature(draft.effect)) draft.motion.longText = "clip";
+  }
   if (draft.effect === "marquee" && !canRainbow) {
     Object.assign(draft.settings, { colorMode: "solid", colorSpeed: 24 });
   } else if (draft.effect === "gradient" && !canColorPulse) {
@@ -1703,6 +1966,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
   messageError.hidden = valid;
   count.value = `${message.value.length} / ${message.maxLength}`;
   document.querySelector("#brightness-value").value = `${draft.brightness}%`;
+  brightness.setAttribute?.("aria-valuetext", `${draft.brightness}%`);
   if (quickPower) {
     quickPower.setAttribute("aria-pressed", String(draft.enabled));
     quickPower.textContent = draft.enabled ? "Power: On" : "Power: Off";
@@ -1739,6 +2003,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
     const pagesOption = longText.querySelector?.('option[value="pages"]');
     if (pagesOption) pagesOption.disabled = !canPage;
     document.querySelector("#page-hold-field").hidden = stagedPages || !paging || !canPage;
+    if (pageHoldNote) pageHoldNote.hidden = !(stagedPages && paging && canPage);
     const pageHoldValue = document.querySelector("#page-hold-value");
     pageHoldValue.value = `${draft.motion.pageMs / 1000} s`;
     pageHold.setAttribute("aria-valuetext", pageHoldValue.value);
@@ -1750,9 +2015,10 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
   if (messagePreviewNote) {
     messagePreviewNote.hidden = !wideStationary;
     if (wideStationary) {
+      const pageCount = paging ? splitTextPages(draft.message).length : 0;
       messagePreviewNote.textContent = typingFollow
         ? `Long text (${textWidth(draft.message)} px > 64 px): starts left and pans to follow new letters.`
-        : paging ? `${splitTextPages(draft.message).length} pages · ${(stagedPages ? draft.settings.holdMs : draft.motion.pageMs) / 1000} s ${stagedPages ? "hold" : "each"}`
+        : paging ? `${pageCount} ${pageCount === 1 ? "page" : "pages"} · ${(stagedPages ? draft.settings.holdMs : draft.motion.pageMs) / 1000} s ${stagedPages ? "hold" : "each"}`
           : `Stationary (${draft.motion.alignment}): text wider than 64 px is cropped on the display.` +
             (showPaging && canPage ? " Choose Show in pages in Text movement." :
               scrollableEffect ? " Increase scroll speed in Text movement to scroll." : "");
@@ -1839,11 +2105,27 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
   for (const panel of effectPanels) {
     panel.hidden = panel.dataset.effectPanel !== draft.effect;
     for (const range of panel.querySelectorAll("input[type=range]")) {
-      const value = secondsSettings.includes(range.dataset.setting)
+      const isGate = range.dataset.setting === "cipherGate";
+      const value = isGate ? `col ${range.value}` : secondsSettings.includes(range.dataset.setting)
         ? `${range.valueAsNumber / 1000} s` : range.value + range.dataset.unit;
       panel.querySelector(`output[for="${range.id}"]`).value = value;
-      range.setAttribute("aria-valuetext", value);
+      range.setAttribute("aria-valuetext", isGate ? `Column ${range.value}` : value);
     }
+  }
+  if (dropCapabilityNote) {
+    dropCapabilityNote.hidden = canUseRevealStyles;
+    dropCapabilityNote.textContent = canUseRevealStyles
+      ? "" : "Connected banner firmware supports Drop together exit (Left to right and Right to left require newer firmware).";
+  }
+  if (radarCapabilityNote) {
+    radarCapabilityNote.hidden = canUseRevealStyles;
+    radarCapabilityNote.textContent = canUseRevealStyles
+      ? "" : "Connected banner firmware uses Full beam (Classic requires newer firmware).";
+  }
+  if (rainCapabilityNote) {
+    rainCapabilityNote.hidden = canUseRevealStyles;
+    rainCapabilityNote.textContent = canUseRevealStyles
+      ? "" : "Connected banner firmware supports None, Dissolve, and Wash out exits (Rain down requires newer firmware).";
   }
   const hiddenEffects = [];
   for (const effect of expandedEffects) {
@@ -1853,6 +2135,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
     if (choice.parentElement) choice.parentElement.hidden = choice.disabled && !choice.checked;
     if (choice.disabled) hiddenEffects.push(effectTitle(effect));
   }
+  syncEffectLibraryTabStops();
   if (effectCapabilityNote) {
     const showCapability = Boolean(device && hiddenEffects.length);
     effectCapabilityNote.hidden = !showCapability;
@@ -1873,6 +2156,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
 
   if (requestedDraft) {
     draftCompatibility = buildDraftCompatibility(requestedDraft, draft);
+    if (compatibilityTarget && draftCompatibility && device) waitingForRetry = true;
   } else if (draftCompatibility && (draftCompatibility.effect !== draft.effect || (userInput && sameConfig(applied, draft)))) {
     draftCompatibility = null;
   }
@@ -1957,8 +2241,11 @@ function updateEditor(checkDraftCompatibility = false, userInput = false) {
     if (display.effect === "cipher" && display.motion.direction !== "bounce") animation.cipherAges.fill(-1);
   }
   if (display.motion.speed > 0) animation.pages = [];
-  if (display.effect === "cipher" && animation.cipherUsingGate !== usesCipherGate(display)) {
+  if (display.effect === "cipher" &&
+      ((previous.motion.speed === 0) !== (display.motion.speed === 0) || animation.cipherUsingGate !== usesCipherGate(display))) {
     animation.cipherUsingGate = usesCipherGate(display);
+    animation.cipherProgress = 0;
+    animation.cipherHold = 0;
     animation.cipherAges.fill(-1);
   }
   if (display.effect === "typewriter") syncTypewriter(display);
@@ -2048,7 +2335,7 @@ async function readCurrentDevice(current) {
       writeError = changed ? "Banner settings changed · draft ready to apply" : "";
       draftDecisionReason = changed ? "conflict" : "offline";
     } else if (!dirty && changed) {
-      setControls(result.config);
+      setControls(result.config, result.config.effect !== previous.config.effect);
       draftCompatibility = null;
       draftDecisionReason = "";
     } else if (!dirty) {
@@ -2579,6 +2866,7 @@ function textWidth(text) {
 }
 
 function displayTextWidth(state, text = state.message) {
+  if (state.effect === "icon-parade" && !text.trim()) return paradeWidth;
   const length = textWidth(text);
   if (state.effect === "icon-parade") return length ? paradeTextOffset + length : paradeWidth;
   return length;
@@ -2694,6 +2982,7 @@ function advanceScroll(state, elapsed, travel) {
     return;
   }
 
+  let current = animation.textX;
   const min = Math.min(0, width - length);
   const max = Math.max(0, width - length);
   const span = max - min;
@@ -2702,28 +2991,44 @@ function advanceScroll(state, elapsed, travel) {
   // New text can move the bounce boundary. Travel to it without a jump.
   if (Math.abs(toEdge) > step) {
     animation.textX += Math.sign(toEdge) * step;
-    includeCipherTravel(travel, animation.textX, Math.sign(toEdge));
+    if (travel) travel.segments.push({ from: current, to: animation.textX });
     return;
   }
-  if (toEdge !== 0) includeCipherTravel(travel, edge, Math.sign(toEdge));
+  if (toEdge !== 0) {
+    if (travel) travel.segments.push({ from: current, to: edge });
+    current = edge;
+  }
   if (span === 0) {
     animation.textX = edge;
-    includeCipherTravel(travel, edge, animation.bounceDirection);
+    if (travel && current !== edge) travel.segments.push({ from: current, to: edge });
     return;
   }
   const fromMin = edge - min;
   const phase = animation.bounceDirection > 0 ? fromMin : 2 * span - fromMin;
   const remaining = step - Math.abs(toEdge);
   if (travel) {
-    const rightward = animation.bounceDirection > 0;
-    const untilTurn = rightward ? max - edge : edge - min;
-    if (remaining >= untilTurn) includeCipherTravel(travel, rightward ? max : min, animation.bounceDirection);
-    if (remaining >= untilTurn + span) includeCipherTravel(travel, rightward ? min : max, -animation.bounceDirection);
+    let position = current;
+    let directionSign = animation.bounceDirection;
+    let budget = remaining;
+    while (budget > 0) {
+      const target = directionSign > 0 ? max : min;
+      const distance = Math.abs(target - position);
+      if (budget < distance) {
+        const nextPosition = position + directionSign * budget;
+        travel.segments.push({ from: position, to: nextPosition });
+        position = nextPosition;
+        budget = 0;
+      } else {
+        if (distance > 0) travel.segments.push({ from: position, to: target });
+        position = target;
+        budget -= distance;
+        directionSign = -directionSign;
+      }
+    }
   }
   const next = (phase + remaining) % (2 * span);
   animation.textX = min + Math.min(next, 2 * span - next);
   animation.bounceDirection = next < span ? 1 : -1;
-  includeCipherTravel(travel, animation.textX, animation.bounceDirection);
 }
 
 function advanceRepeatedScroll(state, elapsed) {
@@ -2764,7 +3069,7 @@ function advanceAnimation(state, elapsed) {
   const positionReveal = cipher && usesCipherGate(state);
   const previousX = animation.textX;
   const wasWaiting = animation.passWait !== null;
-  const travel = positionReveal ? { left: Infinity, right: -Infinity } : null;
+  const travel = positionReveal ? { left: Infinity, right: -Infinity, segments: [] } : null;
   if (state.effect === "marquee") {
     animation.rainbowPhase = (animation.rainbowPhase + elapsed * (state.settings.colorSpeed ?? 24) / 60) % 1;
   } else if (state.effect === "rainbow-wave") {
@@ -2875,7 +3180,7 @@ function syncTypewriter(state) {
   if ((stage === "wrong" || stage === "correction") &&
       (settings.typingRhythm !== "human" || !/^[a-z]$/i.test(pendingLetter))) {
     setTypingStage("typing");
-  } else if ((stage === "erasing" || stage === "gap") && settings.typingExit !== "backspace") {
+  } else if ((stage === "erasing" || (stage === "gap" && text.length > 1)) && settings.typingExit !== "backspace") {
     restartTyping(state);
   } else if (stage === "hold" && animation.typingCount < text.length) {
     setTypingStage("typing");
@@ -2930,6 +3235,7 @@ function advanceTypewriter(state, elapsed) {
       case "wrong": setTypingStage("correction"); break;
       case "hold":
         if (settings.typingExit === "backspace") setTypingStage("erasing");
+        else if (text.length === 1) setTypingStage("gap");
         else {
           restartTyping(state);
           chaseElapsed = elapsed;
@@ -3105,11 +3411,11 @@ function cipherRank(order, index, count) {
 }
 
 function updateCipherLocks(state, elapsed, travel) {
-  const fadeSeconds = cipherLockFadeSeconds(state);
   const ages = animation.cipherAges;
   const gate = state.settings.cipherGate ?? 32;
   const count = travel ? 0 : state.message.replaceAll(" ", "").length;
   const completed = Math.floor(animation.cipherProgress * count);
+  const bounce = state.motion.direction === "bounce";
   let index = 0;
   for (let slot = 0; slot < ages.length; slot++) {
     const glyph = state.message[slot];
@@ -3119,11 +3425,17 @@ function updateCipherLocks(state, elapsed, travel) {
     }
     const center = slot * 6 + 2;
     const locked = travel
-      ? ages[slot] >= 0 || Math.floor(travel.left) + center <= gate || Math.floor(travel.right) + center >= gate
+      ? ages[slot] >= 0 || (bounce
+        ? travel.segments.some(({ from, to }) => {
+            const fromCol = Math.floor(from) + center;
+            const toCol = Math.floor(to) + center;
+            return to < from ? fromCol >= gate && toCol <= gate : to > from ? fromCol <= gate && toCol >= gate : false;
+          })
+        : Math.floor(travel.left) + center <= gate || Math.floor(travel.right) + center >= gate)
       : cipherRank(state.settings.cipherOrder, index, count) < completed;
     if (!locked) ages[slot] = -1;
     else if (ages[slot] < 0) ages[slot] = 0;
-    else ages[slot] = Math.min(fadeSeconds, ages[slot] + elapsed);
+    else ages[slot] = Math.min(1.5, ages[slot] + elapsed);
     index++;
   }
 }
@@ -3275,7 +3587,7 @@ function drawTransition(text, left, light, effect, settings) {
   const distance = sides ? Math.max(seam - from, to - seam) : 5;
   const retreat = phase === "enter" ? 1 - progress : phase === "exit" ? progress : 0;
   const shift = Math.round(distance * retreat ** 2);
-  const glow = settings.seamGlow && phase === "hold"
+  const glow = effect === "curtain" && settings.seamGlow && phase === "hold"
     ? 0.25 * Math.max(0, 1 - animation.transitionHoldAge / 0.2) : 0;
   const accent = color.map((channel, index) => channel + ([255, 205, 142][index] - channel) * glow);
 
@@ -3669,8 +3981,10 @@ function drawEffect(text, state) {
   }
   if (effect === "snowfall" || effect === "icon-parade") {
     if (effect === "icon-parade") drawParadeIcon(left, state, light);
-    const color = rgb(settings.color);
-    drawText(text, effect === "icon-parade" ? left + paradeTextOffset : left, () => color, light);
+    if (effect !== "icon-parade" || text.trim()) {
+      const color = rgb(settings.color);
+      drawText(text, effect === "icon-parade" ? left + paradeTextOffset : left, () => color, light);
+    }
     return;
   }
 
@@ -3716,6 +4030,7 @@ function animate(timestamp) {
 bindChoices();
 bindPalettePresets();
 bindPaletteReorder();
+bindEffectLibraryKeyboard();
 const tuningButtons = [...document.querySelectorAll("[data-panel-button]")];
 const tuningGroups = [...document.querySelectorAll("section.control-group[data-group]")];
 function activateTuningPanel(name) {
