@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=8526d4438c92">
+  <link rel="stylesheet" href="styles.css?v=a8d660772c2c">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=ce4c5ce584de"></script>
-  <script defer src="editor.js?v=7a77942fac5b"></script>
+  <script defer src="device.js?v=10f2a4cd2df6"></script>
+  <script defer src="editor.js?v=7de714ce47a2"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -112,6 +112,7 @@
             </div>
             <div class="effect-page" data-effect-page="Seasonal" hidden>
               <label><input type="radio" name="effect" value="snowfall"><span class="effect-card"><span class="effect-sample sample-snowfall" aria-hidden="true">· SNOW ·</span><strong>Snowfall</strong><small>Falling flakes</small></span></label>
+              <label><input type="radio" name="effect" value="candy-cane"><span class="effect-card"><span class="effect-sample sample-candy-cane" aria-hidden="true"><span>C</span><span>A</span><span>N</span><span>D</span><span>Y</span></span><strong>Candy Cane</strong><small>Diagonal stripes</small></span></label>
             </div>
           </fieldset>
           <p id="effect-capability-note" class="hint capability-note" hidden></p>
@@ -567,6 +568,13 @@
             </div>
 
             <div data-effect-panel="liquid-fill" data-scroll-default="0" hidden>
+              <div data-choice-label="Fill style">
+                <select id="liquid-fill-style" data-setting="fillStyle" aria-describedby="liquid-fill-style-note" hidden>
+                  <option value="level" selected>Level</option>
+                  <option value="swish">Swish</option>
+                </select>
+              </div>
+              <p id="liquid-fill-style-note" class="hint capability-note" hidden>Swish is available in preview. Update the banner firmware to run it on the display.</p>
               <div class="pair">
                 <label class="swatch">Base color<input id="liquid-base-color" data-setting="color" type="color" value="#557b9d"></label>
                 <label class="swatch">Fill color<input id="liquid-fill-color" data-setting="fillColor" type="color" value="#2fe8d0"></label>
@@ -613,6 +621,24 @@
               </div>
               <div data-choice-label="Icon">
                 <select id="parade-icon" data-setting="paradeIcon" hidden><option value="heart">Heart</option><option value="arrow">Arrow</option><option value="snowflake">Snowflake</option><option value="rotate">Rotate</option></select>
+              </div>
+            </div>
+            <div data-effect-panel="candy-cane" data-scroll-default="0" hidden>
+              <div class="cane-palette" data-choice-label="Palette">
+                <select id="cane-palette" data-setting="canePalette" hidden>
+                  <option value="classic" data-swatch="#f33245,#fff2e5" selected>Classic</option>
+                  <option value="peppermint" data-swatch="#f33245,#fff2e5,#34c98b">Peppermint</option>
+                  <option value="frost-blue" data-swatch="#3698ea,#e6f7ff">Frost Blue</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="cane-width">Stripe width</label><output for="cane-width">2 px</output></div>
+                <input id="cane-width" type="range" min="1" max="6" step="1" value="2" data-setting="caneWidth" data-unit=" px">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="cane-speed">Stripe speed</label><output for="cane-speed">4 px/s</output></div>
+                <input id="cane-speed" type="range" min="0" max="12" step="1" value="4" data-setting="caneSpeed" data-unit=" px/s" data-zero-label="Still" aria-describedby="cane-speed-hint">
+                <p id="cane-speed-hint" class="hint">Use Text movement to scroll the message.</p>
               </div>
             </div>
           </div>

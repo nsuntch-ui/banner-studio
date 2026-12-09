@@ -589,6 +589,8 @@ input { accent-color: var(--accent); }
   border-radius: 50%;
   border: 1px solid var(--input-border);
 }
+.cane-palette .choice-options label { flex: 1 0 auto; }
+.cane-palette .choice-options label > span { width: 100%; flex-direction: column; gap: .18rem; padding-inline: .5rem; }
 
 .range-control { min-width: 0; }
 .range-control input {
@@ -891,6 +893,8 @@ input { accent-color: var(--accent); }
 .sample-snowfall span { color: #7ad7ff; }
 .sample-icon-parade { color: #ffeaab; }
 .sample-icon-parade span { color: #ff778f; }
+.sample-candy-cane span:nth-child(odd) { color: #ff5c6c; }
+.sample-candy-cane span:nth-child(even) { color: #fff2e5; }
 
 .mode, .connection-source, output { font: 500 .82rem var(--mono); color: var(--muted); }
 .mode, output { white-space: nowrap; }

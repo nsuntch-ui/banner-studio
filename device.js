@@ -31,6 +31,7 @@ const bannerDevice = (() => {
       fillHoldMs: /^\d+$/, drainMs: /^\d+$/ },
     snowfall: { color, snowDensity: /^(low|medium|high)$/, snowSpeed: /^\d+$/, snowLight: /^\d+$/ },
     "icon-parade": { color, iconColor: color, paradeIcon: /^(heart|arrow|snowflake|rotate)$/ },
+    "candy-cane": { canePalette: /^(classic|peppermint|frost-blue)$/, caneWidth: /^\d+$/, caneSpeed: /^\d+$/ },
   };
 
   function isTransition(effect) {
@@ -107,6 +108,8 @@ const bannerDevice = (() => {
       }
     } else if (config.effect === "radar") {
       data.set("radarLook", config.settings.radarLook ?? "full");
+    } else if (config.effect === "liquid-fill") {
+      data.set("fillStyle", config.settings.fillStyle ?? "level");
     }
     return data;
   }
@@ -154,6 +157,7 @@ const bannerDevice = (() => {
           (!["clip", "pages"].includes(motion.longText) || !interval(motion.pageMs, 1000, 10000))) ||
         !Object.entries(spec).every(([name, pattern]) => validSetting(pattern, settings[name])) ||
         (config.effect === "snowfall" && (!range(settings.snowSpeed, 1, 8) || !range(settings.snowLight, 20, 70))) ||
+        (config.effect === "candy-cane" && (!range(settings.caneWidth, 1, 6) || !range(settings.caneSpeed, 0, 12))) ||
         (config.effect === "marquee" && features.includes("marquee-rainbow") &&
           (!["solid", "rainbow"].includes(settings.colorMode) || !range(settings.colorSpeed, 0, 60))) ||
         (config.effect === "marquee" && features.includes("marquee-turn-pause") &&
@@ -197,7 +201,9 @@ const bannerDevice = (() => {
         (config.effect === "matrix-rain" && (!interval(settings.enterMs, 500, 3000) ||
           !interval(settings.holdMs, 500, 10000) || !interval(settings.exitMs, 500, 3000))) ||
         (config.effect === "liquid-fill" && (!interval(settings.fillMs, 500, 8000) ||
-          !interval(settings.fillHoldMs, 500, 10000) || !interval(settings.drainMs, 500, 8000))) ||
+          !interval(settings.fillHoldMs, 500, 10000) || !interval(settings.drainMs, 500, 8000) ||
+          ((features.includes("liquid-fill-style") || settings.fillStyle !== undefined) &&
+            !["level", "swish"].includes(settings.fillStyle)))) ||
         (config.effect === "drop-bounce" && features.includes("drop-spread") &&
           !["tight", "standard", "wide"].includes(settings.dropSpread)) ||
         (config.effect === "drop-bounce" && (features.includes("reveal-styles") || settings.dropExitOrder !== undefined) &&
@@ -378,6 +384,7 @@ const bannerDevice = (() => {
       body.delete("dropExitOrder");
       body.delete("radarLook");
     }
+    if (!features.includes("liquid-fill-style")) body.delete("fillStyle");
     if (isTransition(config.effect) && !features.includes("transition-exit-time")) body.delete("exitMs");
     body.set("instance", base.instance);
     body.set("revision", base.revision);
@@ -387,5 +394,5 @@ const bannerDevice = (() => {
   }
 
   return { address, fields, isTransition, validKey, handoff, appLink, claim, localNetworkPermission,
-    wifiRecovery, forgetWiFi, pair, get, put, validLookName, checkLook, lookRequest };
+    wifiRecovery, forgetWiFi, pair, get, put, validLookName, checkState, checkLook, lookRequest };
 })();

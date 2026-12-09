@@ -176,11 +176,12 @@ const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, wave
   typingRhythm: "robotic", typingExit: "restart", typingShift: "snap", breathMs: 3250, breathDepth: 70,
   radarBeamColor: "#50e7bf", radarDirection: "right", radarTrail: "afterglow", radarLook: "full",
   rainColor: "#4bd173", rainDensity: "medium", rainExit: "dissolve",
-  fillColor: "#2fe8d0", fillMs: 2000, fillEnd: "drain", fillHoldMs: 2000, drainMs: 1250,
-  zipperPattern: "rows", zipperDirection: "inward", gradientAnchor: "text", gradientShimmer: false, shimmerStrength: 15 };
+  fillColor: "#2fe8d0", fillStyle: "level", fillMs: 2000, fillEnd: "drain", fillHoldMs: 2000, drainMs: 1250,
+  zipperPattern: "rows", zipperDirection: "inward", gradientAnchor: "text", gradientShimmer: false, shimmerStrength: 15,
+  canePalette: "classic", caneWidth: 2, caneSpeed: 4 };
 const choiceBindings = [];
 const palettePresets = [];
-const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain", "radar", "matrix-rain", "liquid-fill", "zipper", "snowfall", "icon-parade"];
+const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain", "radar", "matrix-rain", "liquid-fill", "zipper", "snowfall", "icon-parade", "candy-cane"];
 const secondsSettings = ["pulseMs", "breathMs", "decodeMs", "enterMs", "holdMs", "exitMs", "fillMs", "fillHoldMs", "drainMs"];
 const effectTitles = {
   marquee: "Marquee",
@@ -198,6 +199,7 @@ const effectTitles = {
   "liquid-fill": "Liquid Fill",
   snowfall: "Snowfall",
   "icon-parade": "Icon Parade",
+  "candy-cane": "Candy Cane",
 };
 const paradeIcons = [
   [0b0110110, 0b1111111, 0b1111111, 0b0111110, 0b0011100, 0b0001000, 0],
@@ -757,6 +759,7 @@ function startAnimation(state) {
     pagePhase: 0,
     snowPhase: 0,
     paradePhase: 0,
+    canePhase: 0,
     bounceDirection: 1,
     passWait: null,
     turnHolding: false,
@@ -882,12 +885,21 @@ function initialTextX(state) {
   return state.effect === "typewriter" ? typingTargetX(state, 1, "typing") : alignedTextX(state);
 }
 
+function usesLiquidSwish({ effect, settings }) {
+  return effect === "liquid-fill" && settings.fillStyle === "swish";
+}
+
+function supportsLiquidSwish() {
+  return !device || deviceState?.features?.includes("liquid-fill-style");
+}
+
 function supportsDraft(config) {
   const pagingFeature = textPagingFeature(config.effect);
   return supportsEffect(config.effect) &&
     (config.effect !== "multi-color" || config.settings.colorCount <= 3 || supportsFiveColors()) &&
     (config.motion.longText !== "pages" || !device || !pagingFeature || deviceState?.features?.includes(pagingFeature)) &&
-    (!device || deviceState?.features?.includes("reveal-styles") || !newRevealStyle(config));
+    (!device || deviceState?.features?.includes("reveal-styles") || !newRevealStyle(config)) &&
+    (supportsLiquidSwish() || !usesLiquidSwish(config));
 }
 
 function newRevealStyle({ effect, settings }) {
@@ -1383,6 +1395,7 @@ function unsupportedFeatureLabel(config) {
   if (config.effect === "multi-color" && config.settings.colorCount > 3 && !supportsFiveColors()) {
     return `${config.settings.colorCount}-color palette`;
   }
+  if (usesLiquidSwish(config) && !supportsLiquidSwish()) return "Swish fill";
   return newRevealStyle(config) || "these settings";
 }
 
@@ -1942,6 +1955,8 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   const radarLookField = document.querySelector("#radar-look-field");
   if (radarLookField) radarLookField.hidden = !canUseRevealStyles && draft.settings.radarLook !== "classic";
   if (liquidDrainControls) liquidDrainControls.hidden = draft.settings.fillEnd !== "drain";
+  const liquidStyleNote = document.querySelector("#liquid-fill-style-note");
+  if (liquidStyleNote) liquidStyleNote.hidden = !usesLiquidSwish(draft) || supportsLiquidSwish();
   if (bannerDevice.isTransition(draft.effect) && !canExitTime) {
     draft.settings.exitMs = draft.settings.enterMs;
   }
@@ -2108,8 +2123,9 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
       const isGate = range.dataset.setting === "cipherGate";
       const value = isGate ? `col ${range.value}` : secondsSettings.includes(range.dataset.setting)
         ? `${range.valueAsNumber / 1000} s` : range.value + range.dataset.unit;
-      panel.querySelector(`output[for="${range.id}"]`).value = value;
-      range.setAttribute("aria-valuetext", isGate ? `Column ${range.value}` : value);
+      const displayValue = range.valueAsNumber === 0 ? range.dataset.zeroLabel ?? value : value;
+      panel.querySelector(`output[for="${range.id}"]`).value = displayValue;
+      range.setAttribute("aria-valuetext", isGate ? `Column ${range.value}` : displayValue);
     }
   }
   if (dropCapabilityNote) {
@@ -3111,6 +3127,8 @@ function advanceAnimation(state, elapsed) {
     animation.snowPhase = (animation.snowPhase + elapsed * state.settings.snowSpeed) % 10;
   } else if (state.effect === "icon-parade" && state.settings.paradeIcon === "rotate") {
     animation.paradePhase = (animation.paradePhase + elapsed / 3) % paradeIcons.length;
+  } else if (state.effect === "candy-cane") {
+    animation.canePhase = (animation.canePhase + elapsed * state.settings.caneSpeed) % 240;
   }
   if (state.motion.speed > 0) {
     const pause = turnPauseSeconds(state);
@@ -3640,6 +3658,7 @@ function drawTypewriter(text, left, light, settings) {
 }
 
 const radarAfterglow = [1.0, 0.55, 0.35, 0.20, 0.10];
+const classicRadarTrailColumns = 18;
 
 function drawRadar(text, left, light, settings) {
   const phase = animation.radarPhase;
@@ -3649,11 +3668,14 @@ function drawRadar(text, left, light, settings) {
   const beamColor = rgb(settings.radarBeamColor ?? "#50e7bf");
   const beamActive = phase === "enter" || phase === "exit";
   const classic = settings.radarLook === "classic";
-  const maxDist = settings.radarTrail === "sharp" ? 0 : 4;
+  const afterglow = settings.radarTrail !== "sharp";
+  const maxDist = afterglow ? 4 : 0;
   const enterRight = animation.radarEnterRight;
   const sweepRight = phase === "enter" ? enterRight : !enterRight;
   const step = Math.min(width - 1, Math.floor(Math.max(0, animation.radarProgress) * width));
   const headCol = sweepRight ? step : width - 1 - step;
+  const warmGlow = [255, 196, 92];
+  const exitGlow = classic && phase === "exit" ? mixRgb(textColor, warmGlow, 0.75) : null;
 
   for (let x = 0; x < width; x++) {
     const revealed = phase === "hold"
@@ -3665,12 +3687,15 @@ function drawRadar(text, left, light, settings) {
     const bits = columns[x];
     if (classic) {
       const activeHead = beamActive && x === headCol;
-      const distance = Math.abs(x - headCol);
+      const glow = beamActive && afterglow && dist > 0 && dist <= classicRadarTrailColumns
+        ? 0.88 * (1 - (dist - 1) / classicRadarTrailColumns) ** 2 : 0;
       const glyphColor = activeHead ? mixRgb(textColor, [255, 255, 255], 0.75)
-        : beamActive && distance <= maxDist ? mixRgb(textColor, [255, 196, 92], radarAfterglow[distance] * 0.65) : textColor;
+        : glow > 0 ? mixRgb(textColor, warmGlow, glow) : textColor;
       for (let y = 0; y < height; y++) {
-        if ((revealed || activeHead) && (bits & (1 << y))) pixel(x, y, glyphColor, light);
-        else if (activeHead) trailPixel(x, y, beamColor, 0.18, light);
+        if (bits & (1 << y)) {
+          if (revealed || activeHead) pixel(x, y, glyphColor, light);
+          else if (exitGlow && glow > 0) trailPixel(x, y, exitGlow, glow, light);
+        } else if (activeHead) trailPixel(x, y, beamColor, 0.18, light);
       }
       continue;
     }
@@ -3860,7 +3885,21 @@ function drawLiquidFill(text, left, light, settings) {
     drawText(text, left, () => fill, light);
     return;
   }
-  const waterHeight = level * (maxRow - minRow + 1);
+  const rows = maxRow - minRow + 1;
+  const waterHeight = level * rows;
+  if (settings.fillStyle === "swish") {
+    const amplitude = Math.min(1.7, waterHeight, rows - waterHeight);
+    const phase = animation.liquidProgress;
+    const turn = 2 * Math.PI;
+    const surface = Array.from({ length: width }, (_, x) => {
+      const localX = x - left;
+      const wave = 0.7 * Math.sin(turn * (localX / 27 - 1.6 * phase))
+        + 0.3 * Math.cos(turn * (localX / 47 + 0.85 * phase));
+      return waterHeight + amplitude * wave;
+    });
+    drawText(text, left, (x, y) => mixRgb(base, fill, Math.min(1, Math.max(0, surface[x] - (maxRow - y)))), light);
+    return;
+  }
   const rowColors = Array.from({ length: height }, (_, y) => {
     const mix = Math.min(1, Math.max(0, waterHeight - (maxRow - y)));
     return mixRgb(base, fill, mix);
@@ -3892,6 +3931,22 @@ function drawParadeIcon(left, state, light) {
       if (row & (1 << (paradeWidth - 1 - x))) pixel(left + x, y, color, light);
     }
   });
+}
+
+const candyCanePalettes = {
+  classic: ["#f33245", "#fff2e5"].map(rgb),
+  peppermint: ["#f33245", "#fff2e5", "#34c98b", "#fff2e5"].map(rgb),
+  "frost-blue": ["#3698ea", "#e6f7ff"].map(rgb),
+};
+
+function drawCandyCane(text, left, light, settings) {
+  const stops = candyCanePalettes[settings.canePalette] ?? candyCanePalettes.classic;
+  const bandWidth = Math.max(1, settings.caneWidth ?? 2);
+  drawText(text, left, (x, y) => {
+    const band = Math.floor(((x - left) + y - animation.canePhase) / bandWidth);
+    const stop = ((band % stops.length) + stops.length) % stops.length;
+    return stops[stop];
+  }, light);
 }
 
 function drawEffect(text, state) {
@@ -3985,6 +4040,10 @@ function drawEffect(text, state) {
       const color = rgb(settings.color);
       drawText(text, effect === "icon-parade" ? left + paradeTextOffset : left, () => color, light);
     }
+    return;
+  }
+  if (effect === "candy-cane") {
+    drawCandyCane(text, left, light, settings);
     return;
   }
 
