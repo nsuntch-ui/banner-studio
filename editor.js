@@ -2123,11 +2123,18 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   for (const panel of effectPanels) {
     panel.hidden = panel.dataset.effectPanel !== draft.effect;
     for (const range of panel.querySelectorAll("input[type=range]")) {
+      const output = panel.querySelector(`output[for="${range.id}"]`);
+      if (range.dataset.setting === "treeSpeed" && range.valueAsNumber > 0) {
+        const pace = range.valueAsNumber < 70 ? "Slow" : range.valueAsNumber < 140 ? "Gentle" : "Lively";
+        output.value = `${pace} · ${range.value}%`;
+        range.setAttribute("aria-valuetext", `${pace}, ${range.value} percent`);
+        continue;
+      }
       const isGate = range.dataset.setting === "cipherGate";
       const value = isGate ? `col ${range.value}` : secondsSettings.includes(range.dataset.setting)
         ? `${range.valueAsNumber / 1000} s` : range.value + range.dataset.unit;
       const displayValue = range.valueAsNumber === 0 ? range.dataset.zeroLabel ?? value : value;
-      panel.querySelector(`output[for="${range.id}"]`).value = displayValue;
+      output.value = displayValue;
       range.setAttribute("aria-valuetext", isGate ? `Column ${range.value}` : displayValue);
     }
   }
@@ -3965,6 +3972,7 @@ function drawTreeLights(text, left, light, settings) {
   const stops = treePalettes[settings.treePalette] ?? treePalettes.multicolor;
   const density = settings.treeDensity ?? "balanced";
   const glow = (settings.treeGlow ?? 75) / 100;
+  const brighterGlow = !device || deviceState?.features?.includes("tree-bulb-glow");
   let eligibleOrdinal = 0;
   for (let i = 0; i < text.length; i++) {
     const glyph = bannerFont[text[i]] ?? bannerFont["?"];
@@ -4000,8 +4008,11 @@ function drawTreeLights(text, left, light, settings) {
         const cycle = animation.treePhase * (3 + (i + 2 * b) % 3) / 16 + ((7 * i + 5 * b) % 16) / 16;
         const p = (1 - Math.cos(2 * Math.PI * cycle)) / 2;
         const blend = glow * (0.30 + 0.70 * p * p);
-        const stop = (i + Math.floor(i / 2) + b) % stops.length;
-        bulbPixels.set(selected[b], mixRgb(treeEvergreen, stops[stop], blend));
+        const stop = stops[(i + Math.floor(i / 2) + b) % stops.length];
+        const color = brighterGlow
+          ? treeEvergreen.map((base, channel) => base + (255 - base) * (stop[channel] / 255) * blend)
+          : mixRgb(treeEvergreen, stop, blend);
+        bulbPixels.set(selected[b], color);
       }
     }
 
