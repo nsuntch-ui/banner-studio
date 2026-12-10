@@ -1047,6 +1047,7 @@ function bindSavedLooks() {
   const list = find("list");
   const add = find("add");
   const limitNote = find("limit-note");
+  const defaultLimitNote = limitNote?.textContent;
   const form = find("form");
   const formTitle = find("form-title");
   const nameField = find("name-field");
@@ -1095,17 +1096,23 @@ function bindSavedLooks() {
     open.focus?.({ preventScroll: true });
   }
 
+  function browserLook(slot) {
+    const raw = localStorage.getItem(storageKey(slot));
+    if (raw === null) return null;
+    try {
+      const look = bannerDevice.checkBrowserLook(JSON.parse(raw));
+      if (look.slot === slot) return look;
+    } catch {
+      // Preserve unreadable records so they cannot be mistaken for empty slots.
+    }
+    return { slot, unavailable: true };
+  }
+
   function browserLooks() {
     const looks = [];
     for (let slot = 1; slot <= limit; slot++) {
-      const raw = localStorage.getItem(storageKey(slot));
-      if (!raw) continue;
-      try {
-        const entry = bannerDevice.checkLook(JSON.parse(raw));
-        if (entry.slot === slot) looks.push(entry);
-      } catch {
-        // A damaged slot can be reused without affecting the other looks.
-      }
+      const look = browserLook(slot);
+      if (look) looks.push(look);
     }
     return looks;
   }
@@ -1120,8 +1127,13 @@ function bindSavedLooks() {
       const label = document.createElement("strong");
       const detail = document.createElement("small");
       label.textContent = look?.name ?? `Slot ${slot}`;
-      detail.textContent = look ? effectTitle(look.appearance.effect) : "Empty";
+      detail.textContent = "Empty";
+      if (look?.unavailable) detail.textContent = "Unavailable";
+      else if (look) detail.textContent = effectTitle(look.appearance.effect);
       summary.append(label, detail);
+      item.append(summary);
+      list.append(item);
+      if (look?.unavailable) continue;
       const actions = document.createElement("div");
       actions.className = "saved-looks-actions";
       const button = (text, action) => {
@@ -1136,12 +1148,18 @@ function bindSavedLooks() {
       };
       if (look) button("Apply", () => applyLook(look)).dataset.lookSlot = slot;
       button(look ? "Manage" : "Save", trigger => editLook(slot, look, trigger)).dataset.lookSlot = slot;
-      item.append(summary, actions);
-      list.append(item);
+      item.append(actions);
     }
     add.hidden = count >= limit || state.looks.length < count;
-    if (limitNote) limitNote.hidden = state.looks.length < limit;
-    sourceLabel.textContent = `${state.banner ? "On this banner" : "In this browser"} · ${state.looks.length} of ${limit} saved`;
+    const unavailable = state.looks.filter(look => look.unavailable).length;
+    if (limitNote) {
+      limitNote.hidden = state.looks.length < limit;
+      limitNote.textContent = unavailable === limit
+        ? "All 10 slots contain unavailable looks. Their data is kept in this browser."
+        : defaultLimitNote;
+    }
+    const countLabel = unavailable > 0 ? `used · ${unavailable} unavailable` : "saved";
+    sourceLabel.textContent = `${state.banner ? "On this banner" : "In this browser"} · ${state.looks.length} of ${limit} ${countLabel}`;
     updateLocationControls(state);
   }
 
@@ -1325,8 +1343,8 @@ function bindSavedLooks() {
         requestedBannerWrite = true;
         state.looks = await bannerDevice.lookRequest(state.banner, deviceState, remove ? "POST" : "PUT", params);
       } else {
-        const current = browserLooks().find(entry => entry.slot === slot);
-        if ((current?.token ?? 0) !== token) {
+        const current = browserLook(slot);
+        if (current?.unavailable || (current?.token ?? 0) !== token) {
           const conflict = new Error("This slot changed in another tab.");
           conflict.status = 409;
           throw conflict;
@@ -1336,7 +1354,9 @@ function bindSavedLooks() {
           const { effect, motion, settings } = draft;
           let next;
           do { next = crypto.getRandomValues(new Uint32Array(1))[0]; } while (!next || next === token);
-          localStorage.setItem(storageKey(slot), JSON.stringify({ slot, token: next, name, appearance: { effect, motion, settings } }));
+          const record = { slot, token: next, name, appearance: { effect, motion, settings } };
+          bannerDevice.checkBrowserLook(record);
+          localStorage.setItem(storageKey(slot), JSON.stringify(record));
         }
         state.looks = browserLooks();
       }

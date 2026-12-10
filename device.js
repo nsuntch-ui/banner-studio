@@ -137,11 +137,96 @@ const bannerDevice = (() => {
     return typeof value === "string" && pattern.test(value);
   }
 
-  function checkState(state) {
-    const config = state?.config;
+  function invalidAppearance(config, features, browserLook = false) {
+    const effect = config?.effect;
     const motion = config?.motion;
     const settings = config?.settings;
-    const spec = config && Object.hasOwn(effects, config.effect) ? effects[config.effect] : null;
+    const spec = config && Object.hasOwn(effects, effect) ? effects[effect] : null;
+    // Firmware features require the fields they advertise. Browser looks can omit
+    // newer fields, but any values they do store need to work in the editor.
+    const checkOption = (feature, value) => features.includes(feature) || (browserLook && value !== undefined);
+    const validColor = value => browserLook ? validSetting(color, value) : color.test(value);
+    const fiveColors = features.includes("multi-color-five");
+    return !spec || !settings || !motion || (browserLook && typeof effect !== "string") ||
+        !range(motion.speed, 0, isStationaryEffect(effect) ? 0
+          : features.includes("scroll-speed-50") ? 50 : 100) ||
+        !["left", "right", "bounce"].includes(motion.direction) ||
+        !["left", "center", "right"].includes(motion.alignment) ||
+        (checkOption("repeat", motion.repeat) && !["continuous", "pause"].includes(motion.repeat)) ||
+        (checkOption("repeat", motion.pauseMs) && !interval(motion.pauseMs, 250, 12000)) ||
+        ((features.includes("paged-text") || motion.longText !== undefined) &&
+          (!["clip", "pages"].includes(motion.longText) || !interval(motion.pageMs, 1000, 10000))) ||
+        (browserLook && motion.pageMs !== undefined && !interval(motion.pageMs, 1000, 10000)) ||
+        !Object.entries(spec).every(([name, pattern]) => validSetting(pattern, settings[name])) ||
+        (effect === "snowfall" && (!range(settings.snowSpeed, 1, 8) || !range(settings.snowLight, 20, 70))) ||
+        (effect === "candy-cane" && (!range(settings.caneWidth, 1, 6) || !range(settings.caneSpeed, 0, 12))) ||
+        (effect === "tree-lights" && (!range(settings.treeSpeed, 0, 200) || settings.treeSpeed % 10 !== 0 ||
+          !range(settings.treeGlow, 0, 100) || settings.treeGlow % 5 !== 0)) ||
+        (effect === "gingerbread-icing" && !range(settings.gingerSpeed, 0, 30)) ||
+        (effect === "north-pole-express" && !range(settings.expressGap, 1, 4)) ||
+        (effect === "marquee" && (
+          (checkOption("marquee-rainbow", settings.colorMode) && !["solid", "rainbow"].includes(settings.colorMode)) ||
+          (checkOption("marquee-rainbow", settings.colorSpeed) && !range(settings.colorSpeed, 0, 60)) ||
+          (checkOption("marquee-turn-pause", settings.turnPauseMs) && !interval(settings.turnPauseMs, 0, 3000)))) ||
+        (effect === "gradient" && (typeof settings.pulse !== "boolean" ||
+          (checkOption("gradient-color-pulse", settings.pulseMs) && !interval(settings.pulseMs, 500, 10000)) ||
+          (checkOption("gradient-breathing", settings.breathMs) && !interval(settings.breathMs, 500, 10000)) ||
+          (checkOption("gradient-breathing", settings.breathDepth) && !range(settings.breathDepth, 0, 100)) ||
+          (checkOption("gradient-anchor", settings.gradientAnchor) && !["text", "display"].includes(settings.gradientAnchor)) ||
+          (checkOption("gradient-shimmer", settings.gradientShimmer) && typeof settings.gradientShimmer !== "boolean") ||
+          (checkOption("gradient-shimmer", settings.shimmerStrength) && !range(settings.shimmerStrength, 5, 25)))) ||
+        (effect === "typewriter" && (typeof settings.speed !== "number" ||
+          (checkOption("typewriter-style", settings.typingRhythm) && !["robotic", "human"].includes(settings.typingRhythm)) ||
+          (checkOption("typewriter-style", settings.typingExit) && !["restart", "backspace"].includes(settings.typingExit)) ||
+          (checkOption("typewriter-style", settings.cursorColor) && !validColor(settings.cursorColor)) ||
+          (checkOption("typewriter-follow", settings.typingShift) && !["snap", "smooth"].includes(settings.typingShift)))) ||
+        (effect === "rainbow-wave" && (!range(settings.waveSpeed, 0, 60) ||
+          !range(settings.waveWidth, 8, 64) || !range(settings.waveSaturation, 0, 100) ||
+          ((features.includes("rainbow-wave-anchor") || settings.waveAnchor !== undefined) &&
+            !["text", "display"].includes(settings.waveAnchor)) ||
+          ((features.includes("rainbow-wave-offset") || settings.waveOffset !== undefined) &&
+            (!range(settings.waveOffset, 0, 360) || settings.waveOffset % 5 !== 0)))) ||
+        (effect === "multi-color" && (!range(settings.colorCount, 2, fiveColors || browserLook ? 5 : 3) ||
+          ((checkOption("multi-color-five", settings.color4) || (browserLook && settings.colorCount >= 4)) &&
+            !validColor(settings.color4)) ||
+          ((checkOption("multi-color-five", settings.color5) || (browserLook && settings.colorCount >= 5)) &&
+            !validColor(settings.color5)) ||
+          ((features.includes("multi-color-saturation") || settings.colorSaturation !== undefined) &&
+            !["low", "medium", "high"].includes(settings.colorSaturation)))) ||
+        (effect === "sine-wave" && (!range(settings.sineSpeed, 0, 60) ||
+          !range(settings.sineWidth, 12, 64) || !range(settings.sineDepth, 0, 2) ||
+          !range(settings.counterSpeed, 0, 60) || !range(settings.counterStrength, 0, 100) ||
+          (checkOption("sine-whole-letters", settings.sineWholeLetters) && typeof settings.sineWholeLetters !== "boolean"))) ||
+        (isTransition(effect) && (!interval(settings.enterMs, 500, 3000) ||
+          !interval(settings.holdMs, 500, 10000) || typeof settings.animatedExit !== "boolean" ||
+          (checkOption("transition-exit-time", settings.exitMs) && !interval(settings.exitMs, 500, 3000)))) ||
+        (effect === "radar" && (!interval(settings.enterMs, 500, 3000) ||
+          !interval(settings.holdMs, 500, 10000) || typeof settings.animatedExit !== "boolean" ||
+          !interval(settings.exitMs, 500, 3000))) ||
+        (effect === "matrix-rain" && (!interval(settings.enterMs, 500, 3000) ||
+          !interval(settings.holdMs, 500, 10000) || !interval(settings.exitMs, 500, 3000))) ||
+        (effect === "liquid-fill" && (!interval(settings.fillMs, 500, 8000) ||
+          !interval(settings.fillHoldMs, 500, 10000) || !interval(settings.drainMs, 500, 8000) ||
+          ((features.includes("liquid-fill-style") || settings.fillStyle !== undefined) &&
+            !["level", "swish"].includes(settings.fillStyle)))) ||
+        (effect === "drop-bounce" && checkOption("drop-spread", settings.dropSpread) &&
+          !["tight", "standard", "wide"].includes(settings.dropSpread)) ||
+        (effect === "drop-bounce" && (features.includes("reveal-styles") || settings.dropExitOrder !== undefined) &&
+          !["together", "left", "right"].includes(settings.dropExitOrder)) ||
+        (effect === "radar" && (features.includes("reveal-styles") || settings.radarLook !== undefined) &&
+          !["full", "classic"].includes(settings.radarLook)) ||
+        (effect === "curtain" && typeof settings.seamGlow !== "boolean") ||
+        (effect === "cipher" && (!interval(settings.decodeMs, 750, 6000) ||
+          !interval(settings.holdMs, 500, 10000) || !range(settings.scrambleRate, 2, 10) ||
+          (checkOption("cipher-position-reveal", settings.cipherGate) && !range(settings.cipherGate, 0, 63)) ||
+          (checkOption("cipher-position-reveal", settings.cipherAccent) && typeof settings.cipherAccent !== "boolean") ||
+          (checkOption("cipher-lock-tuning", settings.cipherLockColor) && !validColor(settings.cipherLockColor)) ||
+          (checkOption("cipher-lock-tuning", settings.cipherLockMs) &&
+            (!range(settings.cipherLockMs, 100, 1000) || settings.cipherLockMs % 10 !== 0))));
+  }
+
+  function checkState(state) {
+    const config = state?.config;
     const features = Array.isArray(state?.features) ? state.features : [];
     const listedEffects = state?.effects;
     if (state?.version !== 1 || state.width !== 64 || state.height !== 8 ||
@@ -149,85 +234,11 @@ const bannerDevice = (() => {
         !["pending", "saved", "failed"].includes(state.save) ||
         (listedEffects !== undefined && (!Array.isArray(listedEffects) ||
           !listedEffects.every(name => typeof name === "string") || !listedEffects.includes(config?.effect))) ||
-        !spec || !settings || !motion || typeof config.message !== "string" ||
+        typeof config?.message !== "string" ||
         config.message.length > 64 || !/^[A-Za-z0-9 .,!?*:\-]*$/.test(config.message) ||
         typeof config.enabled !== "boolean" || !range(config.brightness, 0, 100) ||
         (config.allCaps !== undefined && typeof config.allCaps !== "boolean") ||
-        !range(motion.speed, 0, isStationaryEffect(config.effect) ? 0
-          : features.includes("scroll-speed-50") ? 50 : 100) ||
-        !["left", "right", "bounce"].includes(motion.direction) ||
-        !["left", "center", "right"].includes(motion.alignment) ||
-        (features.includes("repeat") &&
-          (!["continuous", "pause"].includes(motion.repeat) || !interval(motion.pauseMs, 250, 12000))) ||
-        ((features.includes("paged-text") || motion.longText !== undefined) &&
-          (!["clip", "pages"].includes(motion.longText) || !interval(motion.pageMs, 1000, 10000))) ||
-        !Object.entries(spec).every(([name, pattern]) => validSetting(pattern, settings[name])) ||
-        (config.effect === "snowfall" && (!range(settings.snowSpeed, 1, 8) || !range(settings.snowLight, 20, 70))) ||
-        (config.effect === "candy-cane" && (!range(settings.caneWidth, 1, 6) || !range(settings.caneSpeed, 0, 12))) ||
-        (config.effect === "tree-lights" && (!range(settings.treeSpeed, 0, 200) || settings.treeSpeed % 10 !== 0 ||
-          !range(settings.treeGlow, 0, 100) || settings.treeGlow % 5 !== 0)) ||
-        (config.effect === "gingerbread-icing" && !range(settings.gingerSpeed, 0, 30)) ||
-        (config.effect === "north-pole-express" && !range(settings.expressGap, 1, 4)) ||
-        (config.effect === "marquee" && features.includes("marquee-rainbow") &&
-          (!["solid", "rainbow"].includes(settings.colorMode) || !range(settings.colorSpeed, 0, 60))) ||
-        (config.effect === "marquee" && features.includes("marquee-turn-pause") &&
-          !interval(settings.turnPauseMs, 0, 3000)) ||
-        (config.effect === "gradient" && typeof settings.pulse !== "boolean") ||
-        (config.effect === "gradient" && features.includes("gradient-color-pulse") &&
-          !interval(settings.pulseMs, 500, 10000)) ||
-        (config.effect === "gradient" && features.includes("gradient-breathing") &&
-          (!interval(settings.breathMs, 500, 10000) || !range(settings.breathDepth, 0, 100))) ||
-        (config.effect === "gradient" && features.includes("gradient-anchor") &&
-          !["text", "display"].includes(settings.gradientAnchor)) ||
-        (config.effect === "gradient" && features.includes("gradient-shimmer") &&
-          (typeof settings.gradientShimmer !== "boolean" || !range(settings.shimmerStrength, 5, 25))) ||
-        (config.effect === "typewriter" && typeof settings.speed !== "number") ||
-        (config.effect === "typewriter" && features.includes("typewriter-style") &&
-          (!["robotic", "human"].includes(settings.typingRhythm) ||
-           !["restart", "backspace"].includes(settings.typingExit) || !color.test(settings.cursorColor))) ||
-        (config.effect === "typewriter" && features.includes("typewriter-follow") &&
-          !["snap", "smooth"].includes(settings.typingShift)) ||
-        (config.effect === "rainbow-wave" && (!range(settings.waveSpeed, 0, 60) ||
-          !range(settings.waveWidth, 8, 64) || !range(settings.waveSaturation, 0, 100) ||
-          ((features.includes("rainbow-wave-anchor") || settings.waveAnchor !== undefined) &&
-            !["text", "display"].includes(settings.waveAnchor)) ||
-          ((features.includes("rainbow-wave-offset") || settings.waveOffset !== undefined) &&
-            (!range(settings.waveOffset, 0, 360) || settings.waveOffset % 5 !== 0)))) ||
-        (config.effect === "multi-color" && ((features.includes("multi-color-five")
-          ? !range(settings.colorCount, 2, 5) || !color.test(settings.color4) || !color.test(settings.color5)
-          : !range(settings.colorCount, 2, 3)) ||
-          ((features.includes("multi-color-saturation") || settings.colorSaturation !== undefined) &&
-            !["low", "medium", "high"].includes(settings.colorSaturation)))) ||
-        (config.effect === "sine-wave" && (!range(settings.sineSpeed, 0, 60) ||
-          !range(settings.sineWidth, 12, 64) || !range(settings.sineDepth, 0, 2) ||
-          !range(settings.counterSpeed, 0, 60) || !range(settings.counterStrength, 0, 100) ||
-          (features.includes("sine-whole-letters") && typeof settings.sineWholeLetters !== "boolean"))) ||
-        (isTransition(config.effect) && (!interval(settings.enterMs, 500, 3000) ||
-          !interval(settings.holdMs, 500, 10000) || typeof settings.animatedExit !== "boolean" ||
-          (features.includes("transition-exit-time") && !interval(settings.exitMs, 500, 3000)))) ||
-        (config.effect === "radar" && (!interval(settings.enterMs, 500, 3000) ||
-          !interval(settings.holdMs, 500, 10000) || typeof settings.animatedExit !== "boolean" ||
-          !interval(settings.exitMs, 500, 3000))) ||
-        (config.effect === "matrix-rain" && (!interval(settings.enterMs, 500, 3000) ||
-          !interval(settings.holdMs, 500, 10000) || !interval(settings.exitMs, 500, 3000))) ||
-        (config.effect === "liquid-fill" && (!interval(settings.fillMs, 500, 8000) ||
-          !interval(settings.fillHoldMs, 500, 10000) || !interval(settings.drainMs, 500, 8000) ||
-          ((features.includes("liquid-fill-style") || settings.fillStyle !== undefined) &&
-            !["level", "swish"].includes(settings.fillStyle)))) ||
-        (config.effect === "drop-bounce" && features.includes("drop-spread") &&
-          !["tight", "standard", "wide"].includes(settings.dropSpread)) ||
-        (config.effect === "drop-bounce" && (features.includes("reveal-styles") || settings.dropExitOrder !== undefined) &&
-          !["together", "left", "right"].includes(settings.dropExitOrder)) ||
-        (config.effect === "radar" && (features.includes("reveal-styles") || settings.radarLook !== undefined) &&
-          !["full", "classic"].includes(settings.radarLook)) ||
-        (config.effect === "curtain" && typeof settings.seamGlow !== "boolean") ||
-        (config.effect === "cipher" && (!interval(settings.decodeMs, 750, 6000) ||
-          !interval(settings.holdMs, 500, 10000) || !range(settings.scrambleRate, 2, 10) ||
-          (features.includes("cipher-position-reveal") &&
-            (!range(settings.cipherGate, 0, 63) || typeof settings.cipherAccent !== "boolean")) ||
-          (features.includes("cipher-lock-tuning") &&
-            (!color.test(settings.cipherLockColor) || !range(settings.cipherLockMs, 100, 1000) ||
-             settings.cipherLockMs % 10 !== 0))))) {
+        invalidAppearance(config, features)) {
       throw new Error("This banner returned an unsupported display state.");
     }
     return state;
@@ -305,15 +316,28 @@ const bannerDevice = (() => {
       !/[\u0000-\u001f\u007f]/.test(name) && new TextEncoder().encode(name).length <= 32;
   }
 
-  function checkLook(look, state) {
+  function readLook(look) {
     if (!range(look?.slot, 1, 10) || !range(look.token, 1, 4294967295) || !validLookName(look.name)) {
       throw new Error("A saved look has an invalid name or slot.");
     }
     const { effect, motion, settings } = look.appearance ?? {};
-    const config = { effect, motion, settings, message: "", brightness: 0, enabled: true, allCaps: true };
+    return { slot: look.slot, token: look.token, name: look.name, appearance: { effect, motion, settings } };
+  }
+
+  function checkBrowserLook(look) {
+    const entry = readLook(look);
+    if (invalidAppearance(entry.appearance, [], true)) {
+      throw new Error("This saved look uses unsupported appearance settings.");
+    }
+    return entry;
+  }
+
+  function checkLook(look, state) {
+    const entry = readLook(look);
+    const config = { ...entry.appearance, message: "", brightness: 0, enabled: true, allCaps: true };
     checkState({ version: 1, width: 64, height: 8, instance: "", revision: 0, save: "saved",
       effects: state?.effects, features: state?.features, config });
-    return { slot: look.slot, token: look.token, name: look.name, appearance: { effect, motion, settings } };
+    return entry;
   }
 
   async function lookRequest(device, state, method = "GET", params) {
@@ -404,5 +428,5 @@ const bannerDevice = (() => {
   }
 
   return { address, fields, isTransition, validKey, handoff, appLink, claim, localNetworkPermission,
-    wifiRecovery, forgetWiFi, pair, get, put, validLookName, checkState, checkLook, lookRequest };
+    wifiRecovery, forgetWiFi, pair, get, put, validLookName, checkState, checkBrowserLook, checkLook, lookRequest };
 })();
