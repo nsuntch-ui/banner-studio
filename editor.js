@@ -486,8 +486,11 @@ function syncChoices() {
     input.checked = option.selected;
     input.disabled = select.disabled || option.disabled;
     input.parentElement.hidden = option.hidden;
-    if (option.dataset.legacySwatch) {
-      setPaletteDots(dots, supportsTreeFeature("tree-six-colors") ? option.dataset.swatch : option.dataset.legacySwatch);
+    if (option.dataset.legacySwatch && !supportsTreeFeature("tree-six-colors")) {
+      setPaletteDots(dots, option.dataset.legacySwatch);
+    } else if (option.dataset.previousSwatch) {
+      const effect = select.closest?.("[data-effect-panel]")?.dataset.effectPanel;
+      setPaletteDots(dots, supportsSeasonalPrimaries(effect) ? option.dataset.swatch : option.dataset.previousSwatch);
     }
   }
 }
@@ -4126,14 +4129,25 @@ function drawParadeIcon(left, state, light) {
   });
 }
 
+function supportsSeasonalPrimaries(effect) {
+  return !device || !deviceState?.effects?.includes(effect) ||
+    deviceState.features?.includes("seasonal-primary-colors");
+}
+
 const candyCanePalettes = {
+  classic: ["#ff0000", "#fff2e5"].map(rgb),
+  peppermint: ["#ff0000", "#fff2e5", "#00c900", "#fff2e5"].map(rgb),
+  "frost-blue": ["#3698ea", "#e6f7ff"].map(rgb),
+};
+const previousCandyCanePalettes = {
+  ...candyCanePalettes,
   classic: ["#f33245", "#fff2e5"].map(rgb),
   peppermint: ["#f33245", "#fff2e5", "#34c98b", "#fff2e5"].map(rgb),
-  "frost-blue": ["#3698ea", "#e6f7ff"].map(rgb),
 };
 
 function drawCandyCane(text, left, light, settings) {
-  const stops = candyCanePalettes[settings.canePalette] ?? candyCanePalettes.classic;
+  const palettes = supportsSeasonalPrimaries("candy-cane") ? candyCanePalettes : previousCandyCanePalettes;
+  const stops = palettes[settings.canePalette] ?? palettes.classic;
   const bandWidth = Math.max(1, settings.caneWidth ?? 2);
   drawText(text, left, (x, y) => {
     const band = Math.floor(((x - left) + y - animation.canePhase) / bandWidth);
@@ -4143,11 +4157,13 @@ function drawCandyCane(text, left, light, settings) {
 }
 
 const treeEvergreen = rgb("#237943");
+const treeMulticolorEvergreen = rgb("#007900");
 const treePalettes = {
-  multicolor: ["#ff3e53", "#53f351", "#4285ff", "#ffe62e", "#ff8a26", "#bf54ff"].map(rgb),
+  multicolor: ["#ff0000", "#00ff00", "#4285ff", "#ffe62e", "#ff8a26", "#bf54ff"].map(rgb),
   "warm-white": ["#ffd491"].map(rgb),
   frost: ["#80caff", "#e8faff"].map(rgb),
 };
+const previousTreeMulticolor = ["#ff3e53", "#53f351", "#4285ff", "#ffe62e", "#ff8a26", "#bf54ff"].map(rgb);
 const legacyTreeMulticolor = ["#ff5757", "#ffd166", "#6cc8ff", "#ff81cc"].map(rgb);
 
 function supportsTreeFeature(feature) {
@@ -4157,7 +4173,10 @@ function supportsTreeFeature(feature) {
 function drawTreeLights(text, left, light, settings) {
   const palette = Object.hasOwn(treePalettes, settings.treePalette) ? settings.treePalette : "multicolor";
   const sixColors = palette === "multicolor" && supportsTreeFeature("tree-six-colors");
-  const stops = palette === "multicolor" && !sixColors ? legacyTreeMulticolor : treePalettes[palette];
+  const primaries = sixColors && supportsSeasonalPrimaries("tree-lights");
+  const evergreen = primaries ? treeMulticolorEvergreen : treeEvergreen;
+  let stops = treePalettes[palette];
+  if (palette === "multicolor" && !primaries) stops = sixColors ? previousTreeMulticolor : legacyTreeMulticolor;
   const density = settings.treeDensity ?? "balanced";
   const glow = (settings.treeGlow ?? 75) / 100;
   const brighterGlow = supportsTreeFeature("tree-bulb-glow");
@@ -4204,11 +4223,11 @@ function drawTreeLights(text, left, light, settings) {
         if (vividBulbs) {
           const weight = Math.min(1, 1.5 * blend);
           const gain = 0.55 + 0.45 * blend;
-          color = treeEvergreen.map((base, channel) => base + (stop[channel] * gain - base) * weight);
+          color = evergreen.map((base, channel) => base + (stop[channel] * gain - base) * weight);
         } else {
           color = brighterGlow
-            ? treeEvergreen.map((base, channel) => base + (255 - base) * (stop[channel] / 255) * blend)
-            : mixRgb(treeEvergreen, stop, blend);
+            ? evergreen.map((base, channel) => base + (255 - base) * (stop[channel] / 255) * blend)
+            : mixRgb(evergreen, stop, blend);
         }
         bulbPixels.set(selected[b], color);
       }
@@ -4218,7 +4237,7 @@ function drawTreeLights(text, left, light, settings) {
       const [col, y] = lit[k];
       const column = glyphX + col;
       if (column < 0 || column >= width) continue;
-      pixel(column, y, bulbPixels.get(k) ?? treeEvergreen, light);
+      pixel(column, y, bulbPixels.get(k) ?? evergreen, light);
     }
   }
 }
@@ -4229,10 +4248,12 @@ const gingerPalettes = {
   mint: rgb("#a9ffd5"),
   berry: rgb("#ff96c3"),
 };
-const gingerSprinkleColors = ["#ff334c", "#47f65a"].map(rgb);
+const gingerSprinkleColors = ["#ff0000", "#00ff00"].map(rgb);
+const previousGingerSprinkleColors = ["#ff334c", "#47f65a"].map(rgb);
 
 function drawGingerbreadIcing(text, left, light, settings) {
   const icingColor = gingerPalettes[settings.gingerPalette] ?? gingerPalettes.vanilla;
+  const sprinkleColors = supportsSeasonalPrimaries("gingerbread-icing") ? gingerSprinkleColors : previousGingerSprinkleColors;
   const wantSprinkles = Boolean(settings.gingerSprinkles);
   let nonSpaceOrdinal = 0;
 
@@ -4293,7 +4314,7 @@ function drawGingerbreadIcing(text, left, light, settings) {
 
     const activeIcing = new Set(candidates.slice(0, activeCount));
     const icingStepColor = icingBlend === 1 ? icingColor : mixRgb(gingerCookie, icingColor, icingBlend);
-    const sprinkleColor = gingerSprinkleColors[ordinal % 2];
+    const sprinkleColor = sprinkleColors[ordinal % 2];
     const sprinkleStepColor = sprinkleBlend === 1 ? sprinkleColor : mixRgb(gingerCookie, sprinkleColor, sprinkleBlend);
 
     for (let col = 0; col < glyph.length; col++) {
@@ -4313,10 +4334,11 @@ function drawGingerbreadIcing(text, left, light, settings) {
 }
 
 const expressPalettes = {
-  classic: ["#ff3e53", "#53f351", "#ffe62e"].map(rgb),
+  classic: ["#ff0000", "#00ff00", "#ffe62e"].map(rgb),
   frost: ["#4285ff", "#7fe8ff", "#e8faff"].map(rgb),
   candy: ["#ff4672", "#ff96c3", "#fff2db"].map(rgb),
 };
+const previousExpressClassic = ["#ff3e53", "#53f351", "#ffe62e"].map(rgb);
 const expressEngine = [
   ".......",
   ".2...11",
@@ -4331,7 +4353,8 @@ const expressEngine = [
 function drawExpress(text, state, left, light) {
   const layout = expressLayout(state, text);
   if (!layout.carriageWidth) return;
-  const colors = expressPalettes[state.settings.expressPalette] ?? expressPalettes.classic;
+  const classic = supportsSeasonalPrimaries("north-pole-express") ? expressPalettes.classic : previousExpressClassic;
+  const colors = state.settings.expressPalette === "classic" ? classic : expressPalettes[state.settings.expressPalette] ?? classic;
   const wheelStep = Number(left % 2 !== 0);
   if (layout.engine) {
     const engineLeft = left + (layout.engineRight ? layout.carriageWidth + 2 : 0);
