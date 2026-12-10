@@ -4,15 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=59a3651fb1c8">
+  <link rel="stylesheet" href="styles.css?v=72e75c71cfc2">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=a0de1983d8e0"></script>
-  <script defer src="editor.js?v=482ba7018b26"></script>
+  <script defer src="editor.js?v=9b2af0e3e67d"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
-  <meta name="banner-hotspot-name" content="Banner-Setup-015C">
-  <meta name="banner-lan-address" content="192.168.29.212">
+  <meta name="banner-hosted-app" content="true">
   <script>
 document.addEventListener("DOMContentLoaded", async () => {
   const workers = navigator.serviceWorker;
@@ -123,6 +122,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           <span id="connection-status-help" class="sr-only">Connection options</span>
           <p id="connection-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
           <button id="install-app" class="offline-shortcut stage-action" type="button" hidden>Install on this phone</button>
+        </div>
+        <div id="banner-identity" class="banner-identity" hidden>
+          <button id="banner-settings-open" class="ghost" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-label="Banner settings"><span id="banner-name">LED Banner</span><span aria-hidden="true">›</span></button>
         </div>
         <div id="pwa-update" class="app-update" hidden>
           <p id="pwa-update-note" role="status">App update available</p>
@@ -892,7 +894,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       </details>
     </section>
   </dialog>
-  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title" data-setup-priority="true">
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title" data-view="app">
     <header class="settings-header">
       <h2 id="settings-title">Settings</h2>
       <button id="settings-close" class="ghost" type="button" autofocus>Close</button>
@@ -900,13 +902,22 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     <div class="settings-body">
       <section id="connection-bar" class="settings-section connection-bar settings-connection" aria-labelledby="connection-title" data-state="sim" data-settings-section="connection">
-        <h3 id="connection-title" tabindex="-1">Banner connection</h3>
+        <h3 id="connection-title" class="sr-only" tabindex="-1">Banner connection</h3>
+        <form id="banner-name-form" class="device-form" hidden>
+          <p id="banner-ready" class="setup-confirmed" hidden>✓ Ready to control</p>
+          <label class="field" for="banner-name-input">Banner name</label>
+          <div class="banner-name-row">
+            <input id="banner-name-input" type="text" maxlength="32" placeholder="LED Banner" autocomplete="off" enterkeyhint="done">
+            <button id="banner-name-save" class="ghost" type="submit">Save name</button>
+          </div>
+          <p id="banner-name-status" class="hint" role="status"></p>
+        </form>
         <div id="first-connection" class="device-form" hidden>
           <p id="first-connection-error" class="error" role="status" hidden></p>
           <div id="connect-setup-step" class="connect-step">
-            <h4>To set up the banner, join <strong id="connect-hotspot-name">Banner-Setup</strong></h4>
-            <p class="hint">Open Wi-Fi settings on this phone. Select the banner’s setup network, then return here.</p>
-            <a id="first-setup-link" class="ghost primary-action" href="http://192.168.77.1/setup" target="_blank" rel="noopener">Open Wi-Fi setup</a>
+            <h4>Join your banner’s setup Wi-Fi</h4>
+            <p class="hint">In your phone’s Wi-Fi settings, join <strong id="connect-hotspot-name">Banner-Setup-XXXX</strong> using the password on your setup card. Come back here to continue.</p>
+            <a id="first-setup-link" class="ghost primary-action" href="http://192.168.77.1/setup" target="_blank" rel="noopener">Open banner setup</a>
             <details id="missing-hotspot-help" class="missing-hotspot-help">
               <summary>Hotspot missing or phone says no internet?</summary>
               <p class="hint">Stay connected if your phone says there’s no internet. Use the password on your setup card. If the network is missing, power on the banner and wait up to 20 seconds. You can also hold BOOT for 3 seconds while the banner is running.</p>
@@ -914,7 +925,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <button id="connect-path-home" class="ghost" type="button">Banner already on home Wi-Fi?</button>
           </div>
           <div id="connect-home-step" class="connect-step" hidden>
-            <p id="connect-home-copy" class="hint">On home Wi-Fi, open the local editor. Choose Settings → Pair the installed app → Open web app once.</p>
+            <p id="connect-home-copy" class="hint">Open the banner’s local editor from a device on its home Wi-Fi. Choose Banner settings → Pair the installed app → Open web app.</p>
             <a id="first-local-editor" class="ghost settings-link primary-action" target="_blank" rel="noopener" hidden>Open local editor</a>
             <a id="first-local-hostname" class="ghost settings-link" target="_blank" rel="noopener" hidden>Try the banner’s network name</a>
             <button id="connect-path-setup" class="ghost" type="button">Set up a banner</button>
@@ -922,7 +933,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         </div>
         <div id="connection-summary" class="connection-summary">
           <div class="connection-meta">
-            <div class="connection-badges">
+            <div class="connection-badges" hidden>
               <span id="mode" class="mode">Simulator</span>
               <span id="connection-source" class="connection-source">Browser only</span>
             </div>
@@ -933,7 +944,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             <button id="settings-use-banner" class="ghost" type="button" hidden>Use banner settings</button>
             <button id="reconnect" class="ghost" type="button" hidden>Reconnect</button>
             <button id="cancel-handoff" class="ghost" type="button" hidden>Keep saved banner</button>
-            <button id="settings-install-app" class="ghost" type="button" hidden>Install on this phone</button>
           </div>
         </div>
 
@@ -941,9 +951,9 @@ document.addEventListener("DOMContentLoaded", async () => {
           <p class="hint">Local network access is blocked. Tap Chrome’s address bar site settings → Permissions → allow Local network access, then tap Reconnect.</p>
         </div>
         <div id="settings-direct-action" class="offline-action">
-          <a id="offline-lan-link" class="ghost" target="_blank" rel="noopener" hidden>Open local editor on home Wi-Fi</a>
+          <a id="offline-lan-link" class="ghost" target="_blank" rel="noopener" aria-label="Open local editor on home Wi-Fi" hidden>Open local editor</a>
           <a id="offline-lan-hostname-link" class="ghost" target="_blank" rel="noopener" hidden>Try the banner’s network name</a>
-          <button id="offline-mode" class="ghost" type="button" aria-haspopup="dialog" aria-controls="offline-dialog" hidden>Use banner hotspot</button>
+          <button id="offline-mode" class="ghost" type="button" aria-haspopup="dialog" aria-controls="offline-dialog" hidden>Connect directly</button>
         </div>
 
         <details id="device-panel" class="device-panel" hidden>
@@ -966,10 +976,22 @@ document.addEventListener("DOMContentLoaded", async () => {
               </div>
             </details>
           </div>
-          <div id="device-session" class="device-form" hidden>
-            <button id="disconnect-device" class="ghost" type="button">Forget banner</button>
-          </div>
           <p id="device-feedback" class="hint device-feedback" role="status"></p>
+        </details>
+        <details id="banner-details" class="device-panel" hidden>
+          <summary>Banner details</summary>
+          <dl class="banner-details-list">
+            <dt>Last address</dt><dd id="banner-detail-address"></dd>
+            <dt>Network name</dt><dd id="banner-detail-host"></dd>
+          </dl>
+          <div id="device-session" class="device-form" hidden>
+            <button id="disconnect-device" class="ghost" type="button" aria-controls="disconnect-confirmation" aria-expanded="false">Forget banner</button>
+            <div id="disconnect-confirmation" class="wifi-forget-confirmation" hidden>
+              <p class="hint" id="disconnect-description">Remove this banner from this browser? Your banner keeps its Wi-Fi, display settings, and Saved Looks.</p>
+              <button id="disconnect-cancel" class="ghost" type="button">Cancel</button>
+              <button id="disconnect-confirm" class="ghost" type="button" aria-describedby="disconnect-description">Forget banner</button>
+            </div>
+          </div>
         </details>
       </section>
 
@@ -989,6 +1011,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       <section class="settings-section settings-appearance" aria-labelledby="appearance-title" data-settings-section="appearance">
         <h3 id="appearance-title">Appearance</h3>
+        <button id="settings-install-app" class="ghost" type="button" hidden>Install on this phone</button>
         <div class="fields appearance-fields">
           <div data-choice-label="Layout">
             <select id="layout-theme" hidden>

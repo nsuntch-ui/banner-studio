@@ -18,6 +18,19 @@ const context = canvas.getContext("2d");
 const previewEl = document.querySelector(".preview");
 const status = document.querySelector("#status");
 const mainConnectionStatus = document.querySelector("#main-connection-status");
+const bannerIdentity = document.querySelector("#banner-identity");
+const bannerSettingsOpen = document.querySelector("#banner-settings-open");
+const bannerName = document.querySelector("#banner-name");
+const bannerNameForm = document.querySelector("#banner-name-form");
+const bannerNameInput = document.querySelector("#banner-name-input");
+const bannerNameStatus = document.querySelector("#banner-name-status");
+const bannerReady = document.querySelector("#banner-ready");
+const bannerDetails = document.querySelector("#banner-details");
+const bannerDetailAddress = document.querySelector("#banner-detail-address");
+const bannerDetailHost = document.querySelector("#banner-detail-host");
+const forgetBanner = document.querySelector("#disconnect-device");
+const forgetBannerConfirmation = document.querySelector("#disconnect-confirmation");
+const settingsTitle = document.querySelector("#settings-title");
 const connectionAnnouncer = document.querySelector("#connection-announcer");
 const installApp = document.querySelector("#install-app");
 const previewLivePill = document.querySelector("#preview-live-pill");
@@ -147,8 +160,6 @@ const pairingCode = document.querySelector("#pairing-code");
 const simulation = document.querySelector("#simulation");
 const settingsButton = document.querySelector("#settings-button");
 const settingsDialog = document.querySelector("#settings-dialog");
-const settingsBody = settingsDialog?.querySelector?.(".settings-body");
-const settingsAppearance = settingsBody?.querySelector('[data-settings-section="appearance"]');
 const settingsClose = document.querySelector("#settings-close");
 const layoutTheme = document.querySelector("#layout-theme");
 const layoutDescription = document.querySelector("#layout-description");
@@ -164,9 +175,8 @@ const previewUpdateDraftKey = "banner-studio.preview-update.v1";
 const offlineHotspotStatus = document.querySelector("#offline-hotspot-status");
 const localOrigin = location.protocol === "http:" ? bannerDevice.address(location.origin) : null;
 const onBannerHotspot = localOrigin === "http://192.168.77.1";
-const defaultHotspotName = document.querySelector('meta[name="banner-hotspot-name"]')?.content ?? "Banner-Setup";
-const defaultLanAddress = document.querySelector('meta[name="banner-lan-address"]')?.content;
-const defaultLanOrigin = defaultLanAddress ? bannerDevice.address(defaultLanAddress) : null;
+const defaultHotspotName = "Banner-Setup-XXXX";
+const setupOrigin = "http://192.168.77.1";
 const effectPanels = [...document.querySelectorAll("[data-effect-panel]")];
 const motionByEffect = new Map(effectPanels.map(panel => [panel.dataset.effectPanel, {
   speed: Number(panel.dataset.scrollDefault ?? 0), direction: "left", alignment: "center",
@@ -311,18 +321,33 @@ function readRememberedDevice() {
     const saved = JSON.parse(preference("connection"));
     const origin = bannerDevice.address(saved?.origin ?? "");
     const fallback = bannerDevice.address(saved?.fallback ?? "");
-    return origin && bannerDevice.validKey(saved?.key) ? { origin, key: saved.key, fallback } : null;
+    const name = cleanBannerName(saved?.name);
+    return origin && bannerDevice.validKey(saved?.key) ? { origin, key: saved.key, fallback, name } : null;
   } catch {
     return null;
   }
 }
 
+function cleanBannerName(name) {
+  return typeof name === "string" && !/[\u0000-\u001f\u007f]/.test(name) ? name.trim().slice(0, 32) : "";
+}
+
+function currentBannerName() {
+  return localOrigin ? cleanBannerName(preference("local-banner-name")) : rememberedDevice?.name || "";
+}
+
 function rememberDevice(target, state) {
   if (localOrigin || location.protocol !== "https:") return;
   const host = bannerDevice.address(state.host ?? "");
-  if (host && host !== target.origin) target.fallback = host;
-  const saved = JSON.stringify(target);
-  rememberedDevice = { ...target };
+  const lan = bannerDevice.address(state.address ?? "");
+  if (host?.endsWith(".local") && host !== target.origin) target.fallback = host;
+  if (target.origin.endsWith(".local") && lan && !lan.endsWith(".local") && lan !== setupOrigin) target.fallback = lan;
+  target.fallback ??= null;
+  const previous = readRememberedDevice();
+  const name = previous?.key === target.key ? previous.name
+    : rememberedDevice?.key === target.key ? rememberedDevice.name : "";
+  rememberedDevice = { origin: target.origin, key: target.key, fallback: target.fallback ?? null, name };
+  const saved = JSON.stringify(rememberedDevice);
   if (saved !== preference("connection")) savePreference("connection", saved);
   rememberedPersisted = preference("connection") === saved;
 }
@@ -349,21 +374,14 @@ function syncRememberedConnection() {
     return;
   }
   rememberedPersisted = true;
-  if (device && !needsPairing) {
-    if (saved.origin === device.origin && saved.key === device.key && saved.fallback === device.fallback) {
-      rememberedDevice = saved;
-      return;
-    }
-  }
-  if (pendingHandoff) return;
-  if (saved.origin === rememberedDevice?.origin && saved.key === rememberedDevice?.key &&
-      saved.fallback === rememberedDevice?.fallback && (!device || !needsPairing)) {
-    if (!device) return;
-  }
-  if (device && needsPairing && saved.origin === rememberedDevice?.origin &&
-      saved.key === rememberedDevice?.key && saved.fallback === rememberedDevice?.fallback) {
+  const active = device && !needsPairing ? device : rememberedDevice;
+  if (saved.origin === active?.origin && saved.key === active.key && saved.fallback === (active.fallback ?? null)) {
+    const nameChanged = saved.name !== rememberedDevice?.name;
+    rememberedDevice = saved;
+    if (nameChanged) updateEditor();
     return;
   }
+  if (pendingHandoff) return;
   if (device) {
     sessionEpoch++;
     writeEpoch++;
@@ -635,16 +653,6 @@ function announceConnection(text) {
   connectionAnnouncer.textContent = text;
 }
 
-function updateSettingsOrder(setupFirst) {
-  const priority = String(setupFirst);
-  if (!settingsBody || !settingsAppearance || settingsDialog.dataset.setupPriority === priority) return;
-  const focused = document.activeElement;
-  const keepFocus = settingsAppearance.contains(focused);
-  settingsDialog.dataset.setupPriority = priority;
-  settingsBody.insertBefore(settingsAppearance, setupFirst ? simulation : settingsBody.firstElementChild);
-  if (keepFocus && focused !== document.activeElement) focused.focus({ preventScroll: true });
-}
-
 function setConnectPath(path) {
   const home = path !== "setup";
   if (connectHomeStep) connectHomeStep.hidden = !home;
@@ -656,21 +664,29 @@ function setConnectPath(path) {
   }
 }
 
-function openSettings() {
-  if (settingsDialog && !settingsDialog.open) settingsDialog.showModal?.();
+function openSettings(view = "app") {
+  if (!settingsDialog || settingsDialog.open) return;
+  settingsDialog.dataset.view = view;
+  settingsTitle.textContent = view === "add" ? "Add banner" : view === "banner" ? "Banner settings" : "App settings";
+  if (view !== "app") {
+    bannerNameInput.value = currentBannerName();
+    bannerNameStatus.textContent = "";
+    bannerReady.hidden = !device || !online || Boolean(currentBannerName());
+  }
+  settingsDialog.showModal?.();
 }
 
 function openGuidedConnect() {
   if (needsPairing) setConnectPath("home");
-  openSettings();
+  const view = localOrigin || device || rememberedDevice || pendingHandoff ? "banner" : "add";
+  openSettings(view);
   if (permissionState === "denied" && permissionHelp && !permissionHelp.hidden) {
     permissionHelp.scrollIntoView?.({ block: "nearest" });
     if (reconnect && !reconnect.hidden) reconnect.focus?.({ preventScroll: true });
   } else {
     connectionBar?.scrollIntoView?.({ block: "nearest" });
-    if (settingsDialog?.dataset?.setupPriority === "false") {
-      connectionTitle?.focus?.({ preventScroll: true });
-    }
+    if (reconnect && !reconnect.hidden) reconnect.focus?.({ preventScroll: true });
+    else if (view === "banner") connectionTitle?.focus?.({ preventScroll: true });
   }
 }
 
@@ -1456,14 +1472,12 @@ function originHost(origin) {
 }
 
 function homeBannerOrigin(target = device ?? rememberedDevice ?? pendingHandoff) {
-  return [target?.origin, target?.fallback, defaultLanOrigin].find(origin =>
-    origin && origin !== "http://192.168.77.1") ?? null;
+  return [target?.origin, target?.fallback].find(origin => origin && origin !== setupOrigin) ?? null;
 }
 
 function bannerHostname(target = device ?? rememberedDevice ?? pendingHandoff) {
-  const suffix = /^Banner-Setup-([\da-f]{4})$/i.exec(defaultHotspotName)?.[1];
-  return [target?.origin, target?.fallback, suffix && `http://banner-${suffix.toLowerCase()}.local`]
-    .find(origin => origin?.endsWith(".local")) ?? null;
+  const advertised = bannerDevice.address(deviceState?.host ?? "");
+  return [target?.origin, target?.fallback, advertised].find(origin => origin?.endsWith(".local")) ?? null;
 }
 
 function updateStatus(valid, dirty) {
@@ -1472,16 +1486,33 @@ function updateStatus(valid, dirty) {
   const hosted = location.protocol === "https:";
   const disconnected = !device || !online;
   const showFirst = hosted && (needsPairing || !Boolean(device || target));
+  const canAdd = hosted && !device && !target;
+  const knownBanner = Boolean(device || rememberedDevice || localOrigin);
   const pendingOfflineDraft = Boolean(device && !online && dirty);
   if (mainConnectionStatus) {
-    const connectionState = disconnected ? "disconnected" : onBannerHotspot ? "direct" : "wifi";
-    const connectionLabel = disconnected ? "Disconnected" : onBannerHotspot
+    const connectionState = canAdd ? "unpaired" : disconnected ? "disconnected" : onBannerHotspot ? "direct" : "wifi";
+    const connectionLabel = canAdd ? "Add banner" : disconnected ? "Disconnected" : onBannerHotspot
       ? "Connected directly to Banner" : "Connected over Wi-Fi";
     mainConnectionStatus.dataset.state = connectionState;
     if (mainConnectionStatus.textContent !== connectionLabel) mainConnectionStatus.textContent = connectionLabel;
   }
+  if (bannerIdentity) bannerIdentity.hidden = !knownBanner;
+  if (bannerName) {
+    const label = currentBannerName() || "LED Banner";
+    if (bannerName.textContent !== label) bannerName.textContent = label;
+    bannerSettingsOpen?.setAttribute("aria-label", `Banner settings for ${label}`);
+    bannerNameForm.hidden = !knownBanner || Boolean(pendingHandoff);
+    if (disconnected) bannerReady.hidden = true;
+    bannerDetails.hidden = !knownBanner;
+    const address = bannerDevice.address(deviceState?.address ?? "") ??
+      [device?.origin, device?.fallback, rememberedDevice?.origin, rememberedDevice?.fallback]
+        .find(origin => origin && !origin.endsWith(".local"));
+    const host = bannerHostname();
+    bannerDetailAddress.textContent = originHost(address) || "Unknown";
+    bannerDetailHost.textContent = originHost(host) || "Unavailable";
+  }
   if (messageDraftNote) messageDraftNote.hidden = !pendingOfflineDraft;
-  if (offlineMode) offlineMode.hidden = (!hosted && !localOrigin) || onBannerHotspot;
+  if (offlineMode) offlineMode.hidden = !knownBanner || onBannerHotspot;
   if (offlineLanLink) {
     const lanOrigin = hosted && !showFirst ? homeBannerOrigin() ?? bannerHostname() : null;
     offlineLanLink.hidden = !lanOrigin;
@@ -1747,14 +1778,12 @@ function updateStatus(valid, dirty) {
     }
     if (connectHomeCopy) {
       connectHomeCopy.textContent = needsPairing
-        ? "In the local editor, choose Settings → Pair the installed app → Open web app to get a new link."
-        : "On home Wi-Fi, open the local editor. Choose Settings → Pair the installed app → Open web app once.";
+        ? "In the local editor, choose Banner settings → Pair the installed app → Open web app to get a new link."
+        : "Open the banner’s local editor from a device on its home Wi-Fi. Choose Banner settings → Pair the installed app → Open web app.";
     }
   }
   if (permissionHelp) permissionHelp.hidden = Boolean(localOrigin || permissionState !== "denied" || connectedOnline);
   if (deviceForm && !localOrigin && needsPairing) deviceForm.hidden = false;
-  updateSettingsOrder(!device || !online || needsPairing ||
-    Boolean(connectError || localConnectError) || permissionState === "denied");
   if (wifiRecovery) {
     wifiRecovery.hidden = !online || !deviceState?.features?.includes("wifi-recovery");
     wifiRecovery.disabled = changingWifi;
@@ -1784,7 +1813,7 @@ function updateStatus(valid, dirty) {
   if (cancelHandoff) cancelHandoff.hidden = !confirmHandoff || Boolean(device);
   if (localAppLink) localAppLink.disabled = !localOrigin || !device || !online || openingApp;
   if (localOrigin) showPairing.disabled = !device || !online;
-  else if (devicePanelLabel) devicePanelLabel.textContent = rememberedDevice ? "Manage banner" : "Pair with a code";
+  else if (devicePanelLabel) devicePanelLabel.textContent = "Pair with a code";
   deviceSession.hidden = !rememberedDevice || Boolean(localOrigin);
   updateStickyPreviewClearance();
 }
@@ -2537,6 +2566,9 @@ async function connectDevice(origin, key, options = {}) {
     needsPairing = false;
     claimError = "";
     rememberDevice(next, result);
+    if (bannerReady && settingsDialog?.open && settingsDialog.dataset.view === "banner" && !currentBannerName()) {
+      bannerReady.hidden = false;
+    }
     const programmaticFileFixture = location.protocol === "file:" && !options.userGesture && !options.claim && !hadDevice;
     const hasDraftEdits = programmaticFileFixture
       ? (waitingForRetry || !sameConfig(startingDraft, draft))
@@ -2659,7 +2691,8 @@ async function pollConnection() {
   }
   if (connectButton.disabled || Date.now() < nextRetry || (device && !needsPairing)) return;
   if (location.protocol !== "https:" || needsPairing || !(rememberedDevice || pendingHandoff)) return;
-  if (permission === "granted" && !handoffNeedsConfirmation()) {
+  if ((permission === "granted" || (permission === "unsupported" && rememberedDevice && !pendingHandoff)) &&
+      !handoffNeedsConfirmation()) {
     await connectKnownBanner(false);
   }
 }
@@ -2730,8 +2763,25 @@ deviceForm.addEventListener("submit", event => {
   }
   connectDevice(origin, key, { userGesture: true });
 });
-settingsButton?.addEventListener("click", openSettings);
+settingsButton?.addEventListener("click", () => openSettings());
 mainConnectionStatus?.addEventListener("click", openGuidedConnect);
+bannerSettingsOpen?.addEventListener("click", openGuidedConnect);
+bannerNameForm?.addEventListener("submit", event => {
+  event.preventDefault();
+  if (!localOrigin && !rememberedDevice) return;
+  const name = cleanBannerName(bannerNameInput.value);
+  if (localOrigin) {
+    savePreference("local-banner-name", name || null);
+  } else {
+    rememberedDevice = { ...rememberedDevice, name };
+    savePreference("connection", JSON.stringify(rememberedDevice));
+  }
+  bannerNameInput.value = name;
+  const saved = localOrigin ? currentBannerName() : (readRememberedDevice()?.name ?? "");
+  bannerNameStatus.textContent = saved === name ? "Banner name saved." : "This browser couldn’t save the banner name.";
+  bannerReady.hidden = true;
+  updateEditor();
+});
 installApp?.addEventListener("click", promptInstall);
 settingsInstallApp?.addEventListener("click", promptInstall);
 for (const link of [firstLocalEditor, firstLocalHostname]) {
@@ -2768,6 +2818,12 @@ function setWifiForgetConfirmation(open) {
 }
 
 settingsDialog?.addEventListener?.("keydown", event => {
+  if (event.key === "Escape" && forgetBannerConfirmation && !forgetBannerConfirmation.hidden) {
+    event.preventDefault();
+    setBannerForgetConfirmation(false);
+    forgetBanner?.focus?.({ preventScroll: true });
+    return;
+  }
   if (event.key !== "Escape" || !wifiForgetConfirmation || wifiForgetConfirmation.hidden) return;
   cancelSettingsEscapeUntil = Date.now() + 300;
   event.preventDefault();
@@ -2776,6 +2832,12 @@ settingsDialog?.addEventListener?.("keydown", event => {
   wifiForget?.focus?.({ preventScroll: true });
 });
 settingsDialog?.addEventListener?.("cancel", event => {
+  if (forgetBannerConfirmation && !forgetBannerConfirmation.hidden) {
+    event.preventDefault();
+    setBannerForgetConfirmation(false);
+    forgetBanner?.focus?.({ preventScroll: true });
+    return;
+  }
   if (Date.now() < cancelSettingsEscapeUntil || (wifiForgetConfirmation && !wifiForgetConfirmation.hidden)) {
     cancelSettingsEscapeUntil = 0;
     event.preventDefault();
@@ -2847,6 +2909,10 @@ async function openOfflineGuide() {
 offlineMode?.addEventListener("click", openOfflineGuide);
 offlineClose?.addEventListener("click", () => offlineDialog.close());
 settingsClose?.addEventListener("click", () => settingsDialog.close());
+settingsDialog?.addEventListener?.("close", () => {
+  setBannerForgetConfirmation(false);
+  setWifiForgetConfirmation(false);
+});
 localAppLink?.addEventListener("click", async () => {
   if (!localOrigin || !device || !online || openingApp) return;
   openingApp = true;
@@ -2859,7 +2925,26 @@ localAppLink?.addEventListener("click", async () => {
     localAppLink.disabled = false;
   }
 });
-document.querySelector("#disconnect-device").addEventListener("click", disconnectDevice);
+function setBannerForgetConfirmation(open) {
+  if (!forgetBannerConfirmation || !forgetBanner) return;
+  forgetBannerConfirmation.hidden = !open;
+  forgetBanner.setAttribute("aria-expanded", String(open));
+}
+
+forgetBanner?.addEventListener("click", () => {
+  setBannerForgetConfirmation(true);
+  document.querySelector("#disconnect-cancel")?.focus?.();
+});
+document.querySelector("#disconnect-cancel")?.addEventListener("click", () => {
+  setBannerForgetConfirmation(false);
+  forgetBanner?.focus?.();
+});
+document.querySelector("#disconnect-confirm")?.addEventListener("click", () => {
+  setBannerForgetConfirmation(false);
+  disconnectDevice();
+  settingsDialog.close?.();
+  mainConnectionStatus?.focus?.();
+});
 showPairing.addEventListener("click", () => {
   const visible = pairingField.hidden;
   pairingField.hidden = !visible;
@@ -4455,7 +4540,7 @@ applyAppearance(layoutTheme, "layout");
 applyAppearance(colorScheme, "palette");
 updateEditor();
 initialPreviewConfig = cloneConfig(draft);
-if (document.querySelector('meta[name="banner-hotspot-name"]')) {
+if (document.querySelector('meta[name="banner-hosted-app"]')) {
   try {
     const stored = sessionStorage.getItem(previewUpdateDraftKey);
     if (stored) {
@@ -4520,7 +4605,7 @@ if (localOrigin) {
 } else if (location.protocol === "https:") {
   devicePanel.hidden = false;
   pollConnection();
-  if (handoffNeedsConfirmation()) openSettings();
+  if (pendingHandoff) openGuidedConnect();
 }
 setInterval(pollConnection, 2500);
 window.addEventListener?.("online", pollConnection);

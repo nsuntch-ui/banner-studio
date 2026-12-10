@@ -254,6 +254,22 @@ input { accent-color: var(--accent); }
   cursor: pointer;
 }
 .main-connection-status:hover { border-color: var(--highlight-border); background: var(--raised); }
+.main-connection-status[data-state="unpaired"] {
+  color: var(--accent);
+  border-color: var(--highlight-border);
+  background: var(--raised);
+}
+.main-connection-status[data-state="unpaired"]::before { display: none; }
+.banner-identity { margin: -.2rem 0 .65rem; }
+.banner-identity button {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 44px;
+  max-width: 100%;
+  text-align: left;
+}
+.banner-identity span:first-child { overflow-wrap: anywhere; }
 .main-connection-status::after {
   content: "";
   width: .4rem;
@@ -1032,6 +1048,27 @@ input { accent-color: var(--accent); }
 }
 .settings-section { padding: .95rem 1rem; border-top: 1px solid var(--border); }
 .settings-body > .settings-section:first-child { border-top: 0; }
+#settings-dialog[data-view="app"] :is([data-settings-section="connection"], [data-settings-section="wifi"]),
+#settings-dialog:not([data-view="app"]) :is([data-settings-section="appearance"], [data-settings-section="simulation"]) { display: none; }
+.banner-details-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: .4rem .8rem;
+  margin: .75rem 0;
+}
+.banner-details-list dt { color: var(--muted); }
+.banner-details-list dd { margin: 0; overflow-wrap: anywhere; }
+#banner-name-form { justify-items: stretch; gap: .35rem; }
+.banner-name-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
+.banner-name-row input {
+  min-width: 0;
+  min-height: 44px;
+  border: 1px solid var(--input-border);
+  border-radius: .6rem;
+  background: var(--surface);
+  color: var(--ink);
+}
+#banner-name-status:empty { display: none; }
 .saved-looks-body { display: grid; gap: .65rem; border-top: 0; }
 .saved-looks-body > button { justify-self: start; }
 .saved-looks-body [role="status"]:empty { position: absolute; }
