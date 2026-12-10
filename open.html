@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="en" data-layout="workbench" data-palette="midnight">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Banner Studio</title>
+  <link rel="stylesheet" href="styles.css?v=59a3651fb1c8">
+  <script defer src="font.js?v=81ff6526cd90"></script>
+  <script defer src="device.js?v=87faf3495cb4"></script>
+  <script defer src="editor.js?v=8f3f06ef8fe4"></script>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <meta name="theme-color" content="#0e120f">
+  <meta name="banner-hotspot-name" content="Banner-Setup-015C">
+  <meta name="banner-lan-address" content="192.168.29.212">
+  <script>
+document.addEventListener("DOMContentLoaded", async () => {
+  const workers = navigator.serviceWorker;
+  const notice = document.getElementById("pwa-update");
+  const button = document.getElementById("pwa-update-button");
+  const note = document.getElementById("pwa-update-note");
+  if (!workers || !notice || !button || !note) return;
+
+  let controller = workers.controller;
+  let registration;
+  try {
+    registration = await workers.register("./service-worker.js");
+  } catch (error) {
+    console.warn("Couldn’t prepare offline access", error);
+    return;
+  }
+
+  let reloadFor = null;
+  let activatedUpdate = false;
+  let activationTimer;
+
+  function showAvailability() {
+    notice.hidden = !(registration.waiting || activatedUpdate || reloadFor);
+    button.disabled = Boolean(reloadFor);
+  }
+
+  function canReload(reloading) {
+    const allowed = document.dispatchEvent(new CustomEvent("banner-app-before-update", {
+      cancelable: true,
+      detail: { reloading },
+    }));
+    if (!allowed) note.textContent = "Finish applying your banner changes before updating.";
+    return allowed;
+  }
+
+  function clearActivation() {
+    clearTimeout(activationTimer);
+    reloadFor = null;
+    showAvailability();
+  }
+
+  function onControllerChange() {
+    const next = workers.controller;
+    if (next === controller) return;
+    const hadController = Boolean(controller);
+    controller = next;
+    if (!hadController || !next) return;
+
+    activatedUpdate = true;
+    const requestedHere = next === reloadFor;
+    clearActivation();
+    note.textContent = "App update available";
+    if (requestedHere && canReload(true)) location.reload();
+  }
+
+  function watchInstaller() {
+    registration.installing?.addEventListener("statechange", showAvailability);
+  }
+
+  workers.addEventListener("controllerchange", onControllerChange);
+  registration.addEventListener("updatefound", watchInstaller);
+  watchInstaller();
+  onControllerChange();
+  showAvailability();
+
+  button.addEventListener("click", () => {
+    const waiting = registration.waiting;
+    if (reloadFor || (!waiting && !activatedUpdate) || !canReload(!waiting)) return;
+    if (!waiting) {
+      location.reload();
+      return;
+    }
+
+    reloadFor = waiting;
+    note.textContent = "Updating Banner Studio…";
+    showAvailability();
+    const activationFailed = () => {
+      clearActivation();
+      note.textContent = "The update hasn’t finished. Try again.";
+    };
+    try {
+      waiting.postMessage({ type: "SKIP_WAITING" });
+      activationTimer = setTimeout(activationFailed, 8000);
+    } catch {
+      activationFailed();
+    }
+  });
+});
+  </script>
+</head>
+<body>
+  <header class="top-bar">
+    <div class="top-inner">
+      <div class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><div><strong>LED BANNER</strong><span class="studio-family">Untch Family Studio</span></div></div>
+      <div class="top-actions">
+        <button id="saved-looks-open" class="icon-button" type="button" aria-label="Saved looks" title="Saved looks" aria-haspopup="dialog" aria-controls="saved-looks-dialog"><svg class="icon-glyph" aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/></svg></button>
+        <button id="settings-button" class="icon-button" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog"><span aria-hidden="true">⚙</span></button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace studio-workspace">
+    <form id="editor" class="editor">
+      <section class="stage" aria-labelledby="stage-title">
+        <div class="stage-heading">
+          <h1 id="stage-title">Workbench</h1>
+          <button id="main-connection-status" class="main-connection-status" data-state="disconnected" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-describedby="connection-status-help">Disconnected</button>
+          <span id="connection-status-help" class="sr-only">Connection options</span>
+          <p id="connection-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+          <button id="install-app" class="offline-shortcut stage-action" type="button" hidden>Install on this phone</button>
+        </div>
+        <div id="pwa-update" class="app-update" hidden>
+          <p id="pwa-update-note" role="status">App update available</p>
+          <button id="pwa-update-button" class="ghost stage-action" type="button" aria-describedby="pwa-update-note">Update app</button>
+        </div>
+        <figure class="preview">
+          <div class="preview-toolbar">
+            <figcaption><b>Banner preview</b><span>64 × 8</span></figcaption>
+            <span id="preview-live-pill" class="preview-sync-pill" hidden></span>
+            <button id="pause" type="button">Pause preview</button>
+          </div>
+          <div class="matrix-frame"><canvas id="matrix" width="768" height="96" role="img" aria-label="Simulated 64 by 8 LED display">LED banner preview</canvas></div>
+          <div id="preview-recovery" class="preview-recovery" hidden>
+            <p id="preview-recovery-text" class="preview-recovery-text"></p>
+            <div id="preview-recovery-actions" class="preview-recovery-actions">
+              <button id="preview-apply-draft" class="stage-action primary" type="button" aria-describedby="preview-recovery-text" hidden>Apply draft</button>
+              <button id="preview-use-banner" class="ghost stage-action" type="button" aria-describedby="preview-recovery-text" hidden>Use banner settings</button>
+              <button id="preview-retry-save" class="ghost stage-action" type="button" aria-describedby="preview-recovery-text" hidden>Check save status</button>
+            </div>
+          </div>
+        </figure>
+
+        <div id="quick-display-bar" class="quick-display-bar">
+          <button id="quick-power" type="button" class="quick-power-btn" aria-pressed="true">Power: On</button>
+          <button id="quick-caps" type="button" class="quick-power-btn" aria-label="All caps" aria-pressed="true">Caps: On</button>
+          <div class="quick-brightness-control range-control">
+            <div class="control-label">
+              <label for="quick-brightness">Brightness</label>
+              <output id="quick-brightness-value" for="quick-brightness">78%</output>
+            </div>
+            <input id="quick-brightness" type="range" min="0" max="100" value="78">
+          </div>
+        </div>
+
+        <div class="message">
+          <div class="control-label message-label">
+            <label for="message">Message</label>
+            <output id="count" for="message">8 / 64</output>
+            <span id="message-draft-note" hidden>Draft not sent</span>
+          </div>
+          <input id="message" type="text" maxlength="64" value="WELCOME!" autocomplete="off" spellcheck="false" aria-describedby="message-error message-preview-note">
+          <p id="message-error" class="error" aria-live="polite" hidden>Use letters A–Z, numbers, spaces, or . , ! ? * : -</p>
+          <p id="message-preview-note" class="hint" hidden></p>
+        </div>
+
+        <section class="library" aria-labelledby="library-title">
+          <div class="library-header">
+            <h2 id="library-title">Effect library</h2>
+            <div class="library-pagination" role="group" aria-label="Effect library pages">
+              <button id="effect-page-previous" type="button" aria-label="Previous effect page" aria-controls="effect-picker">&lt;</button>
+              <span id="effect-page-label">Scrolling</span>
+              <span id="effect-page-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true">Page 1 of 3 — Scrolling</span>
+              <button id="effect-page-next" type="button" aria-label="Next effect page" aria-controls="effect-picker">&gt;</button>
+            </div>
+          </div>
+          <fieldset class="effect-picker" id="effect-picker" aria-describedby="effect-capability-note">
+            <legend class="sr-only">Effect</legend>
+            <div class="effect-page" data-effect-page="Scrolling">
+              <label><input type="radio" name="effect" value="marquee" checked><span class="effect-card"><span class="effect-sample sample-marquee" aria-hidden="true">HELLO<span> ›</span></span><strong>Marquee</strong><small>Scrolling text</small></span></label>
+              <label><input type="radio" name="effect" value="gradient"><span class="effect-card"><span class="effect-sample sample-gradient" aria-hidden="true">HELLO</span><strong>Gradient</strong><small>Blend two colors</small></span></label>
+              <label><input type="radio" name="effect" value="rainbow-wave"><span class="effect-card"><span class="effect-sample sample-rainbow-wave" aria-hidden="true"><span>HELLO</span></span><strong>Rainbow Wave</strong><small>Flowing colors</small></span></label>
+              <label><input type="radio" name="effect" value="multi-color"><span class="effect-card"><span class="effect-sample sample-multi-color" aria-hidden="true"><span>H</span><span>E</span><span>L</span><span>L</span><span>O</span></span><strong>Multi-Color</strong><small>Custom palette</small></span></label>
+              <label><input type="radio" name="effect" value="sine-wave"><span class="effect-card"><span class="effect-sample sample-sine-wave" aria-hidden="true"><span>W</span><span>A</span><span>V</span><span>E</span></span><strong>Sine Wave</strong><small>Rippling text</small></span></label>
+              <label><input type="radio" name="effect" value="cipher"><span class="effect-card"><span class="effect-sample sample-cipher" aria-hidden="true">HE<span>*?0</span></span><strong>Cipher</strong><small>Decode text</small></span></label>
+              <label><input type="radio" name="effect" value="liquid-fill"><span class="effect-card"><span class="effect-sample sample-liquid-fill" aria-hidden="true"><span>FILL</span></span><strong>Liquid Fill</strong><small>Rising color</small></span></label>
+              <label><input type="radio" name="effect" value="icon-parade"><span class="effect-card"><span class="effect-sample sample-icon-parade" aria-hidden="true"><span>♥</span> HI</span><strong>Icon Parade</strong><small>Pixel art with text</small></span></label>
+            </div>
+            <div class="effect-page" data-effect-page="Stationary" hidden>
+              <label><input type="radio" name="effect" value="typewriter"><span class="effect-card"><span class="effect-sample sample-typewriter" aria-hidden="true">HI<span> ▮</span></span><strong>Typewriter</strong><small>Letter by letter</small></span></label>
+              <label><input type="radio" name="effect" value="drop-bounce"><span class="effect-card"><span class="effect-sample sample-drop-bounce" aria-hidden="true"><span>D</span><span>R</span>OP</span><strong>Drop Bounce</strong><small>Falling letters</small></span></label>
+              <label><input type="radio" name="effect" value="curtain"><span class="effect-card"><span class="effect-sample sample-curtain" aria-hidden="true"><span>HE</span><span>LLO</span></span><strong>Curtain</strong><small>Sliding halves</small></span></label>
+              <label><input type="radio" name="effect" value="zipper"><span class="effect-card"><span class="effect-sample sample-zipper" aria-hidden="true"><span>ZIP</span></span><strong>Zipper</strong><small>Interleaved reveal</small></span></label>
+              <label><input type="radio" name="effect" value="radar"><span class="effect-card"><span class="effect-sample sample-radar" aria-hidden="true"><span>RAD</span><span></span></span><strong>Radar</strong><small>Sweeping beam</small></span></label>
+              <label><input type="radio" name="effect" value="matrix-rain"><span class="effect-card"><span class="effect-sample sample-matrix-rain" aria-hidden="true"><span>R</span><span>A</span><span>I</span><span>N</span></span><strong>Matrix Rain</strong><small>Falling light trails</small></span></label>
+            </div>
+            <div class="effect-page" data-effect-page="Seasonal" hidden>
+              <label><input type="radio" name="effect" value="snowfall"><span class="effect-card"><span class="effect-sample sample-snowfall" aria-hidden="true">· SNOW ·</span><strong>Snowfall</strong><small>Falling flakes</small></span></label>
+              <label><input type="radio" name="effect" value="candy-cane"><span class="effect-card"><span class="effect-sample sample-candy-cane" aria-hidden="true"><span>C</span><span>A</span><span>N</span><span>D</span><span>Y</span></span><strong>Candy Cane</strong><small>Diagonal stripes</small></span></label>
+              <label><input type="radio" name="effect" value="tree-lights"><span class="effect-card"><span class="effect-sample sample-tree-lights" aria-hidden="true">TR<span>E</span><span>E</span><span>S</span></span><strong>Tree Lights</strong><small>Twinkling bulbs</small></span></label>
+              <label><input type="radio" name="effect" value="gingerbread-icing"><span class="effect-card"><span class="effect-sample sample-gingerbread-icing" aria-hidden="true"><span>IC</span>ING</span><strong>Gingerbread Icing</strong><small>Frosted lettering</small></span></label>
+              <label><input type="radio" name="effect" value="north-pole-express"><span class="effect-card"><span class="effect-sample sample-express" aria-hidden="true">CH<span>OO</span></span><strong>North Pole Express</strong><small>A train of words</small></span></label>
+            </div>
+          </fieldset>
+          <p id="effect-capability-note" class="hint capability-note" hidden></p>
+        </section>
+      </section>
+
+      <section class="tuning" aria-labelledby="tuning-title">
+        <h2 id="tuning-title">Controls</h2>
+        <div class="tuning-nav" aria-label="Control groups">
+          <button type="button" data-panel-button="style" aria-controls="style-controls" aria-pressed="true">Effect</button>
+          <button type="button" data-panel-button="motion" aria-controls="motion-controls" aria-pressed="false">Text movement</button>
+          <button type="button" data-panel-button="display" aria-controls="display-controls" aria-pressed="false">Display</button>
+        </div>
+        <section class="control-group" data-group="style">
+          <div id="style-controls" class="control-content">
+            <p id="active-effect-heading" class="active-effect-heading" tabindex="-1">Marquee settings</p>
+            <div data-effect-panel="marquee" data-scroll-default="18">
+              <div id="marquee-color-mode-field" data-choice-label="Color style">
+                <select id="marquee-color-mode" data-setting="colorMode" aria-controls="marquee-color-field marquee-rainbow-field" hidden><option value="solid">Solid</option><option value="rainbow">Rainbow</option></select>
+              </div>
+              <label id="marquee-color-field" class="swatch">Text color<input data-setting="color" type="color" value="#aaff73"></label>
+              <div id="marquee-rainbow-field" class="range-control" hidden>
+                <div class="control-label"><label for="marquee-color-speed">Rainbow speed</label><output for="marquee-color-speed">24 cycles/min</output></div>
+                <input id="marquee-color-speed" data-setting="colorSpeed" data-unit=" cycles/min" type="range" min="0" max="60" value="24">
+              </div>
+            </div>
+
+            <div data-effect-panel="gradient" data-scroll-default="0" hidden>
+              <div data-choice-label="Gradient style">
+                <select id="gradient-direction" data-setting="direction" aria-controls="gradient-anchor-field gradient-pulse-field" aria-describedby="gradient-capability-note" hidden><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option><option value="color-pulse">Color Pulse</option></select>
+              </div>
+              <div id="gradient-anchor-field" data-choice-label="Gradient anchor">
+                <select id="gradient-anchor" data-setting="gradientAnchor" aria-describedby="gradient-capability-note" hidden>
+                  <option value="text">Follow text</option>
+                  <option value="display">Fixed to display</option>
+                </select>
+              </div>
+              <div class="pair">
+                <label class="swatch">Start color<input data-setting="start" type="color" value="#62e3ff"></label>
+                <label class="swatch">End color<input data-setting="end" type="color" value="#ed83ff"></label>
+              </div>
+              <div id="gradient-pulse-field" class="range-control" hidden>
+                <div class="control-label"><label for="gradient-pulse-ms">Color cycle time</label><output for="gradient-pulse-ms">2.5 s</output></div>
+                <input id="gradient-pulse-ms" data-setting="pulseMs" type="range" min="500" max="10000" step="250" value="2500">
+              </div>
+              <label class="toggle">Brightness breathing<input id="gradient-breathing" data-setting="pulse" type="checkbox" aria-controls="gradient-breath-controls"></label>
+              <div id="gradient-breath-controls" class="effect-detail" hidden>
+                <div class="range-control">
+                  <div class="control-label"><label for="breath-duration">Breath duration</label><output for="breath-duration">3.25 s</output></div>
+                  <input id="breath-duration" data-setting="breathMs" type="range" min="500" max="10000" step="250" value="3250">
+                </div>
+                <div class="range-control">
+                  <div class="control-label"><label for="breath-depth">Breath depth</label><output for="breath-depth">70%</output></div>
+                  <input id="breath-depth" data-setting="breathDepth" data-unit="%" type="range" min="0" max="100" step="1" value="70">
+                </div>
+              </div>
+              <label id="gradient-shimmer-field" class="toggle">Shimmer<input id="gradient-shimmer" data-setting="gradientShimmer" type="checkbox" aria-controls="gradient-shimmer-controls" aria-describedby="gradient-capability-note"></label>
+              <div id="gradient-shimmer-controls" class="range-control" hidden>
+                <div class="control-label"><label for="gradient-shimmer-strength">Shimmer strength</label><output for="gradient-shimmer-strength">15%</output></div>
+                <input id="gradient-shimmer-strength" data-setting="shimmerStrength" data-unit="%" type="range" min="5" max="25" step="1" value="15">
+              </div>
+              <p id="gradient-capability-note" class="hint capability-note" hidden></p>
+            </div>
+
+            <div data-effect-panel="typewriter" hidden>
+              <div id="typing-rhythm-field" data-choice-label="Typing rhythm">
+                <select id="typing-rhythm" data-setting="typingRhythm" hidden><option value="robotic">Robotic</option><option value="human">Human</option></select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="typing-speed">Typing speed</label><output for="typing-speed">6 letters/s</output></div>
+                <input id="typing-speed" data-setting="speed" data-unit=" letters/s" type="range" min="1" max="15" value="6">
+              </div>
+              <div data-choice-label="Cursor">
+                <select id="typing-cursor" data-setting="cursor" aria-controls="typing-cursor-color-field" hidden><option value="block">Block</option><option value="underline">Underline</option><option value="star">Asterisk</option><option value="hidden">Hidden</option></select>
+              </div>
+              <div class="pair typewriter-colors">
+                <label class="swatch">Text color<input data-setting="color" type="color" value="#ffb878"></label>
+                <label id="typing-cursor-color-field" class="swatch">Cursor color<input id="typing-cursor-color" data-setting="cursorColor" type="color" value="#ffb878"></label>
+              </div>
+              <div id="typing-exit-field" data-choice-label="Exit">
+                <select id="typing-exit" data-setting="typingExit" hidden><option value="restart">None</option><option value="backspace">Backspace</option></select>
+              </div>
+              <div id="typing-shift-field" data-choice-label="Long text shift">
+                <select id="typing-shift" data-setting="typingShift" aria-describedby="typing-shift-note" hidden><option value="snap">Snap</option><option value="smooth">Smooth</option></select>
+                <p id="typing-shift-note" class="hint" hidden></p>
+              </div>
+            </div>
+
+            <div data-effect-panel="rainbow-wave" data-scroll-default="18" hidden>
+              <div id="wave-anchor-field" data-choice-label="Wave anchor">
+                <select id="wave-anchor" data-setting="waveAnchor" hidden><option value="text">Follow text</option><option value="display">Fixed to display</option></select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="wave-speed">Wave speed</label><output for="wave-speed">24 cycles/min</output></div>
+                <input id="wave-speed" data-setting="waveSpeed" data-unit=" cycles/min" type="range" min="0" max="60" value="24">
+              </div>
+              <div id="wave-offset-field" class="range-control">
+                <div class="control-label"><label for="wave-offset">Shift colors</label><output for="wave-offset">0°</output></div>
+                <input id="wave-offset" data-setting="waveOffset" data-unit="°" type="range" min="0" max="360" step="5" value="0">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="wave-width">Wave width</label><output for="wave-width">32 px</output></div>
+                <input id="wave-width" data-setting="waveWidth" data-unit=" px" type="range" min="8" max="64" value="32">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="wave-saturation">Saturation</label><output for="wave-saturation">100%</output></div>
+                <input id="wave-saturation" data-setting="waveSaturation" data-unit="%" type="range" min="0" max="100" value="100">
+              </div>
+              <div data-choice-label="Color direction">
+                <select id="wave-direction" data-setting="waveDirection" hidden><option value="left">Left</option><option value="right">Right</option></select>
+              </div>
+            </div>
+
+            <div data-effect-panel="multi-color" data-scroll-default="18" hidden>
+              <div data-choice-label="Number of colors">
+                <select id="multi-color-count" data-setting="colorCount" aria-controls="multi-color-third multi-color-fourth multi-color-fifth" aria-describedby="multi-color-capability-note" hidden>
+                  <option value="2">Two</option>
+                  <option value="3" selected>Three</option>
+                  <option value="4">Four</option>
+                  <option value="5">Five</option>
+                </select>
+              </div>
+              <p id="multi-color-capability-note" class="hint capability-note" hidden></p>
+              <fieldset class="choices">
+                <legend>Palette</legend>
+                <p id="palette-reorder-help" class="hint">Drag a grip, or select a grip and then its destination. Arrow keys move the focused color.</p>
+                <div class="palette-swatches">
+                  <div class="palette-slot">
+                    <label class="palette-swatch"><input data-setting="color1" type="color" value="#ffcc73"><span>Color 1</span></label>
+                    <button class="palette-grip" type="button" data-palette-grip aria-label="Reorder color 1" aria-pressed="false" aria-describedby="palette-reorder-help"></button>
+                  </div>
+                  <div class="palette-slot">
+                    <label class="palette-swatch"><input data-setting="color2" type="color" value="#ff789f"><span>Color 2</span></label>
+                    <button class="palette-grip" type="button" data-palette-grip aria-label="Reorder color 2" aria-pressed="false" aria-describedby="palette-reorder-help"></button>
+                  </div>
+                  <div class="palette-slot" id="multi-color-third">
+                    <label class="palette-swatch"><input data-setting="color3" type="color" value="#70b7ff"><span>Color 3</span></label>
+                    <button class="palette-grip" type="button" data-palette-grip aria-label="Reorder color 3" aria-pressed="false" aria-describedby="palette-reorder-help"></button>
+                  </div>
+                  <div class="palette-slot" id="multi-color-fourth" hidden>
+                    <label class="palette-swatch"><input data-setting="color4" type="color" value="#b995ff"><span>Color 4</span></label>
+                    <button class="palette-grip" type="button" data-palette-grip aria-label="Reorder color 4" aria-pressed="false" aria-describedby="palette-reorder-help"></button>
+                  </div>
+                  <div class="palette-slot" id="multi-color-fifth" hidden>
+                    <label class="palette-swatch"><input data-setting="color5" type="color" value="#76e3bf"><span>Color 5</span></label>
+                    <button class="palette-grip" type="button" data-palette-grip aria-label="Reorder color 5" aria-pressed="false" aria-describedby="palette-reorder-help"></button>
+                  </div>
+                </div>
+              </fieldset>
+              <p id="palette-reorder-status" class="sr-only" role="status" aria-atomic="true"></p>
+              <span id="palette-drag-preview" aria-hidden="true" hidden></span>
+              <fieldset id="multi-color-presets" class="choices">
+                <legend>Presets</legend>
+                <div class="palette-presets-list">
+                  <button class="palette-preset" type="button" aria-pressed="false" data-colors="#ffcc73 #ff789f #70b7ff #b995ff #76e3bf">
+                    <span class="palette-preset-colors" aria-hidden="true">
+                      <span class="palette-preset-dot" data-preset-swatch></span>
+                      <span class="palette-preset-dot" data-preset-swatch></span>
+                      <span class="palette-preset-dot" data-preset-swatch></span>
+                      <span class="palette-preset-dot" data-preset-swatch hidden></span>
+                      <span class="palette-preset-dot" data-preset-swatch hidden></span>
+                    </span>
+                    Candy
+                  </button>
+                  <button class="palette-preset" type="button" aria-pressed="false" data-colors="#40e0c6 #72baff #ece8ff #7393ff #aef3f4">
+                    <span class="palette-preset-colors" aria-hidden="true">
+                      <span class="palette-preset-dot" data-preset-swatch></span>
+                      <span class="palette-preset-dot" data-preset-swatch></span>
+                      <span class="palette-preset-dot" data-preset-swatch></span>
+                      <span class="palette-preset-dot" data-preset-swatch hidden></span>
+                      <span class="palette-preset-dot" data-preset-swatch hidden></span>
+                    </span>
+                    Tide
+                  </button>
+                  <button class="palette-preset" type="button" aria-pressed="false" data-colors="#ff654d #ffb36b #ffe0a6 #fc924f #f7c060">
+                    <span class="palette-preset-colors" aria-hidden="true">
+                      <span class="palette-preset-dot" data-preset-swatch></span>
+                      <span class="palette-preset-dot" data-preset-swatch></span>
+                      <span class="palette-preset-dot" data-preset-swatch></span>
+                      <span class="palette-preset-dot" data-preset-swatch hidden></span>
+                      <span class="palette-preset-dot" data-preset-swatch hidden></span>
+                    </span>
+                    Ember
+                  </button>
+                </div>
+              </fieldset>
+              <div id="multi-color-saturation-field" data-choice-label="Saturation">
+                <select id="multi-color-saturation" data-setting="colorSaturation" hidden>
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high" selected>High</option>
+                </select>
+              </div>
+              <div data-choice-label="Apply colors">
+                <select id="multi-color-grouping" data-setting="colorGrouping" hidden><option value="letter">By letter</option><option value="word">By word</option></select>
+              </div>
+              <div data-choice-label="Color pattern">
+                <select id="multi-color-pattern" data-setting="colorPattern" hidden><option value="cycle">Cycle</option><option value="mirror">Mirror</option></select>
+              </div>
+            </div>
+
+            <div data-effect-panel="sine-wave" data-scroll-default="18" hidden>
+              <div data-choice-label="Wave shape">
+                <select id="sine-style" data-setting="sineStyle" aria-controls="sine-counter-fields" hidden>
+                  <option value="wave">Wave</option><option value="ripple">Elastic Ripple</option><option value="counter">Counter Wave</option>
+                </select>
+              </div>
+              <label id="sine-whole-letters-field" class="toggle compact-toggle">
+                <span>Move whole letters</span><input id="sine-whole-letters" data-setting="sineWholeLetters" type="checkbox">
+              </label>
+              <div class="range-control">
+                <div class="control-label"><label for="sine-depth">Wave depth</label><output for="sine-depth">1 px</output></div>
+                <input id="sine-depth" data-setting="sineDepth" data-unit=" px" type="range" min="0" max="2" value="1">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="sine-width">Wave width</label><output for="sine-width">32 px</output></div>
+                <input id="sine-width" data-setting="sineWidth" data-unit=" px" type="range" min="12" max="64" value="32">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="sine-speed">Wave speed</label><output for="sine-speed">24 cycles/min</output></div>
+                <input id="sine-speed" data-setting="sineSpeed" data-unit=" cycles/min" type="range" min="0" max="60" value="24">
+              </div>
+              <div data-choice-label="Wave direction">
+                <select id="sine-direction" data-setting="sineDirection" hidden><option value="left">Left</option><option value="right">Right</option></select>
+              </div>
+              <label class="swatch">Text color<input data-setting="color" type="color" value="#82dcff"></label>
+              <div id="sine-counter-fields" class="effect-detail" hidden>
+                <div class="range-control">
+                  <div class="control-label"><label for="counter-speed">Counter speed</label><output for="counter-speed">18 cycles/min</output></div>
+                  <input id="counter-speed" data-setting="counterSpeed" data-unit=" cycles/min" type="range" min="0" max="60" value="18">
+                </div>
+                <div class="range-control">
+                  <div class="control-label"><label for="counter-strength">Highlight strength</label><output for="counter-strength">50%</output></div>
+                  <input id="counter-strength" data-setting="counterStrength" data-unit="%" type="range" min="0" max="100" value="50">
+                </div>
+              </div>
+            </div>
+
+            <div data-effect-panel="cipher" data-scroll-default="0" hidden>
+              <div data-choice-label="Symbol set">
+                <select id="cipher-symbols" data-setting="cipherSymbols" aria-describedby="cipher-mode-note" hidden>
+                  <option value="symbols">Symbols</option><option value="hex">Hex</option><option value="digits">Digits</option>
+                </select>
+              </div>
+              <p id="cipher-mode-note" class="hint"></p>
+              <div id="cipher-timed-controls" class="cipher-timed-controls">
+                <div data-choice-label="Reveal order">
+                  <select id="cipher-order" data-setting="cipherOrder" aria-describedby="cipher-mode-note" hidden>
+                    <option value="forward">Forward</option><option value="reverse">Reverse</option><option value="outside-in">Outside in</option>
+                  </select>
+                </div>
+                <div class="range-control">
+                  <div class="control-label"><label for="cipher-decode">Decode time</label><output for="cipher-decode">2 s</output></div>
+                  <input id="cipher-decode" data-setting="decodeMs" type="range" min="750" max="6000" step="250" value="2000">
+                </div>
+                <div class="range-control">
+                  <div class="control-label"><label for="cipher-hold">Hold decoded text</label><output for="cipher-hold">2.5 s</output></div>
+                  <input id="cipher-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
+                </div>
+              </div>
+              <div id="cipher-gate-field" class="range-control" hidden>
+                <div class="control-label"><label for="cipher-reveal-point">Reveal point</label><output for="cipher-reveal-point">col 32</output></div>
+                <input id="cipher-reveal-point" data-setting="cipherGate" data-unit="" type="range" min="0" max="63" value="32" aria-describedby="cipher-mode-note" aria-valuetext="Column 32">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="cipher-scramble-rate">Scramble speed</label><output for="cipher-scramble-rate">6 changes/s</output></div>
+                <input id="cipher-scramble-rate" data-setting="scrambleRate" data-unit=" changes/s" type="range" min="2" max="10" value="6">
+              </div>
+              <div class="pair">
+                <label class="swatch">Decoded color<input data-setting="color" type="color" value="#bbffe4"></label>
+                <label class="swatch">Scrambled color<input data-setting="scrambleColor" type="color" value="#4d87a9"></label>
+              </div>
+              <label id="cipher-accent-field" class="toggle compact-toggle" hidden>
+                <span>Color lock</span><input id="cipher-accent" data-setting="cipherAccent" type="checkbox" aria-controls="cipher-lock-controls">
+              </label>
+              <div id="cipher-lock-controls" class="effect-detail" hidden>
+                <label class="swatch">Lock color<input id="cipher-lock-color" data-setting="cipherLockColor" type="color" value="#bc85ff"></label>
+                <div class="range-control">
+                  <div class="control-label"><label for="cipher-lock-ms">Fade time</label><output for="cipher-lock-ms">220 ms</output></div>
+                  <input id="cipher-lock-ms" data-setting="cipherLockMs" data-unit=" ms" type="range" min="100" max="1000" step="10" value="220">
+                </div>
+              </div>
+            </div>
+
+            <div data-effect-panel="drop-bounce" hidden>
+              <div data-choice-label="Landing">
+                <select id="drop-landing" data-setting="dropLanding" hidden><option value="soft">Soft bounce</option><option value="firm">Firm landing</option></select>
+              </div>
+              <div data-choice-label="Arrival order">
+                <select id="drop-order" data-setting="dropOrder" aria-controls="drop-spread-field" hidden><option value="left">Left first</option><option value="right">Right first</option><option value="together">Together</option></select>
+              </div>
+              <div id="drop-spread-field" data-choice-label="Arrival spread">
+                <select id="drop-spread" data-setting="dropSpread" hidden>
+                  <option value="tight">Tight</option>
+                  <option value="standard" selected>Standard</option>
+                  <option value="wide">Wide</option>
+                </select>
+              </div>
+              <label class="swatch">Text color<input data-setting="color" type="color" value="#a7e8ff"></label>
+              <div class="range-control">
+                <div class="control-label"><label for="drop-enter">Drop time</label><output for="drop-enter">1.25 s</output></div>
+                <input id="drop-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="drop-hold">Hold time</label><output for="drop-hold">2.5 s</output></div>
+                <input id="drop-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
+              </div>
+              <div data-choice-label="Exit">
+                <select id="drop-exit-style" data-setting="animatedExit" aria-controls="drop-exit-field" aria-describedby="drop-capability-note" hidden>
+                  <option value="false">None</option><option value="true" selected>Drop together</option>
+                  <option value="left" data-reveal-style>Left to right</option><option value="right" data-reveal-style>Right to left</option>
+                </select>
+              </div>
+              <div id="drop-exit-field" class="range-control">
+                <div class="control-label"><label for="drop-exit">Exit time</label><output for="drop-exit">1.25 s</output></div>
+                <input id="drop-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+              <p id="drop-capability-note" class="hint capability-note" hidden></p>
+            </div>
+
+            <div data-effect-panel="curtain" hidden>
+              <div data-choice-label="Join from">
+                <select id="curtain-axis" data-setting="curtainAxis" hidden><option value="sides">Left and right</option><option value="top-bottom">Top and bottom</option></select>
+              </div>
+              <label class="swatch">Text color<input data-setting="color" type="color" value="#f5bfdf"></label>
+              <label class="toggle compact-toggle"><span>Seam glow</span><input data-setting="seamGlow" type="checkbox"></label>
+              <div class="range-control">
+                <div class="control-label"><label for="curtain-enter">Slide time</label><output for="curtain-enter">1.25 s</output></div>
+                <input id="curtain-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="curtain-hold">Hold time</label><output for="curtain-hold">2.5 s</output></div>
+                <input id="curtain-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
+              </div>
+              <div data-choice-label="Exit">
+                <select id="curtain-exit-style" data-setting="animatedExit" aria-controls="curtain-exit-field" hidden>
+                  <option value="false">None</option><option value="true" selected>Slide apart</option>
+                </select>
+              </div>
+              <div id="curtain-exit-field" class="range-control">
+                <div class="control-label"><label for="curtain-exit">Exit time</label><output for="curtain-exit">1.25 s</output></div>
+                <input id="curtain-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+            </div>
+
+            <div data-effect-panel="zipper" hidden>
+              <div data-choice-label="Pattern">
+                <select id="zipper-pattern" data-setting="zipperPattern" hidden>
+                  <option value="rows" selected>Interleaved rows</option>
+                  <option value="checkerboard">Checkerboard</option>
+                </select>
+              </div>
+              <div data-choice-label="Reveal direction">
+                <select id="zipper-direction" data-setting="zipperDirection" hidden>
+                  <option value="inward" selected>Inward</option>
+                  <option value="outward">Outward</option>
+                </select>
+              </div>
+              <label class="swatch">Text color<input data-setting="color" type="color" value="#96edc9"></label>
+              <div class="range-control">
+                <div class="control-label"><label for="zipper-enter">Reveal time</label><output for="zipper-enter">1.25 s</output></div>
+                <input id="zipper-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="zipper-hold">Hold time</label><output for="zipper-hold">2.5 s</output></div>
+                <input id="zipper-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
+              </div>
+              <div data-choice-label="Exit">
+                <select id="zipper-exit-style" data-setting="animatedExit" aria-controls="zipper-exit-field" hidden>
+                  <option value="false">None</option><option value="true" selected>Unzip</option>
+                </select>
+              </div>
+              <div id="zipper-exit-field" class="range-control">
+                <div class="control-label"><label for="zipper-exit">Exit time</label><output for="zipper-exit">1.25 s</output></div>
+                <input id="zipper-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+            </div>
+
+            <div data-effect-panel="radar" hidden>
+              <div class="pair">
+                <label class="swatch">Text color<input id="radar-color" data-setting="color" type="color" value="#e8fff5"></label>
+                <label class="swatch">Beam color<input id="radar-beam-color" data-setting="radarBeamColor" type="color" value="#50e7bf"></label>
+              </div>
+              <div id="radar-look-field" data-choice-label="Radar style">
+                <select id="radar-look" data-setting="radarLook" aria-describedby="radar-capability-note" hidden><option value="full">Full beam</option><option value="classic" data-reveal-style>Classic</option></select>
+              </div>
+              <div data-choice-label="Sweep direction">
+                <select id="radar-direction" data-setting="radarDirection" hidden>
+                  <option value="right" selected>Left to right</option>
+                  <option value="left">Right to left</option>
+                  <option value="alternate">Alternate</option>
+                </select>
+              </div>
+              <div data-choice-label="Beam style">
+                <select id="radar-trail" data-setting="radarTrail" hidden>
+                  <option value="sharp">Sharp</option>
+                  <option value="afterglow" selected>Afterglow</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="radar-enter">Sweep time</label><output for="radar-enter">1.25 s</output></div>
+                <input id="radar-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="radar-hold">Hold time</label><output for="radar-hold">2.5 s</output></div>
+                <input id="radar-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
+              </div>
+              <div data-choice-label="Exit">
+                <select id="radar-exit-style" data-setting="animatedExit" aria-controls="radar-exit-field" hidden>
+                  <option value="false">None</option><option value="true" selected>Return sweep</option>
+                </select>
+              </div>
+              <div id="radar-exit-field" class="range-control">
+                <div class="control-label"><label for="radar-exit">Exit time</label><output for="radar-exit">1.25 s</output></div>
+                <input id="radar-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+              <p id="radar-capability-note" class="hint capability-note" hidden></p>
+            </div>
+
+            <div data-effect-panel="matrix-rain" hidden>
+              <div class="pair">
+                <label class="swatch">Text color<input id="rain-color" data-setting="color" type="color" value="#c1ffd0"></label>
+                <label class="swatch">Trail color<input id="rain-trail-color" data-setting="rainColor" type="color" value="#4bd173"></label>
+              </div>
+              <div data-choice-label="Rain density">
+                <select id="rain-density" data-setting="rainDensity" hidden>
+                  <option value="low">Low</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="high">High</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="rain-enter">Reveal time</label><output for="rain-enter">1.5 s</output></div>
+                <input id="rain-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1500">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="rain-hold">Hold time</label><output for="rain-hold">2.5 s</output></div>
+                <input id="rain-hold" data-setting="holdMs" type="range" min="500" max="10000" step="250" value="2500">
+              </div>
+              <div data-choice-label="Exit">
+                <select id="rain-exit-mode" data-setting="rainExit" aria-controls="rain-exit-field" aria-describedby="rain-capability-note" hidden>
+                  <option value="off">None</option>
+                  <option value="dissolve" selected>Dissolve</option>
+                  <option value="wash-out">Wash out</option>
+                  <option value="rain-down" data-reveal-style>Rain down</option>
+                </select>
+              </div>
+              <div id="rain-exit-field" class="range-control">
+                <div class="control-label"><label for="rain-exit">Exit time</label><output for="rain-exit">1.25 s</output></div>
+                <input id="rain-exit" data-setting="exitMs" type="range" min="500" max="3000" step="250" value="1250">
+              </div>
+              <p id="rain-capability-note" class="hint capability-note" hidden></p>
+            </div>
+
+            <div data-effect-panel="liquid-fill" data-scroll-default="0" hidden>
+              <div data-choice-label="Fill style">
+                <select id="liquid-fill-style" data-setting="fillStyle" aria-describedby="liquid-fill-style-note" hidden>
+                  <option value="level" selected>Level</option>
+                  <option value="swish">Swish</option>
+                </select>
+              </div>
+              <p id="liquid-fill-style-note" class="hint capability-note" hidden>Swish is available in preview. Update the banner firmware to run it on the display.</p>
+              <div class="pair">
+                <label class="swatch">Base color<input id="liquid-base-color" data-setting="color" type="color" value="#557b9d"></label>
+                <label class="swatch">Fill color<input id="liquid-fill-color" data-setting="fillColor" type="color" value="#2fe8d0"></label>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="liquid-fill-ms">Fill time</label><output for="liquid-fill-ms">2 s</output></div>
+                <input id="liquid-fill-ms" data-setting="fillMs" type="range" min="500" max="8000" step="250" value="2000">
+              </div>
+              <div data-choice-label="After fill">
+                <select id="liquid-fill-end" data-setting="fillEnd" aria-controls="liquid-drain-controls" hidden>
+                  <option value="drain" selected>Drain and repeat</option>
+                  <option value="hold">Hold full</option>
+                </select>
+              </div>
+              <div id="liquid-drain-controls" class="effect-detail">
+                <div class="range-control">
+                  <div class="control-label"><label for="liquid-hold-ms">Full hold</label><output for="liquid-hold-ms">2 s</output></div>
+                  <input id="liquid-hold-ms" data-setting="fillHoldMs" type="range" min="500" max="10000" step="250" value="2000">
+                </div>
+                <div class="range-control">
+                  <div class="control-label"><label for="liquid-drain-ms">Drain time</label><output for="liquid-drain-ms">1.25 s</output></div>
+                  <input id="liquid-drain-ms" data-setting="drainMs" type="range" min="500" max="8000" step="250" value="1250">
+                </div>
+              </div>
+            </div>
+            <div data-effect-panel="snowfall" data-scroll-default="0" hidden>
+              <label class="swatch">Text color<input type="color" data-setting="color" value="#86dfff"></label>
+              <div data-choice-label="Flake density">
+                <select id="snow-density" data-setting="snowDensity" hidden><option value="low">Light</option><option value="medium" selected>Medium</option><option value="high">Heavy</option></select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="snow-speed">Fall speed</label><output for="snow-speed">3 px/s</output></div>
+                <input id="snow-speed" type="range" min="1" max="8" value="3" data-setting="snowSpeed" data-unit=" px/s">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="snow-light">Flake brightness</label><output for="snow-light">50%</output></div>
+                <input id="snow-light" type="range" min="20" max="70" value="50" data-setting="snowLight" data-unit="%">
+              </div>
+            </div>
+            <div data-effect-panel="icon-parade" data-scroll-default="18" hidden>
+              <div class="pair">
+                <label class="swatch">Text color<input type="color" data-setting="color" value="#ffeaab"></label>
+                <label class="swatch">Icon color<input type="color" data-setting="iconColor" value="#ff778f"></label>
+              </div>
+              <div data-choice-label="Icon">
+                <select id="parade-icon" data-setting="paradeIcon" hidden><option value="heart">Heart</option><option value="arrow">Arrow</option><option value="snowflake">Snowflake</option><option value="rotate">Rotate</option></select>
+              </div>
+            </div>
+            <div data-effect-panel="candy-cane" data-scroll-default="0" hidden>
+              <div class="cane-palette" data-choice-label="Palette">
+                <select id="cane-palette" data-setting="canePalette" hidden>
+                  <option value="classic" data-swatch="#f33245,#fff2e5" selected>Classic</option>
+                  <option value="peppermint" data-swatch="#f33245,#fff2e5,#34c98b">Peppermint</option>
+                  <option value="frost-blue" data-swatch="#3698ea,#e6f7ff">Frost Blue</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="cane-width">Stripe width</label><output for="cane-width">2 px</output></div>
+                <input id="cane-width" type="range" min="1" max="6" step="1" value="2" data-setting="caneWidth" data-unit=" px">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="cane-speed">Stripe speed</label><output for="cane-speed">4 px/s</output></div>
+                <input id="cane-speed" type="range" min="0" max="12" step="1" value="4" data-setting="caneSpeed" data-unit=" px/s" data-zero-label="Still" aria-describedby="cane-speed-hint">
+                <p id="cane-speed-hint" class="hint">Use Text movement to scroll the message.</p>
+              </div>
+            </div>
+            <div data-effect-panel="tree-lights" data-scroll-default="0" hidden>
+              <div class="tree-palette" data-choice-label="Bulb palette">
+                <select id="tree-palette" data-setting="treePalette" hidden>
+                  <option value="multicolor" data-swatch="#ff3e53,#53f351,#4285ff,#ffe62e,#ff8a26,#bf54ff" data-legacy-swatch="#ff5757,#ffd166,#6cc8ff,#ff81cc" selected>Multicolor</option>
+                  <option value="warm-white" data-swatch="#ffd491">Warm white</option>
+                  <option value="frost" data-swatch="#80caff,#e8faff">Frost</option>
+                </select>
+              </div>
+              <div data-choice-label="Bulb density">
+                <select id="tree-density" data-setting="treeDensity" hidden>
+                  <option value="sparse">Sparse</option>
+                  <option value="balanced" selected>Balanced</option>
+                  <option value="full">Full</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="tree-speed">Twinkle speed</label><output for="tree-speed">Gentle · 100%</output></div>
+                <input id="tree-speed" type="range" min="0" max="200" step="10" value="100" data-setting="treeSpeed" data-unit="%" data-zero-label="Still">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="tree-glow">Bulb glow</label><output for="tree-glow">75%</output></div>
+                <input id="tree-glow" type="range" min="0" max="100" step="5" value="75" data-setting="treeGlow" data-unit="%" data-zero-label="Off">
+              </div>
+            </div>
+            <div data-effect-panel="gingerbread-icing" data-scroll-default="0" hidden>
+              <div class="ginger-palette" data-choice-label="Icing palette">
+                <select id="ginger-palette" data-setting="gingerPalette" hidden>
+                  <option value="vanilla" data-swatch="#fff2db,#d17a31" selected>Vanilla</option>
+                  <option value="mint" data-swatch="#a9ffd5,#d17a31">Mint</option>
+                  <option value="berry" data-swatch="#ff96c3,#d17a31">Berry</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="ginger-speed">Icing speed</label><output for="ginger-speed">12 cycles/min</output></div>
+                <input id="ginger-speed" type="range" min="0" max="30" step="1" value="12" data-setting="gingerSpeed" data-unit=" cycles/min" data-zero-label="Still">
+              </div>
+              <label class="toggle">Candy sprinkles<input id="ginger-sprinkles" data-setting="gingerSprinkles" type="checkbox"></label>
+            </div>
+            <div data-effect-panel="north-pole-express" data-scroll-default="12" hidden>
+              <div class="express-palette" data-choice-label="Carriage palette">
+                <select id="express-palette" data-setting="expressPalette" hidden>
+                  <option value="classic" data-swatch="#ff3e53,#53f351,#ffe62e" selected>Classic</option>
+                  <option value="frost" data-swatch="#4285ff,#7fe8ff,#e8faff">Frost</option>
+                  <option value="candy" data-swatch="#ff4672,#ff96c3,#fff2db">Candy</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="express-gap">Car spacing</label><output for="express-gap">2 px</output></div>
+                <input id="express-gap" type="range" min="1" max="4" step="1" value="2" data-setting="expressGap" data-unit=" px">
+              </div>
+              <label class="toggle">Steam<input id="express-steam" data-setting="expressSteam" type="checkbox"></label>
+            </div>
+          </div>
+        </section>
+
+        <section class="control-group" data-group="motion" hidden>
+          <div id="motion-controls" class="control-content">
+            <p id="motion-static-note" class="hint" hidden></p>
+            <div id="scroll-options" class="range-control">
+              <div class="control-label"><label for="scroll-speed">Scroll speed</label><output id="scroll-speed-value" for="scroll-speed">18 px/s</output></div>
+              <input id="scroll-speed" type="range" min="0" max="50" value="18" aria-describedby="scroll-state-hint">
+            </div>
+            <p id="scroll-state-hint" class="hint" hidden></p>
+            <div id="scroll-direction-field" data-choice-label="Scroll direction">
+              <select id="scroll-direction" aria-controls="repeat-options turn-pause-field" hidden><option value="left">Left</option><option value="right">Right</option><option value="bounce">Bounce</option></select>
+            </div>
+            <div id="repeat-options" data-choice-label="Repeat">
+              <select id="repeat-mode" aria-controls="repeat-pause-field" hidden><option value="continuous">Continuous</option><option value="pause">With pause</option></select>
+            </div>
+            <div id="repeat-pause-field" class="range-control" hidden>
+              <div class="control-label"><label for="repeat-pause">Pause between passes</label><output id="repeat-pause-value" for="repeat-pause">1.5 s</output></div>
+              <input id="repeat-pause" type="range" min="250" max="12000" step="250" value="1500">
+            </div>
+            <div id="turn-pause-field" class="range-control" hidden>
+              <div class="control-label"><label for="turn-pause">Pause at turn</label><output id="turn-pause-value" for="turn-pause">0 s</output></div>
+              <input id="turn-pause" type="range" min="0" max="3000" step="250" value="0">
+            </div>
+            <div id="alignment-field" data-choice-label="Text alignment" hidden>
+              <select id="alignment" aria-describedby="motion-static-note clip-note" hidden><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option></select>
+            </div>
+            <div id="long-text-field" data-choice-label="Long text" hidden>
+              <select id="long-text" aria-controls="page-hold-field" aria-describedby="page-hold-note clip-note" hidden><option value="clip">Crop</option><option value="pages">Show in pages</option></select>
+            </div>
+            <div id="page-hold-field" class="range-control" hidden>
+              <div class="control-label"><label for="page-hold">Time per page</label><output id="page-hold-value" for="page-hold">3 s</output></div>
+              <input id="page-hold" type="range" min="1000" max="10000" step="250" value="3000">
+            </div>
+            <p id="page-hold-note" class="hint" hidden>Each page uses the effect’s hold time.</p>
+            <p id="clip-note" class="hint" hidden>Text outside the display is cropped.</p>
+          </div>
+        </section>
+
+        <section class="control-group" data-group="display" hidden>
+          <div id="display-controls" class="control-content display-settings">
+            <div class="range-control">
+              <div class="control-label"><label for="brightness">Brightness</label><output id="brightness-value" for="brightness">78%</output></div>
+              <input id="brightness" type="range" min="0" max="100" value="78">
+            </div>
+            <div class="display-toggles display-options">
+              <label class="toggle compact-toggle"><span>Power</span><input id="enabled" type="checkbox" aria-label="Display power" checked></label>
+              <label id="all-caps-option" class="toggle compact-toggle"><span id="display-caps-label">Caps: On</span><input id="all-caps" type="checkbox" aria-label="All caps" checked></label>
+            </div>
+          </div>
+        </section>
+      </section>
+
+    </form>
+  </main>
+  <dialog id="saved-looks-dialog" class="settings-dialog" aria-labelledby="saved-looks-title">
+    <header class="settings-header">
+      <h2 id="saved-looks-title">Saved looks</h2>
+      <button id="saved-looks-close" class="ghost" type="button" autofocus>Close</button>
+    </header>
+    <section class="settings-section saved-looks-body">
+      <div class="saved-looks-location">
+        <p id="saved-looks-source" class="hint"></p>
+        <button id="saved-looks-location" class="ghost" type="button" aria-describedby="saved-looks-location-hint" hidden>Browser looks</button>
+      </div>
+      <p id="saved-looks-location-hint" class="hint"></p>
+      <p id="saved-looks-status" class="hint" role="status"></p>
+      <button id="saved-looks-refresh" class="ghost" type="button" hidden>Refresh saved looks</button>
+      <ol id="saved-looks-list" class="saved-looks-list"></ol>
+      <button id="saved-looks-add" class="ghost" type="button" hidden>Add a look</button>
+      <p id="saved-looks-limit-note" class="hint" hidden>All 10 slots used — manage or delete a look to free one.</p>
+      <form id="saved-looks-form" class="saved-looks-form" hidden>
+        <p id="saved-looks-form-title"></p>
+        <label id="saved-looks-name-field" class="field" for="saved-looks-name">Look name
+          <input id="saved-looks-name" type="text" maxlength="32" autocomplete="off" aria-describedby="saved-looks-form-status">
+        </label>
+        <div class="saved-looks-actions">
+          <button id="saved-looks-confirm" class="ghost" type="submit">Save look</button>
+          <button id="saved-looks-delete" class="ghost" type="button" hidden>Delete…</button>
+          <button id="saved-looks-cancel" class="ghost" type="button">Cancel</button>
+        </div>
+        <p id="saved-looks-form-status" class="hint" role="status"></p>
+      </form>
+    </section>
+  </dialog>
+  <dialog id="offline-dialog" class="settings-dialog offline-dialog" aria-labelledby="offline-title">
+    <header class="settings-header">
+      <h2 id="offline-title">Connect directly</h2>
+      <button id="offline-close" class="ghost" type="button" autofocus>Close</button>
+    </header>
+    <section class="settings-section" aria-labelledby="offline-hotspot-title">
+      <h3 id="offline-hotspot-title">Use the banner’s hotspot</h3>
+      <p id="offline-hotspot-status" class="hint" role="status"></p>
+      <ol class="offline-steps">
+        <li>Open your phone’s Wi‑Fi settings and join <strong id="offline-network-name">Banner-Setup</strong> with your setup card password. If warned “No internet”, stay connected.</li>
+        <li>Return here to open the controls or set up Wi-Fi.</li>
+      </ol>
+      <div class="offline-links">
+        <a id="offline-direct-link" class="ghost" href="http://192.168.77.1/" target="_blank" rel="noopener">Open hotspot controls</a>
+        <a id="offline-setup-link" class="ghost" href="http://192.168.77.1/setup" target="_blank" rel="noopener">Set up Wi-Fi</a>
+      </div>
+      <details class="offline-troubleshoot">
+        <summary>Hotspot not listed?</summary>
+        <p class="hint">Wait 20 seconds after power-on, or hold BOOT on the banner for 3 seconds to open setup Wi‑Fi.</p>
+      </details>
+    </section>
+  </dialog>
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title" data-setup-priority="true">
+    <header class="settings-header">
+      <h2 id="settings-title">Settings</h2>
+      <button id="settings-close" class="ghost" type="button" autofocus>Close</button>
+    </header>
+
+    <div class="settings-body">
+      <section id="connection-bar" class="settings-section connection-bar settings-connection" aria-labelledby="connection-title" data-state="sim" data-settings-section="connection">
+        <h3 id="connection-title" tabindex="-1">Banner connection</h3>
+        <div id="first-connection" class="device-form" hidden>
+          <p id="first-connection-error" class="error" role="status" hidden></p>
+          <div id="connect-setup-step" class="connect-step">
+            <h4>To set up the banner, join <strong id="connect-hotspot-name">Banner-Setup</strong></h4>
+            <p class="hint">Open Wi-Fi settings on this phone. Select the banner’s setup network, then return here.</p>
+            <a id="first-setup-link" class="ghost primary-action" href="http://192.168.77.1/setup" target="_blank" rel="noopener">Open Wi-Fi setup</a>
+            <details id="missing-hotspot-help" class="missing-hotspot-help">
+              <summary>Hotspot missing or phone says no internet?</summary>
+              <p class="hint">Stay connected if your phone says there’s no internet. Use the password on your setup card. If the network is missing, power on the banner and wait up to 20 seconds. You can also hold BOOT for 3 seconds while the banner is running.</p>
+            </details>
+            <button id="connect-path-home" class="ghost" type="button">Banner already on home Wi-Fi?</button>
+          </div>
+          <div id="connect-home-step" class="connect-step" hidden>
+            <p id="connect-home-copy" class="hint">On home Wi-Fi, open the local editor. Choose Settings → Pair the installed app → Open web app once.</p>
+            <a id="first-local-editor" class="ghost settings-link primary-action" target="_blank" rel="noopener" hidden>Open local editor</a>
+            <a id="first-local-hostname" class="ghost settings-link" target="_blank" rel="noopener" hidden>Try the banner’s network name</a>
+            <button id="connect-path-setup" class="ghost" type="button">Set up a banner</button>
+          </div>
+        </div>
+        <div id="connection-summary" class="connection-summary">
+          <div class="connection-meta">
+            <div class="connection-badges">
+              <span id="mode" class="mode">Simulator</span>
+              <span id="connection-source" class="connection-source">Browser only</span>
+            </div>
+            <p id="status" class="status" role="status" data-state="sim">Simulation only — no banner connected</p>
+          </div>
+          <div class="connection-actions">
+            <button id="retry" class="ghost" type="button" hidden>Apply draft</button>
+            <button id="settings-use-banner" class="ghost" type="button" hidden>Use banner settings</button>
+            <button id="reconnect" class="ghost" type="button" hidden>Reconnect</button>
+            <button id="cancel-handoff" class="ghost" type="button" hidden>Keep saved banner</button>
+            <button id="settings-install-app" class="ghost" type="button" hidden>Install on this phone</button>
+          </div>
+        </div>
+
+        <div id="permission-help" class="device-form permission-help" hidden>
+          <p class="hint">Local network access is blocked. Tap Chrome’s address bar site settings → Permissions → allow Local network access, then tap Reconnect.</p>
+        </div>
+        <div id="settings-direct-action" class="offline-action">
+          <a id="offline-lan-link" class="ghost" target="_blank" rel="noopener" hidden>Open local editor on home Wi-Fi</a>
+          <a id="offline-lan-hostname-link" class="ghost" target="_blank" rel="noopener" hidden>Try the banner’s network name</a>
+          <button id="offline-mode" class="ghost" type="button" aria-haspopup="dialog" aria-controls="offline-dialog" hidden>Use banner hotspot</button>
+        </div>
+
+        <details id="device-panel" class="device-panel" hidden>
+          <summary>Connect banner</summary>
+          <form id="device-form" class="device-form">
+            <p class="hint">For manual pairing, use the address and pairing code from the local editor.</p>
+            <div class="fields device-fields">
+              <label class="field">Banner address<input id="device-address" type="text" inputmode="url" autocomplete="off" spellcheck="false" required></label>
+              <label class="field">Pairing code<input id="device-key" type="password" maxlength="16" autocomplete="off" required></label>
+            </div>
+            <button id="connect-device" class="ghost" type="submit">Connect</button>
+          </form>
+          <div id="local-pairing" class="device-form" hidden>
+            <button id="local-app-link" class="ghost" type="button">Open web app</button>
+            <details class="pairing-manual">
+              <summary>Pair with a code</summary>
+              <div class="device-form">
+                <button id="show-pairing" class="ghost" type="button">Show pairing code</button>
+                <label id="pairing-field" class="field" hidden>Pairing code<input id="pairing-code" type="text" readonly></label>
+              </div>
+            </details>
+          </div>
+          <div id="device-session" class="device-form" hidden>
+            <button id="disconnect-device" class="ghost" type="button">Forget banner</button>
+          </div>
+          <p id="device-feedback" class="hint device-feedback" role="status"></p>
+        </details>
+      </section>
+
+      <section id="settings-wifi" class="settings-section settings-wifi" aria-labelledby="setup-section-title" data-settings-section="wifi">
+        <h3 id="setup-section-title">Wi-Fi setup</h3>
+        <p class="hint">Open setup after joining the banner’s <strong>Banner-Setup</strong> hotspot. The hotspot starts if the banner can’t join home Wi-Fi.</p>
+        <button id="wifi-recovery" class="ghost" type="button" hidden>Change Wi-Fi</button>
+        <a id="setup-launch" class="ghost settings-link" href="http://192.168.77.1/setup" target="_blank" rel="noopener">Open Wi-Fi setup</a>
+        <button id="wifi-forget" class="ghost" type="button" aria-controls="wifi-forget-confirmation" aria-expanded="false" hidden>Forget home Wi-Fi</button>
+        <div id="wifi-forget-confirmation" class="wifi-forget-confirmation" hidden>
+          <p class="hint" id="wifi-forget-description">The banner will remove its saved network and restart into setup. Your display settings and setup password will stay saved.</p>
+          <button id="wifi-forget-cancel" class="ghost" type="button">Cancel</button>
+          <button id="wifi-forget-confirm" class="ghost" type="button" aria-describedby="wifi-forget-description">Forget Wi-Fi and restart</button>
+        </div>
+        <p id="wifi-recovery-feedback" class="hint" role="status"></p>
+      </section>
+
+      <section class="settings-section settings-appearance" aria-labelledby="appearance-title" data-settings-section="appearance">
+        <h3 id="appearance-title">Appearance</h3>
+        <div class="fields appearance-fields">
+          <div data-choice-label="Layout">
+            <select id="layout-theme" hidden>
+              <option value="workbench" selected>Workbench</option>
+              <option value="compact">Compact</option>
+              <option value="focus">Focus</option>
+              <option value="console">Console</option>
+            </select>
+          </div>
+          <p id="layout-description" class="hint"></p>
+          <div data-choice-label="Color scheme">
+            <select id="color-scheme" hidden>
+              <option value="forest" data-swatch="#0e120f,#aeef87">Forest</option>
+              <option value="midnight" data-swatch="#11151e,#c0b0ff" selected>Midnight</option>
+              <option value="amber" data-swatch="#17110f,#ffbd82">Amber</option>
+              <option value="light" data-swatch="#f5f6f2,#176744">Light</option>
+            </select>
+          </div>
+          <p class="hint">Layout and color scheme save per site address — the hosted app and direct banner page remember them separately.</p>
+        </div>
+      </section>
+
+      <details id="simulation" class="simulation settings-section settings-simulation" data-settings-section="simulation">
+        <summary>Test connection behavior</summary>
+        <div class="simulation-body"><p class="hint">Disconnect and make an edit to see how the app keeps your draft.</p><button id="connection" class="ghost" type="button">Simulate disconnect</button></div>
+      </details>
+    </div>
+  </dialog>
+</body>
+</html>

@@ -605,10 +605,12 @@ input { accent-color: var(--accent); }
 }
 .cane-palette .choice-options label,
 .tree-palette .choice-options label,
-.ginger-palette .choice-options label { flex: 1 0 auto; }
+.ginger-palette .choice-options label,
+.express-palette .choice-options label { flex: 1 0 auto; }
 .cane-palette .choice-options label > span,
 .tree-palette .choice-options label > span,
-.ginger-palette .choice-options label > span { width: 100%; flex-direction: column; gap: .18rem; padding-inline: .5rem; }
+.ginger-palette .choice-options label > span,
+.express-palette .choice-options label > span { width: 100%; flex-direction: column; gap: .18rem; padding-inline: .5rem; }
 
 .range-control { min-width: 0; }
 .range-control input {
@@ -919,6 +921,8 @@ input { accent-color: var(--accent); }
 .sample-tree-lights span:nth-child(3) { color: #4285ff; }
 .sample-gingerbread-icing { color: #f5b873; }
 .sample-gingerbread-icing span { color: #fff2db; }
+.sample-express { color: #a5fba2; }
+.sample-express span { color: #ffd977; }
 
 .mode, .connection-source, output { font: 500 .82rem var(--mono); color: var(--muted); }
 .mode, output { white-space: nowrap; }

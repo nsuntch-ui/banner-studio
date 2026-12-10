@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=7d5ab245b4a7">
+  <link rel="stylesheet" href="styles.css?v=59a3651fb1c8">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=c1dce6bd78c8"></script>
-  <script defer src="editor.js?v=9a89617f77da"></script>
+  <script defer src="device.js?v=87faf3495cb4"></script>
+  <script defer src="editor.js?v=8f3f06ef8fe4"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -203,6 +203,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <label><input type="radio" name="effect" value="candy-cane"><span class="effect-card"><span class="effect-sample sample-candy-cane" aria-hidden="true"><span>C</span><span>A</span><span>N</span><span>D</span><span>Y</span></span><strong>Candy Cane</strong><small>Diagonal stripes</small></span></label>
               <label><input type="radio" name="effect" value="tree-lights"><span class="effect-card"><span class="effect-sample sample-tree-lights" aria-hidden="true">TR<span>E</span><span>E</span><span>S</span></span><strong>Tree Lights</strong><small>Twinkling bulbs</small></span></label>
               <label><input type="radio" name="effect" value="gingerbread-icing"><span class="effect-card"><span class="effect-sample sample-gingerbread-icing" aria-hidden="true"><span>IC</span>ING</span><strong>Gingerbread Icing</strong><small>Frosted lettering</small></span></label>
+              <label><input type="radio" name="effect" value="north-pole-express"><span class="effect-card"><span class="effect-sample sample-express" aria-hidden="true">CH<span>OO</span></span><strong>North Pole Express</strong><small>A train of words</small></span></label>
             </div>
           </fieldset>
           <p id="effect-capability-note" class="hint capability-note" hidden></p>
@@ -768,6 +769,20 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <input id="ginger-speed" type="range" min="0" max="30" step="1" value="12" data-setting="gingerSpeed" data-unit=" cycles/min" data-zero-label="Still">
               </div>
               <label class="toggle">Candy sprinkles<input id="ginger-sprinkles" data-setting="gingerSprinkles" type="checkbox"></label>
+            </div>
+            <div data-effect-panel="north-pole-express" data-scroll-default="12" hidden>
+              <div class="express-palette" data-choice-label="Carriage palette">
+                <select id="express-palette" data-setting="expressPalette" hidden>
+                  <option value="classic" data-swatch="#ff3e53,#53f351,#ffe62e" selected>Classic</option>
+                  <option value="frost" data-swatch="#4285ff,#7fe8ff,#e8faff">Frost</option>
+                  <option value="candy" data-swatch="#ff4672,#ff96c3,#fff2db">Candy</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="express-gap">Car spacing</label><output for="express-gap">2 px</output></div>
+                <input id="express-gap" type="range" min="1" max="4" step="1" value="2" data-setting="expressGap" data-unit=" px">
+              </div>
+              <label class="toggle">Steam<input id="express-steam" data-setting="expressSteam" type="checkbox"></label>
             </div>
           </div>
         </section>

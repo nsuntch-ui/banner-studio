@@ -182,10 +182,11 @@ const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, wave
   zipperPattern: "rows", zipperDirection: "inward", gradientAnchor: "text", gradientShimmer: false, shimmerStrength: 15,
   canePalette: "classic", caneWidth: 2, caneSpeed: 4,
   treePalette: "multicolor", treeDensity: "balanced", treeSpeed: 100, treeGlow: 75,
-  gingerPalette: "vanilla", gingerSpeed: 12, gingerSprinkles: false };
+  gingerPalette: "vanilla", gingerSpeed: 12, gingerSprinkles: false,
+  expressPalette: "classic", expressGap: 2, expressSteam: false };
 const choiceBindings = [];
 const palettePresets = [];
-const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain", "radar", "matrix-rain", "liquid-fill", "zipper", "snowfall", "icon-parade", "candy-cane", "tree-lights", "gingerbread-icing"];
+const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain", "radar", "matrix-rain", "liquid-fill", "zipper", "snowfall", "icon-parade", "candy-cane", "tree-lights", "gingerbread-icing", "north-pole-express"];
 const secondsSettings = ["pulseMs", "breathMs", "decodeMs", "enterMs", "holdMs", "exitMs", "fillMs", "fillHoldMs", "drainMs"];
 const effectTitles = {
   marquee: "Marquee",
@@ -206,6 +207,7 @@ const effectTitles = {
   "candy-cane": "Candy Cane",
   "tree-lights": "Tree Lights",
   "gingerbread-icing": "Gingerbread Icing",
+  "north-pole-express": "North Pole Express",
 };
 const paradeIcons = [
   [0b0110110, 0b1111111, 0b1111111, 0b0111110, 0b0011100, 0b0001000, 0],
@@ -2263,6 +2265,8 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
     const sign = display.settings.waveAnchor === "display" ? -1 : 1;
     const phase = animation.rainbowPhase + sign * Math.floor(animation.textX) / display.settings.waveWidth;
     animation.rainbowPhase = phase - Math.floor(phase);
+  } else if (display.effect === "north-pole-express" && display.motion.speed > 0) {
+    animation.textX += expressLayout(previous).firstWordOffset - expressLayout(display).firstWordOffset;
   }
   // At zero speed the user controls placement. Resuming starts at that position.
   if (display.effect === "typewriter") {
@@ -2922,7 +2926,25 @@ function textWidth(text) {
   return Math.max(0, text.length * 6 - 1);
 }
 
+const expressEngineWidth = 7;
+const expressEngineOffset = expressEngineWidth + 2;
+
+function expressLayout(state, text = state.message) {
+  const words = text.match(/[^ ]+/g) ?? [];
+  const gap = state.settings.expressGap ?? 2;
+  const carriageWidth = words.reduce((sum, word) => sum + textWidth(word), 0) +
+    Math.max(0, words.length - 1) * gap;
+  const engine = carriageWidth > 0 && (state.motion.speed > 0 || carriageWidth + expressEngineOffset <= width);
+  const engineRight = state.motion.direction === "right";
+  return {
+    words, gap, carriageWidth, engine, engineRight,
+    width: carriageWidth + (engine ? expressEngineOffset : 0),
+    firstWordOffset: engine && !engineRight ? expressEngineOffset : 0,
+  };
+}
+
 function displayTextWidth(state, text = state.message) {
+  if (state.effect === "north-pole-express") return expressLayout(state, text).width;
   if (state.effect === "icon-parade" && !text.trim()) return paradeWidth;
   const length = textWidth(text);
   if (state.effect === "icon-parade") return length ? paradeTextOffset + length : paradeWidth;
@@ -4185,6 +4207,64 @@ function drawGingerbreadIcing(text, left, light, settings) {
   }
 }
 
+const expressPalettes = {
+  classic: ["#ff3e53", "#53f351", "#ffe62e"].map(rgb),
+  frost: ["#4285ff", "#7fe8ff", "#e8faff"].map(rgb),
+  candy: ["#ff4672", "#ff96c3", "#fff2db"].map(rgb),
+};
+const expressEngine = [
+  ".......",
+  ".2...11",
+  ".2..131",
+  ".111111",
+  "3111111",
+  "1111111",
+  ".2...2.",
+  ".......",
+];
+
+function drawExpress(text, state, left, light) {
+  const layout = expressLayout(state, text);
+  if (!layout.carriageWidth) return;
+  const colors = expressPalettes[state.settings.expressPalette] ?? expressPalettes.classic;
+  const wheelStep = Number(left % 2 !== 0);
+  if (layout.engine) {
+    const engineLeft = left + (layout.engineRight ? layout.carriageWidth + 2 : 0);
+    const enginePixel = (x, y, color) => {
+      pixel(engineLeft + (layout.engineRight ? expressEngineWidth - 1 - x : x), y, color, light);
+    };
+    expressEngine.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        if (row[x] !== ".") enginePixel(x, y, colors[Number(row[x]) - 1]);
+      }
+    });
+    enginePixel(1 + wheelStep, height - 1, colors[2]);
+    enginePixel(5 + wheelStep, height - 1, colors[2]);
+    if (state.settings.expressSteam) {
+      enginePixel(1, 0, colors[2]);
+      if (wheelStep) enginePixel(2, 0, colors[2]);
+    }
+  }
+
+  let carLeft = left + layout.firstWordOffset;
+  layout.words.forEach((word, index) => {
+    const carWidth = textWidth(word);
+    if (carLeft + carWidth > 0 && carLeft < width) {
+      drawText(word, carLeft, () => colors[index % colors.length], light);
+      const farWheel = carWidth - 2;
+      const nearWheel = Math.floor(farWheel / 4);
+      for (const offset of [nearWheel + wheelStep, farWheel - nearWheel + wheelStep]) {
+        const glyph = bannerFont[word[Math.floor(offset / 6)]] ?? bannerFont["?"];
+        const col = offset % 6;
+        if (col === 5 || !(glyph[col] & (1 << (height - 1)))) {
+          pixel(carLeft + offset, height - 1, colors[2], light);
+        }
+      }
+    }
+    carLeft += carWidth + layout.gap;
+  });
+}
+
 function drawEffect(text, state) {
   const { settings, effect } = state;
   const light = state.brightness / 100;
@@ -4288,6 +4368,10 @@ function drawEffect(text, state) {
   }
   if (effect === "gingerbread-icing") {
     drawGingerbreadIcing(text, left, light, settings);
+    return;
+  }
+  if (effect === "north-pole-express") {
+    drawExpress(text, state, left, light);
     return;
   }
 

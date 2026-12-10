@@ -36,6 +36,8 @@ const bannerDevice = (() => {
       treeSpeed: /^\d+$/, treeGlow: /^\d+$/ },
     "gingerbread-icing": { gingerPalette: /^(vanilla|mint|berry)$/, gingerSpeed: /^\d+$/,
       gingerSprinkles: /^(true|false)$/ },
+    "north-pole-express": { expressPalette: /^(classic|frost|candy)$/, expressGap: /^\d+$/,
+      expressSteam: /^(true|false)$/ },
   };
 
   function isTransition(effect) {
@@ -165,6 +167,7 @@ const bannerDevice = (() => {
         (config.effect === "tree-lights" && (!range(settings.treeSpeed, 0, 200) || settings.treeSpeed % 10 !== 0 ||
           !range(settings.treeGlow, 0, 100) || settings.treeGlow % 5 !== 0)) ||
         (config.effect === "gingerbread-icing" && !range(settings.gingerSpeed, 0, 30)) ||
+        (config.effect === "north-pole-express" && !range(settings.expressGap, 1, 4)) ||
         (config.effect === "marquee" && features.includes("marquee-rainbow") &&
           (!["solid", "rainbow"].includes(settings.colorMode) || !range(settings.colorSpeed, 0, 60))) ||
         (config.effect === "marquee" && features.includes("marquee-turn-pause") &&
