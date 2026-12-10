@@ -3,6 +3,7 @@
 const bannerDevice = (() => {
   const hostedOrigin = "https://nsuntch-ui.github.io";
   const hostedPath = "/banner-studio/";
+  const freshHostedPath = `${hostedPath}open.html`;
   const color = /^#[0-9a-f]{6}$/i;
   const transitionFields = { color, enterMs: /^\d+$/, holdMs: /^\d+$/, animatedExit: /^(true|false)$/ };
   const effects = {
@@ -282,10 +283,15 @@ const bannerDevice = (() => {
       method: "POST", headers: { "X-Banner-Local": "1" },
     });
     const url = new URL(data?.url);
-    if (url.origin !== hostedOrigin || url.pathname !== hostedPath || url.search ||
+    if (url.origin !== hostedOrigin || ![hostedPath, freshHostedPath].includes(url.pathname) || url.search ||
         url.username || url.password || !handoff(url.hash.slice(1))) {
       throw new Error("The banner did not return a valid app link.");
     }
+    // The fresh path bypasses old service workers. The nonce also bypasses the HTTP cache.
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(8)),
+      byte => byte.toString(16).padStart(2, "0")).join("");
+    url.pathname = freshHostedPath;
+    url.searchParams.set("launch", nonce);
     return url.href;
   }
 
