@@ -4,19 +4,103 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=6eaaab282970">
+  <link rel="stylesheet" href="styles.css?v=8c5fb9ec9bd7">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=ffe29cc23043"></script>
-  <script defer src="editor.js?v=d82cdc55b6c7"></script>
+  <script defer src="editor.js?v=0d24a076f937"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
   <meta name="banner-hotspot-name" content="Banner-Setup-015C">
   <meta name="banner-lan-address" content="192.168.29.212">
   <script>
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./service-worker.js").catch(error => console.warn("Couldn’t prepare offline access", error));
+document.addEventListener("DOMContentLoaded", async () => {
+  const workers = navigator.serviceWorker;
+  const notice = document.getElementById("pwa-update");
+  const button = document.getElementById("pwa-update-button");
+  const note = document.getElementById("pwa-update-note");
+  if (!workers || !notice || !button || !note) return;
+
+  let controller = workers.controller;
+  let registration;
+  try {
+    registration = await workers.register("./service-worker.js");
+  } catch (error) {
+    console.warn("Couldn’t prepare offline access", error);
+    return;
+  }
+
+  let reloadFor = null;
+  let activatedUpdate = false;
+  let activationTimer;
+
+  function showAvailability() {
+    notice.hidden = !(registration.waiting || activatedUpdate || reloadFor);
+    button.disabled = Boolean(reloadFor);
+  }
+
+  function canReload(reloading) {
+    const allowed = document.dispatchEvent(new CustomEvent("banner-app-before-update", {
+      cancelable: true,
+      detail: { reloading },
+    }));
+    if (!allowed) note.textContent = "Finish applying your banner changes before updating.";
+    return allowed;
+  }
+
+  function clearActivation() {
+    clearTimeout(activationTimer);
+    reloadFor = null;
+    showAvailability();
+  }
+
+  function onControllerChange() {
+    const next = workers.controller;
+    if (next === controller) return;
+    const hadController = Boolean(controller);
+    controller = next;
+    if (!hadController || !next) return;
+
+    activatedUpdate = true;
+    const requestedHere = next === reloadFor;
+    clearActivation();
+    note.textContent = "App update available";
+    if (requestedHere && canReload(true)) location.reload();
+  }
+
+  function watchInstaller() {
+    registration.installing?.addEventListener("statechange", showAvailability);
+  }
+
+  workers.addEventListener("controllerchange", onControllerChange);
+  registration.addEventListener("updatefound", watchInstaller);
+  watchInstaller();
+  onControllerChange();
+  showAvailability();
+
+  button.addEventListener("click", () => {
+    const waiting = registration.waiting;
+    if (reloadFor || (!waiting && !activatedUpdate) || !canReload(!waiting)) return;
+    if (!waiting) {
+      location.reload();
+      return;
     }
+
+    reloadFor = waiting;
+    note.textContent = "Updating Banner Studio…";
+    showAvailability();
+    const activationFailed = () => {
+      clearActivation();
+      note.textContent = "The update hasn’t finished. Try again.";
+    };
+    try {
+      waiting.postMessage({ type: "SKIP_WAITING" });
+      activationTimer = setTimeout(activationFailed, 8000);
+    } catch {
+      activationFailed();
+    }
+  });
+});
   </script>
 </head>
 <body>
@@ -39,6 +123,10 @@
           <span id="connection-status-help" class="sr-only">Connection options</span>
           <p id="connection-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
           <button id="install-app" class="offline-shortcut stage-action" type="button" hidden>Install on this phone</button>
+        </div>
+        <div id="pwa-update" class="app-update" hidden>
+          <p id="pwa-update-note" role="status">App update available</p>
+          <button id="pwa-update-button" class="ghost stage-action" type="button" aria-describedby="pwa-update-note">Update app</button>
         </div>
         <figure class="preview">
           <div class="preview-toolbar">
@@ -84,10 +172,10 @@
           <div class="library-header">
             <h2 id="library-title">Effect library</h2>
             <div class="library-pagination" role="group" aria-label="Effect library pages">
-              <button id="effect-page-previous" type="button" aria-label="Previous effect page" aria-controls="effect-picker" aria-disabled="true">&lt;</button>
+              <button id="effect-page-previous" type="button" aria-label="Previous effect page" aria-controls="effect-picker">&lt;</button>
               <span id="effect-page-label">Scrolling</span>
               <span id="effect-page-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true">Page 1 of 3 — Scrolling</span>
-              <button id="effect-page-next" type="button" aria-label="Next effect page" aria-controls="effect-picker" aria-disabled="false">&gt;</button>
+              <button id="effect-page-next" type="button" aria-label="Next effect page" aria-controls="effect-picker">&gt;</button>
             </div>
           </div>
           <fieldset class="effect-picker" id="effect-picker" aria-describedby="effect-capability-note">
@@ -645,7 +733,7 @@
             <div data-effect-panel="tree-lights" data-scroll-default="0" hidden>
               <div class="tree-palette" data-choice-label="Bulb palette">
                 <select id="tree-palette" data-setting="treePalette" hidden>
-                  <option value="multicolor" data-swatch="#ff5757,#ffd166,#6cc8ff,#ff81cc" selected>Multicolor</option>
+                  <option value="multicolor" data-swatch="#ff3e53,#53f351,#4285ff,#ffe62e,#ff8a26,#bf54ff" data-legacy-swatch="#ff5757,#ffd166,#6cc8ff,#ff81cc" selected>Multicolor</option>
                   <option value="warm-white" data-swatch="#ffd491">Warm white</option>
                   <option value="frost" data-swatch="#80caff,#e8faff">Frost</option>
                 </select>
@@ -824,6 +912,7 @@
         </div>
         <div id="settings-direct-action" class="offline-action">
           <a id="offline-lan-link" class="ghost" target="_blank" rel="noopener" hidden>Open local editor on home Wi-Fi</a>
+          <a id="offline-lan-hostname-link" class="ghost" target="_blank" rel="noopener" hidden>Try the banner’s network name</a>
           <button id="offline-mode" class="ghost" type="button" aria-haspopup="dialog" aria-controls="offline-dialog" hidden>Use banner hotspot</button>
         </div>
 

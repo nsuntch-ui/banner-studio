@@ -1,6 +1,6 @@
 const cachePrefix = "banner-studio-shell-";
-const cacheName = cachePrefix + "ee1fd007a918";
-const assetPaths = ["./","./font.js?v=81ff6526cd90","./device.js?v=ffe29cc23043","./editor.js?v=d82cdc55b6c7","./styles.css?v=6eaaab282970","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
+const cacheName = cachePrefix + "810cf28f8421";
+const assetPaths = ["./","./font.js?v=81ff6526cd90","./device.js?v=ffe29cc23043","./editor.js?v=0d24a076f937","./styles.css?v=8c5fb9ec9bd7","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
 const scope = self.registration.scope;
 const appUrl = new URL("./", scope).href;
 const indexUrl = new URL("index.html", scope).href;
@@ -16,7 +16,7 @@ self.addEventListener("install", event => {
 });
 
 self.addEventListener("message", event => {
-  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+  if (event.data?.type === "SKIP_WAITING") event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", event => {

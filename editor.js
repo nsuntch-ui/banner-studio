@@ -159,6 +159,8 @@ const offlineDialog = document.querySelector("#offline-dialog");
 const offlineClose = document.querySelector("#offline-close");
 const offlineNetworkName = document.querySelector("#offline-network-name");
 const offlineLanLink = document.querySelector("#offline-lan-link");
+const offlineLanHostname = document.querySelector("#offline-lan-hostname-link");
+const previewUpdateDraftKey = "banner-studio.preview-update.v1";
 const offlineHotspotStatus = document.querySelector("#offline-hotspot-status");
 const localOrigin = location.protocol === "http:" ? bannerDevice.address(location.origin) : null;
 const onBannerHotspot = localOrigin === "http://192.168.77.1";
@@ -402,6 +404,16 @@ function applyAppearance(control, key) {
   update();
 }
 
+function setPaletteDots(dots, colors) {
+  if (dots.dataset.colors === colors) return;
+  dots.replaceChildren(...colors.split(",").map(color => {
+    const dot = document.createElement("i");
+    dot.style.background = color;
+    return dot;
+  }));
+  dots.dataset.colors = colors;
+}
+
 function bindChoices() {
   // Keep one value per setting. The short lists expose that value through native radios.
   for (const field of document.querySelectorAll("[data-choice-label]")) {
@@ -428,22 +440,19 @@ function bindChoices() {
         select.value = input.value;
         if (select.form !== editor) select.dispatchEvent(new Event("change"));
       });
+      let dots;
       if (option.dataset.swatch) {
-        const dots = document.createElement("span");
+        dots = document.createElement("span");
         dots.className = "palette-dots";
         dots.setAttribute("aria-hidden", "true");
-        for (const color of option.dataset.swatch.split(",")) {
-          const dot = document.createElement("i");
-          dot.style.background = color;
-          dots.append(dot);
-        }
+        setPaletteDots(dots, option.dataset.swatch);
         caption.append(dots, document.createTextNode(option.text));
       } else {
         caption.textContent = option.text;
       }
       label.append(input, caption);
       options.append(label);
-      choiceBindings.push({ input, option, select });
+      choiceBindings.push({ input, option, select, dots });
     }
     if (typeof select.after === "function") select.after(choices);
     else field.append(choices);
@@ -451,10 +460,13 @@ function bindChoices() {
 }
 
 function syncChoices() {
-  for (const { input, option, select } of choiceBindings) {
+  for (const { input, option, select, dots } of choiceBindings) {
     input.checked = option.selected;
     input.disabled = select.disabled || option.disabled;
     input.parentElement.hidden = option.hidden;
+    if (option.dataset.legacySwatch) {
+      setPaletteDots(dots, supportsTreeFeature("tree-six-colors") ? option.dataset.swatch : option.dataset.legacySwatch);
+    }
   }
 }
 
@@ -933,18 +945,21 @@ function visibleLabelColumns(labels) {
 }
 
 function syncEffectLibraryTabStops() {
-  for (const page of effectLibraryPages) {
-    for (const label of page.querySelectorAll?.("label") ?? []) {
-      label.removeAttribute?.("tabindex");
-    }
-  }
   const page = effectLibraryPages[effectLibraryPage];
   if (!page) return;
-  const checkedInPage = [...(page.querySelectorAll?.('input[name="effect"]') ?? [])]
-    .some(input => input.checked && !input.disabled && !input.parentElement?.hidden);
-  if (checkedInPage) return;
-  const firstVisible = visibleEffectLabels(page)[0];
-  firstVisible?.setAttribute?.("tabindex", "0");
+  const labels = visibleEffectLabels(page);
+  const hasChecked = labels.some(label => label.querySelector?.('input[name="effect"]')?.checked);
+  const focused = document.activeElement;
+  const tabStop = hasChecked ? null : labels.includes(focused) ? focused : labels[0];
+  for (const effectPage of effectLibraryPages) {
+    for (const label of effectPage.querySelectorAll?.("label") ?? []) {
+      if (label === tabStop) {
+        if (label.getAttribute?.("tabindex") !== "0") label.setAttribute?.("tabindex", "0");
+      } else {
+        label.removeAttribute?.("tabindex");
+      }
+    }
+  }
 }
 
 function bindEffectLibraryKeyboard() {
@@ -1001,13 +1016,16 @@ function showEffectLibraryPage(index) {
     if (effectPageStatus) {
       effectPageStatus.textContent = `Page ${index + 1} of ${effectLibraryPages.length} — ${page.dataset.effectPage}`;
     }
-    effectPagePrevious?.setAttribute?.("aria-disabled", String(index === 0));
-    effectPageNext?.setAttribute?.("aria-disabled", String(index === effectLibraryPages.length - 1));
     if (restoreFocus) {
-      (index === 0 ? effectPageNext : effectPagePrevious)?.focus?.({ preventScroll: true });
+      effectPageNext?.focus?.({ preventScroll: true });
     }
   }
   syncEffectLibraryTabStops();
+}
+
+function stepEffectLibrary(offset) {
+  const count = effectLibraryPages.length;
+  if (count > 1) showEffectLibraryPage((effectLibraryPage + offset + count) % count);
 }
 
 function bindSavedLooks() {
@@ -1186,7 +1204,7 @@ function bindSavedLooks() {
 
   async function loadLooks(browserOnly = false) {
     const source = bannerSource();
-    const state = { source, banner: browserOnly ? null : source, epoch: sessionEpoch, looks: [], busy: true, edit: null };
+    const state = { source, banner: browserOnly ? null : source, epoch: sessionEpoch, looks: [], busy: true, loading: true, edit: null };
     view = state;
     form.hidden = true;
     clearNameValidity();
@@ -1200,7 +1218,8 @@ function bindSavedLooks() {
     list.replaceChildren();
     sourceLabel.textContent = state.banner ? "On this banner" : "In this browser";
     updateLocationControls(state);
-    if (locationButton) locationButton.disabled = true;
+    locationButton.disabled = false;
+    locationButton.setAttribute("aria-disabled", "true");
     setLookNotice(status, "Loading looks…", false);
     try {
       ensureSource(state);
@@ -1225,7 +1244,8 @@ function bindSavedLooks() {
       }
     } finally {
       state.busy = false;
-      if (isCurrent(state)) locationButton.disabled = false;
+      state.loading = false;
+      if (isCurrent(state)) locationButton.removeAttribute("aria-disabled");
     }
   }
 
@@ -1245,7 +1265,7 @@ function bindSavedLooks() {
   close.addEventListener("click", closeLooks);
   dialog.addEventListener("cancel", event => {
     event.preventDefault();
-    if (view?.busy) return;
+    if (view?.busy && !view.loading) return;
     if (!form.hidden) hideForm();
     else closeLooks();
   });
@@ -1442,6 +1462,14 @@ function updateStatus(valid, dirty) {
     offlineLanLink.hidden = !lanOrigin;
     if (lanOrigin) offlineLanLink.href = lanOrigin + "/";
     else offlineLanLink.removeAttribute?.("href");
+    if (offlineLanHostname) {
+      const rememberedHost = (device ?? rememberedDevice ?? pendingHandoff)?.fallback;
+      const hostname = disconnected && lanOrigin && rememberedHost?.endsWith(".local") && rememberedHost !== lanOrigin
+        ? rememberedHost : null;
+      offlineLanHostname.hidden = !hostname;
+      if (hostname) offlineLanHostname.href = hostname + "/";
+      else offlineLanHostname.removeAttribute("href");
+    }
   }
   const host = originHost(device?.origin ?? localOrigin ?? target?.origin);
   const confirmHandoff = handoffNeedsConfirmation();
@@ -3009,8 +3037,18 @@ function advanceScroll(state, elapsed, travel) {
   }
 
   let current = animation.textX;
-  const min = Math.min(0, width - length);
-  const max = Math.max(0, width - length);
+  let min = Math.min(0, width - length);
+  let max = Math.max(0, width - length);
+  if (travel && (!device || deviceState?.features?.includes("cipher-bounce-reveal"))) {
+    const text = state.message.trim();
+    if (text.length) {
+      const firstCenter = (state.message.length - state.message.trimStart().length) * 6 + 2;
+      const lastCenter = firstCenter + (text.length - 1) * 6;
+      const gate = state.settings.cipherGate ?? 32;
+      min = Math.min(min, gate - lastCenter - 1);
+      max = Math.max(max, gate - firstCenter + 1);
+    }
+  }
   const span = max - min;
   const edge = Math.min(max, Math.max(min, animation.textX));
   const toEdge = edge - animation.textX;
@@ -3446,6 +3484,7 @@ function updateCipherLocks(state, elapsed, travel) {
   const count = travel ? 0 : state.message.replaceAll(" ", "").length;
   const completed = Math.floor(animation.cipherProgress * count);
   const bounce = state.motion.direction === "bounce";
+  const fullBounce = !device || deviceState?.features?.includes("cipher-bounce-reveal");
   let index = 0;
   for (let slot = 0; slot < ages.length; slot++) {
     const glyph = state.message[slot];
@@ -3459,7 +3498,9 @@ function updateCipherLocks(state, elapsed, travel) {
         ? travel.segments.some(({ from, to }) => {
             const fromCol = Math.floor(from) + center;
             const toCol = Math.floor(to) + center;
-            return to < from ? fromCol >= gate && toCol <= gate : to > from ? fromCol <= gate && toCol >= gate : false;
+            if (to < from) return fromCol >= gate + (fullBounce ? 0 : 1) && toCol <= gate;
+            if (to > from) return fromCol <= gate - (fullBounce ? 0 : 1) && toCol >= gate;
+            return false;
           })
         : Math.floor(travel.left) + center <= gate || Math.floor(travel.right) + center >= gate)
       : cipherRank(state.settings.cipherOrder, index, count) < completed;
@@ -3512,9 +3553,16 @@ function drawSineWave(text, left, light, settings) {
   const shifts = [];
   const fullTurn = 2 * Math.PI;
   if (settings.sineWholeLetters) {
+    const preserveGlyph = !device || deviceState?.features?.includes("sine-preserve-glyph");
     for (let index = 0; index < text.length; index++) {
       const glyphLeft = left + index * 6;
-      const shift = sineShiftAt((glyphLeft + 2 - left) / settings.sineWidth, settings);
+      let shift = sineShiftAt((glyphLeft + 2 - left) / settings.sineWidth, settings);
+      if (preserveGlyph && shift) {
+        const glyph = bannerFont[text[index]] ?? bannerFont["?"];
+        const occupiedRows = glyph.reduce((mask, column) => mask | column, 0);
+        const lastRow = 31 - Math.clz32(occupiedRows);
+        shift = Math.min(shift, height - 1 - lastRow);
+      }
       for (let offset = 0; offset < 5; offset++) {
         const x = glyphLeft + offset;
         if (x >= 0 && x < width) shifts[x] = shift;
@@ -3963,16 +4011,24 @@ function drawCandyCane(text, left, light, settings) {
 
 const treeEvergreen = rgb("#237943");
 const treePalettes = {
-  multicolor: ["#ff5757", "#ffd166", "#6cc8ff", "#ff81cc"].map(rgb),
+  multicolor: ["#ff3e53", "#53f351", "#4285ff", "#ffe62e", "#ff8a26", "#bf54ff"].map(rgb),
   "warm-white": ["#ffd491"].map(rgb),
   frost: ["#80caff", "#e8faff"].map(rgb),
 };
+const legacyTreeMulticolor = ["#ff5757", "#ffd166", "#6cc8ff", "#ff81cc"].map(rgb);
+
+function supportsTreeFeature(feature) {
+  return !device || !deviceState?.effects?.includes("tree-lights") || deviceState.features?.includes(feature);
+}
 
 function drawTreeLights(text, left, light, settings) {
-  const stops = treePalettes[settings.treePalette] ?? treePalettes.multicolor;
+  const palette = Object.hasOwn(treePalettes, settings.treePalette) ? settings.treePalette : "multicolor";
+  const sixColors = palette === "multicolor" && supportsTreeFeature("tree-six-colors");
+  const stops = palette === "multicolor" && !sixColors ? legacyTreeMulticolor : treePalettes[palette];
   const density = settings.treeDensity ?? "balanced";
   const glow = (settings.treeGlow ?? 75) / 100;
-  const brighterGlow = !device || deviceState?.features?.includes("tree-bulb-glow");
+  const brighterGlow = supportsTreeFeature("tree-bulb-glow");
+  const vividBulbs = sixColors && supportsTreeFeature("tree-vivid-bulbs");
   let eligibleOrdinal = 0;
   for (let i = 0; i < text.length; i++) {
     const glyph = bannerFont[text[i]] ?? bannerFont["?"];
@@ -4008,10 +4064,19 @@ function drawTreeLights(text, left, light, settings) {
         const cycle = animation.treePhase * (3 + (i + 2 * b) % 3) / 16 + ((7 * i + 5 * b) % 16) / 16;
         const p = (1 - Math.cos(2 * Math.PI * cycle)) / 2;
         const blend = glow * (0.30 + 0.70 * p * p);
-        const stop = stops[(i + Math.floor(i / 2) + b) % stops.length];
-        const color = brighterGlow
-          ? treeEvergreen.map((base, channel) => base + (255 - base) * (stop[channel] / 255) * blend)
-          : mixRgb(treeEvergreen, stop, blend);
+        // Each pair of eligible glyphs introduces both halves of the palette. Sparse keeps the first of each pair.
+        const colorIndex = sixColors ? Math.floor(ordinal / 2) + 3 * (ordinal % 2) + 2 * b : i + Math.floor(i / 2) + b;
+        const stop = stops[colorIndex % stops.length];
+        let color;
+        if (vividBulbs) {
+          const weight = Math.min(1, 1.5 * blend);
+          const gain = 0.55 + 0.45 * blend;
+          color = treeEvergreen.map((base, channel) => base + (stop[channel] * gain - base) * weight);
+        } else {
+          color = brighterGlow
+            ? treeEvergreen.map((base, channel) => base + (255 - base) * (stop[channel] / 255) * blend)
+            : mixRgb(treeEvergreen, stop, blend);
+        }
         bulbPixels.set(selected[b], color);
       }
     }
@@ -4180,13 +4245,44 @@ function activateTuningPanel(name) {
 for (const button of tuningGroups.length ? tuningButtons : []) {
   button.addEventListener("click", () => activateTuningPanel(button.dataset.panelButton));
 }
-effectPagePrevious?.addEventListener("click", () => showEffectLibraryPage(effectLibraryPage - 1));
-effectPageNext?.addEventListener("click", () => showEffectLibraryPage(effectLibraryPage + 1));
+effectPagePrevious?.addEventListener("click", () => stepEffectLibrary(-1));
+effectPageNext?.addEventListener("click", () => stepEffectLibrary(1));
 bindSavedLooks();
 applyAppearance(layoutTheme, "layout");
 applyAppearance(colorScheme, "palette");
 updateEditor();
 initialPreviewConfig = cloneConfig(draft);
+if (document.querySelector('meta[name="banner-hotspot-name"]')) {
+  try {
+    const stored = sessionStorage.getItem(previewUpdateDraftKey);
+    if (stored) {
+      sessionStorage.removeItem(previewUpdateDraftKey);
+      const previewDraft = JSON.parse(stored);
+      if (effectPanels.some(panel => panel.dataset.effectPanel === previewDraft?.effect) &&
+          validMessage(previewDraft.message) && previewDraft.motion && previewDraft.settings) {
+        setControls(previewDraft);
+        updateEditor();
+        localDraftEdited = !sameConfig(initialPreviewConfig, draft);
+      }
+    }
+  } catch {
+    // Storage may be disabled or the old draft may be unusable in the new build.
+  }
+  document.addEventListener?.("banner-app-before-update", event => {
+    if (!validMessage(draft.message) || waitingForRetry ||
+        (device && (applying || sending !== null || !sameConfig(draft, applied) || deviceState?.save !== "saved"))) {
+      event.preventDefault();
+      return;
+    }
+    if (event.detail?.reloading && !device && localDraftEdited) {
+      try {
+        sessionStorage.setItem(previewUpdateDraftKey, JSON.stringify(draft));
+      } catch {
+        event.preventDefault();
+      }
+    }
+  });
+}
 updateStickyPreviewClearance();
 if (typeof ResizeObserver === "function" && previewEl) {
   new ResizeObserver(updateStickyPreviewClearance).observe(previewEl);

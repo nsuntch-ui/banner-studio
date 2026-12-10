@@ -220,6 +220,20 @@ input { accent-color: var(--accent); }
 }
 .stage-heading h1 { font: 720 clamp(1.85rem, 4vw, 2.8rem)/1.08 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; letter-spacing: -.05em; }
 .stage-heading #install-app { grid-column: 1 / -1; justify-self: end; }
+.app-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45rem .75rem;
+  margin-bottom: .65rem;
+  padding: .45rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  background: var(--surface);
+  font-size: .85rem;
+}
+.app-update p { flex: 1 1 10rem; }
 .main-connection-status {
   display: inline-flex;
   align-items: center;
@@ -525,8 +539,7 @@ input { accent-color: var(--accent); }
   font-size: 1rem;
   font-weight: 650;
 }
-.library-pagination button:hover:not([aria-disabled="true"]) { border-color: var(--highlight-border); background: var(--raised-hover); }
-.library-pagination button[aria-disabled="true"] { opacity: .45; cursor: default; }
+.library-pagination button:hover { border-color: var(--highlight-border); background: var(--raised-hover); }
 #effect-page-label { min-width: 4.75rem; text-align: center; color: var(--muted); font-size: .8rem; font-weight: 650; }
 .capability-note {
   margin-top: .55rem;
@@ -899,9 +912,9 @@ input { accent-color: var(--accent); }
 .sample-candy-cane span:nth-child(odd) { color: #ff5c6c; }
 .sample-candy-cane span:nth-child(even) { color: #fff2e5; }
 .sample-tree-lights { color: #5fd688; }
-.sample-tree-lights span:nth-child(1) { color: #ff5757; }
-.sample-tree-lights span:nth-child(2) { color: #ffd166; }
-.sample-tree-lights span:nth-child(3) { color: #6cc8ff; }
+.sample-tree-lights span:nth-child(1) { color: #ff3e53; }
+.sample-tree-lights span:nth-child(2) { color: #ffe62e; }
+.sample-tree-lights span:nth-child(3) { color: #4285ff; }
 
 .mode, .connection-source, output { font: 500 .82rem var(--mono); color: var(--muted); }
 .mode, output { white-space: nowrap; }
