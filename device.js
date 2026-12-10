@@ -34,6 +34,8 @@ const bannerDevice = (() => {
     "candy-cane": { canePalette: /^(classic|peppermint|frost-blue)$/, caneWidth: /^\d+$/, caneSpeed: /^\d+$/ },
     "tree-lights": { treePalette: /^(multicolor|warm-white|frost)$/, treeDensity: /^(sparse|balanced|full)$/,
       treeSpeed: /^\d+$/, treeGlow: /^\d+$/ },
+    "gingerbread-icing": { gingerPalette: /^(vanilla|mint|berry)$/, gingerSpeed: /^\d+$/,
+      gingerSprinkles: /^(true|false)$/ },
   };
 
   function isTransition(effect) {
@@ -162,6 +164,7 @@ const bannerDevice = (() => {
         (config.effect === "candy-cane" && (!range(settings.caneWidth, 1, 6) || !range(settings.caneSpeed, 0, 12))) ||
         (config.effect === "tree-lights" && (!range(settings.treeSpeed, 0, 200) || settings.treeSpeed % 10 !== 0 ||
           !range(settings.treeGlow, 0, 100) || settings.treeGlow % 5 !== 0)) ||
+        (config.effect === "gingerbread-icing" && !range(settings.gingerSpeed, 0, 30)) ||
         (config.effect === "marquee" && features.includes("marquee-rainbow") &&
           (!["solid", "rainbow"].includes(settings.colorMode) || !range(settings.colorSpeed, 0, 60))) ||
         (config.effect === "marquee" && features.includes("marquee-turn-pause") &&

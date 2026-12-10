@@ -181,10 +181,11 @@ const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, wave
   fillColor: "#2fe8d0", fillStyle: "level", fillMs: 2000, fillEnd: "drain", fillHoldMs: 2000, drainMs: 1250,
   zipperPattern: "rows", zipperDirection: "inward", gradientAnchor: "text", gradientShimmer: false, shimmerStrength: 15,
   canePalette: "classic", caneWidth: 2, caneSpeed: 4,
-  treePalette: "multicolor", treeDensity: "balanced", treeSpeed: 100, treeGlow: 75 };
+  treePalette: "multicolor", treeDensity: "balanced", treeSpeed: 100, treeGlow: 75,
+  gingerPalette: "vanilla", gingerSpeed: 12, gingerSprinkles: false };
 const choiceBindings = [];
 const palettePresets = [];
-const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain", "radar", "matrix-rain", "liquid-fill", "zipper", "snowfall", "icon-parade", "candy-cane", "tree-lights"];
+const expandedEffects = ["rainbow-wave", "multi-color", "sine-wave", "cipher", "drop-bounce", "curtain", "radar", "matrix-rain", "liquid-fill", "zipper", "snowfall", "icon-parade", "candy-cane", "tree-lights", "gingerbread-icing"];
 const secondsSettings = ["pulseMs", "breathMs", "decodeMs", "enterMs", "holdMs", "exitMs", "fillMs", "fillHoldMs", "drainMs"];
 const effectTitles = {
   marquee: "Marquee",
@@ -204,6 +205,7 @@ const effectTitles = {
   "icon-parade": "Icon Parade",
   "candy-cane": "Candy Cane",
   "tree-lights": "Tree Lights",
+  "gingerbread-icing": "Gingerbread Icing",
 };
 const paradeIcons = [
   [0b0110110, 0b1111111, 0b1111111, 0b0111110, 0b0011100, 0b0001000, 0],
@@ -775,6 +777,7 @@ function startAnimation(state) {
     paradePhase: 0,
     canePhase: 0,
     treePhase: 0,
+    gingerPhase: state.effect === "gingerbread-icing" && (state.settings?.gingerSpeed ?? 12) === 0 ? 0.55 : 0,
     bounceDirection: 1,
     passWait: null,
     turnHolding: false,
@@ -3179,6 +3182,9 @@ function advanceAnimation(state, elapsed) {
     animation.canePhase = (animation.canePhase + elapsed * state.settings.caneSpeed) % 240;
   } else if (state.effect === "tree-lights") {
     animation.treePhase = (animation.treePhase + elapsed * (state.settings.treeSpeed ?? 100) / 100) % 16;
+  } else if (state.effect === "gingerbread-icing") {
+    const next = animation.gingerPhase + elapsed * (state.settings.gingerSpeed ?? 12) / 60;
+    animation.gingerPhase = next - Math.floor(next);
   }
   if (state.motion.speed > 0) {
     const pause = turnPauseSeconds(state);
@@ -4090,6 +4096,95 @@ function drawTreeLights(text, left, light, settings) {
   }
 }
 
+const gingerCookie = rgb("#d17a31");
+const gingerPalettes = {
+  vanilla: rgb("#fff2db"),
+  mint: rgb("#a9ffd5"),
+  berry: rgb("#ff96c3"),
+};
+const gingerSprinkleColors = ["#ff334c", "#47f65a"].map(rgb);
+
+function drawGingerbreadIcing(text, left, light, settings) {
+  const icingColor = gingerPalettes[settings.gingerPalette] ?? gingerPalettes.vanilla;
+  const wantSprinkles = Boolean(settings.gingerSprinkles);
+  let nonSpaceOrdinal = 0;
+
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === " ") continue;
+    const ordinal = nonSpaceOrdinal++;
+    const glyph = bannerFont[text[i]] ?? bannerFont["?"];
+
+    const candidates = [];
+    for (let col = 0; col < glyph.length; col++) {
+      const bits = glyph[col];
+      for (let y = 0; y < height; y++) {
+        if ((bits & (1 << y)) && (y === 0 || !(bits & (1 << (y - 1))))) {
+          candidates.push(col * height + y);
+        }
+      }
+    }
+
+    let sprinkleCell = -1;
+    if (wantSprinkles) {
+      let litCount = 0;
+      for (let y = 0; y < height; y++) {
+        for (let col = 0; col < glyph.length; col++) {
+          const bits = glyph[col];
+          if (!(bits & (1 << y))) continue;
+          litCount++;
+          if (sprinkleCell === -1 && y > 0 && (bits & (1 << (y - 1)))) {
+            sprinkleCell = col * height + y;
+          }
+        }
+      }
+      if (litCount < 12) sprinkleCell = -1;
+    }
+
+    const glyphX = left + i * 6;
+    if (glyphX + 5 <= 0 || glyphX >= width) continue;
+
+    const raw = animation.gingerPhase + (ordinal % 6) / 24;
+    const localPhase = raw - Math.floor(raw);
+    let activeCount;
+    let icingBlend;
+    let sprinkleBlend;
+    if (localPhase < 0.50) {
+      activeCount = Math.floor((localPhase / 0.50) * candidates.length);
+      icingBlend = 1;
+      sprinkleBlend = 0;
+    } else if (localPhase < 0.80) {
+      activeCount = candidates.length;
+      icingBlend = 1;
+      sprinkleBlend = 1;
+    } else {
+      activeCount = candidates.length;
+      const t = (localPhase - 0.80) / 0.20;
+      const s = t * t * (3 - 2 * t);
+      icingBlend = 1 - s;
+      sprinkleBlend = icingBlend;
+    }
+
+    const activeIcing = new Set(candidates.slice(0, activeCount));
+    const icingStepColor = icingBlend === 1 ? icingColor : mixRgb(gingerCookie, icingColor, icingBlend);
+    const sprinkleColor = gingerSprinkleColors[ordinal % 2];
+    const sprinkleStepColor = sprinkleBlend === 1 ? sprinkleColor : mixRgb(gingerCookie, sprinkleColor, sprinkleBlend);
+
+    for (let col = 0; col < glyph.length; col++) {
+      const column = glyphX + col;
+      if (column < 0 || column >= width) continue;
+      const bits = glyph[col];
+      for (let y = 0; y < height; y++) {
+        if (!(bits & (1 << y))) continue;
+        const cellKey = col * height + y;
+        let color = gingerCookie;
+        if (activeIcing.has(cellKey)) color = icingStepColor;
+        else if (cellKey === sprinkleCell && sprinkleBlend > 0) color = sprinkleStepColor;
+        pixel(column, y, color, light);
+      }
+    }
+  }
+}
+
 function drawEffect(text, state) {
   const { settings, effect } = state;
   const light = state.brightness / 100;
@@ -4189,6 +4284,10 @@ function drawEffect(text, state) {
   }
   if (effect === "tree-lights") {
     drawTreeLights(text, left, light, settings);
+    return;
+  }
+  if (effect === "gingerbread-icing") {
+    drawGingerbreadIcing(text, left, light, settings);
     return;
   }
 

@@ -604,9 +604,11 @@ input { accent-color: var(--accent); }
   border: 1px solid var(--input-border);
 }
 .cane-palette .choice-options label,
-.tree-palette .choice-options label { flex: 1 0 auto; }
+.tree-palette .choice-options label,
+.ginger-palette .choice-options label { flex: 1 0 auto; }
 .cane-palette .choice-options label > span,
-.tree-palette .choice-options label > span { width: 100%; flex-direction: column; gap: .18rem; padding-inline: .5rem; }
+.tree-palette .choice-options label > span,
+.ginger-palette .choice-options label > span { width: 100%; flex-direction: column; gap: .18rem; padding-inline: .5rem; }
 
 .range-control { min-width: 0; }
 .range-control input {
@@ -915,6 +917,8 @@ input { accent-color: var(--accent); }
 .sample-tree-lights span:nth-child(1) { color: #ff3e53; }
 .sample-tree-lights span:nth-child(2) { color: #ffe62e; }
 .sample-tree-lights span:nth-child(3) { color: #4285ff; }
+.sample-gingerbread-icing { color: #f5b873; }
+.sample-gingerbread-icing span { color: #fff2db; }
 
 .mode, .connection-source, output { font: 500 .82rem var(--mono); color: var(--muted); }
 .mode, output { white-space: nowrap; }
@@ -1120,6 +1124,7 @@ input { accent-color: var(--accent); }
 
 @media (max-width: 480px) {
   .effect-page { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .effect-page[data-effect-page="Seasonal"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 420px) {
