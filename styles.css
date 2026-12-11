@@ -497,6 +497,22 @@ input { accent-color: var(--accent); }
 .quick-brightness-control { min-width: 0; }
 .quick-brightness-control .control-label { gap: .14rem .28rem; font-size: .82rem; }
 
+.quick-motion-controls {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .5rem 1rem;
+  border-top: 1px solid var(--line);
+  padding-top: .5rem;
+}
+.quick-motion-controls:not(:has(> :not([hidden]))) { display: none; }
+.quick-motion-controls > * { flex: 1 1 13rem; min-width: 0; }
+.quick-motion-controls .control-label,
+.quick-motion-controls legend { font-size: .84rem; }
+.quick-motion-controls .choice-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.quick-motion-controls .choice-options label > span { flex: 1; padding-inline: .4rem; }
+
 .message { margin-top: 1.1rem; }
 .control-label { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem .7rem; flex-wrap: wrap; font-weight: 600; }
 .control-label output, .group-value { color: var(--muted); font-weight: 500; font-size: .8rem; font-variant-numeric: tabular-nums; }
@@ -1206,8 +1222,6 @@ input { accent-color: var(--accent); }
     border-inline-start: 1px solid var(--line);
     padding: .1rem 0 .4rem clamp(.9rem, 2vw, 1.5rem);
   }
-  :root:not([data-layout="focus"]) .quick-display-bar { display: none; }
-
   [data-layout="compact"] .workspace { max-width: 56rem; margin-block-start: 1.1rem; }
   [data-layout="compact"] .editor {
     grid-template-columns: minmax(0, 1fr) minmax(17rem, 20rem);

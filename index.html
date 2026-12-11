@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=72e75c71cfc2">
+  <link rel="stylesheet" href="styles.css?v=bd059ae5c428">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=a0de1983d8e0"></script>
-  <script defer src="editor.js?v=1a748fbfe406"></script>
+  <script defer src="editor.js?v=c2c2ac6acd66"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -147,7 +147,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
         </figure>
 
-        <div id="quick-display-bar" class="quick-display-bar">
+        <div id="quick-display-bar" class="quick-display-bar" role="group" aria-label="Quick Settings">
           <button id="quick-power" type="button" class="quick-power-btn" aria-pressed="true">Power: On</button>
           <button id="quick-caps" type="button" class="quick-power-btn" aria-label="All caps" aria-pressed="true">Caps: On</button>
           <div class="quick-brightness-control range-control">
@@ -156,6 +156,15 @@ document.addEventListener("DOMContentLoaded", async () => {
               <output id="quick-brightness-value" for="quick-brightness">78%</output>
             </div>
             <input id="quick-brightness" type="range" min="0" max="100" value="78">
+          </div>
+          <div class="quick-motion-controls">
+            <div id="scroll-options" class="range-control">
+              <div class="control-label"><label for="scroll-speed">Scroll speed</label><output id="scroll-speed-value" for="scroll-speed">18 px/s</output></div>
+              <input id="scroll-speed" type="range" min="0" max="50" value="18">
+            </div>
+            <div id="alignment-field" data-choice-label="Text alignment" hidden>
+              <select id="alignment" aria-describedby="clip-note" hidden><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option></select>
+            </div>
           </div>
         </div>
 
@@ -731,7 +740,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <div class="range-control">
                 <div class="control-label"><label for="cane-speed">Stripe speed</label><output for="cane-speed">4 px/s</output></div>
                 <input id="cane-speed" type="range" min="0" max="12" step="1" value="4" data-setting="caneSpeed" data-unit=" px/s" data-zero-label="Still" aria-describedby="cane-speed-hint">
-                <p id="cane-speed-hint" class="hint">Use Text movement to scroll the message.</p>
+                <p id="cane-speed-hint" class="hint">Use Scroll speed in Quick Settings to move the message.</p>
               </div>
             </div>
             <div data-effect-panel="tree-lights" data-scroll-default="0" hidden>
@@ -792,11 +801,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         <section class="control-group" data-group="motion" hidden>
           <div id="motion-controls" class="control-content">
             <p id="motion-static-note" class="hint" hidden></p>
-            <div id="scroll-options" class="range-control">
-              <div class="control-label"><label for="scroll-speed">Scroll speed</label><output id="scroll-speed-value" for="scroll-speed">18 px/s</output></div>
-              <input id="scroll-speed" type="range" min="0" max="50" value="18" aria-describedby="scroll-state-hint">
-            </div>
-            <p id="scroll-state-hint" class="hint" hidden></p>
             <div id="scroll-direction-field" data-choice-label="Scroll direction">
               <select id="scroll-direction" aria-controls="repeat-options turn-pause-field" hidden><option value="left">Left</option><option value="right">Right</option><option value="bounce">Bounce</option></select>
             </div>
@@ -810,9 +814,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div id="turn-pause-field" class="range-control" hidden>
               <div class="control-label"><label for="turn-pause">Pause at turn</label><output id="turn-pause-value" for="turn-pause">0 s</output></div>
               <input id="turn-pause" type="range" min="0" max="3000" step="250" value="0">
-            </div>
-            <div id="alignment-field" data-choice-label="Text alignment" hidden>
-              <select id="alignment" aria-describedby="motion-static-note clip-note" hidden><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option></select>
             </div>
             <div id="long-text-field" data-choice-label="Long text" hidden>
               <select id="long-text" aria-controls="page-hold-field" aria-describedby="page-hold-note clip-note" hidden><option value="clip">Crop</option><option value="pages">Show in pages</option></select>

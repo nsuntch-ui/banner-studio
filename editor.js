@@ -140,7 +140,6 @@ const extraSwatches = ["third", "fourth", "fifth"].map(slot => document.querySel
 const multiColorPattern = document.querySelector("#multi-color-pattern");
 const motionStaticNote = document.querySelector("#motion-static-note");
 const scrollOptions = document.querySelector("#scroll-options");
-const scrollStateHint = document.querySelector("#scroll-state-hint");
 const scrollDirectionField = document.querySelector("#scroll-direction-field");
 const alignmentField = document.querySelector("#alignment-field");
 const clipNote = document.querySelector("#clip-note");
@@ -2124,7 +2123,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
         : paging ? `${pageCount} ${pageCount === 1 ? "page" : "pages"} · ${(stagedPages ? draft.settings.holdMs : draft.motion.pageMs) / 1000} s ${stagedPages ? "hold" : "each"}`
           : `Stationary (${draft.motion.alignment}): text wider than 64 px is cropped on the display.` +
             (showPaging && canPage ? " Choose Show in pages in Text movement." :
-              scrollableEffect ? " Increase scroll speed in Text movement to scroll." : "");
+              scrollableEffect ? " Increase Scroll speed in Quick Settings to scroll." : "");
     }
   }
   if (motionStaticNote) {
@@ -2133,13 +2132,8 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
       motionStaticNote.textContent = `${effectTitle(draft.effect)} doesn’t scroll horizontally.` +
         (typingFollow
           ? " Long messages start left and pan automatically while typing."
-          : " Choose stationary alignment below.");
+          : " Choose Text alignment in Quick Settings.");
     }
-  }
-  if (scrollStateHint) {
-    const showScrollHint = scrollableEffect && stationary;
-    scrollStateHint.hidden = !showScrollHint;
-    if (showScrollHint) scrollStateHint.textContent = "Stationary (0 px/s) — uses Text alignment below.";
   }
   if (typingShiftNote) {
     const shortTyping = draft.effect === "typewriter" && canFollow && textWidth(draft.message) <= width;
@@ -2153,8 +2147,8 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
     cipherModeNote.hidden = !showCipherNote;
     if (showCipherNote) {
       cipherModeNote.textContent = draft.motion.speed > 0
-        ? "Scrolling Cipher decodes letters at the Reveal point column. Set Scroll speed to 0 px/s in Text movement for timed decode."
-        : "Stationary Cipher uses Reveal order and timing below. Set Scroll speed above 0 in Text movement to decode at a fixed Reveal point.";
+        ? "Scrolling Cipher decodes letters at the Reveal point column. Set Scroll speed to 0 px/s in Quick Settings for timed decode."
+        : "Stationary Cipher uses Reveal order and timing below. Set Scroll speed above 0 in Quick Settings to decode at a fixed Reveal point.";
     }
   }
   const showRepeat = canRepeat && !stationary && draft.motion.direction !== "bounce";
