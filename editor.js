@@ -39,6 +39,7 @@ const previewUseBanner = document.querySelector("#preview-use-banner");
 const previewRetrySave = document.querySelector("#preview-retry-save");
 const quickPower = document.querySelector("#quick-power");
 const quickCaps = document.querySelector("#quick-caps");
+const effectPicker = document.querySelector("#effect-picker");
 const messagePreviewNote = document.querySelector("#message-preview-note");
 const messageDraftNote = document.querySelector("#message-draft-note");
 const effectLibraryPages = [...document.querySelectorAll("[data-effect-page]")];
@@ -176,7 +177,7 @@ const defaultHotspotName = "Banner-Setup-XXXX";
 const setupOrigin = "http://192.168.77.1";
 const effectPanels = [...document.querySelectorAll("[data-effect-panel]")];
 const motionByEffect = new Map(effectPanels.map(panel => [panel.dataset.effectPanel, {
-  speed: Number(panel.dataset.scrollDefault ?? 0), direction: "left", alignment: "center",
+  speed: Number(panel.dataset.scrollDefault ?? 0), direction: "left", alignment: "left",
   repeat: "continuous", pauseMs: 1500,
 }]));
 const effectDefaults = { colorMode: "solid", colorSpeed: 24, pulseMs: 2500, waveAnchor: "text",
@@ -954,15 +955,23 @@ function visibleEffectLabels(page) {
   });
 }
 
-function visibleLabelColumns(labels) {
-  if (!labels.length || typeof labels[0].getBoundingClientRect !== "function") return 4;
-  const firstTop = Math.round(labels[0].getBoundingClientRect().top);
-  let cols = 0;
-  for (const label of labels) {
-    if (Math.abs(Math.round(label.getBoundingClientRect().top) - firstTop) <= 4) cols++;
-    else break;
-  }
-  return Math.max(1, cols);
+function updateEffectLibraryOverflow() {
+  const page = effectLibraryPages[effectLibraryPage];
+  if (!effectPicker || !page?.clientWidth) return;
+  const remaining = page.scrollWidth - page.clientWidth - page.scrollLeft;
+  effectPicker.toggleAttribute("data-more-effects", remaining > 1);
+}
+
+function revealEffectCard(page, label) {
+  if (!page?.clientWidth || page.scrollWidth <= page.clientWidth || !label?.getClientRects?.().length) return;
+  const viewport = page.getBoundingClientRect();
+  const card = label.getBoundingClientRect();
+  const style = getComputedStyle(page);
+  const left = viewport.left + parseFloat(style.scrollPaddingLeft);
+  const right = viewport.left + page.clientWidth - parseFloat(style.scrollPaddingRight);
+  if (card.left < left) page.scrollLeft -= left - card.left;
+  else if (card.right > right) page.scrollLeft += card.right - right;
+  updateEffectLibraryOverflow();
 }
 
 function syncEffectLibraryTabStops() {
@@ -985,11 +994,14 @@ function syncEffectLibraryTabStops() {
 
 function bindEffectLibraryKeyboard() {
   for (const page of effectLibraryPages) {
+    page.addEventListener?.("scroll", updateEffectLibraryOverflow, { passive: true });
+    page.addEventListener?.("focusin", event => revealEffectCard(page, event.target.closest("label")));
     for (const label of page.querySelectorAll?.("label") ?? []) {
       label.addEventListener?.("keydown", event => {
         const input = label.querySelector?.('input[name="effect"]');
+        const browsing = event.target === label;
         if (event.key === "Enter" || event.key === " ") {
-          if (event.target === label) {
+          if (browsing) {
             event.preventDefault();
             if (!input || input.disabled || label.hidden) return;
             input.click?.();
@@ -999,30 +1011,31 @@ function bindEffectLibraryKeyboard() {
           }
           return;
         }
-        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key) || event.target !== label) return;
+        if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
         event.preventDefault();
-        const labels = visibleEffectLabels(page);
-        const index = labels.indexOf(label);
-        if (index === -1 || labels.length < 2) return;
-        const cols = visibleLabelColumns(labels);
-        const lastRowStart = Math.floor((labels.length - 1) / cols) * cols;
-        let nextIndex = index;
-        if (event.key === "ArrowRight") nextIndex = (index + 1) % labels.length;
-        else if (event.key === "ArrowLeft") nextIndex = (index - 1 + labels.length) % labels.length;
-        else if (event.key === "ArrowDown") {
-          nextIndex = index + cols < labels.length ? index + cols
-            : index < lastRowStart ? labels.length - 1 : index % cols;
-        } else if (event.key === "ArrowUp") {
-          nextIndex = index - cols >= 0 ? index - cols
-            : Math.min(labels.length - 1, lastRowStart + (index % cols));
-        }
-        const target = labels[nextIndex];
+        const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
+        const axis = horizontal ? "offsetTop" : "offsetLeft";
+        const neighbors = visibleEffectLabels(page).filter(candidate => candidate[axis] === label[axis]);
+        const index = neighbors.indexOf(label);
+        if (index === -1 || neighbors.length < 2) return;
+        const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
+        const target = neighbors[(index + neighbors.length + step) % neighbors.length];
         if (!target || target === label) return;
-        label.removeAttribute?.("tabindex");
-        target.setAttribute?.("tabindex", "0");
-        target.focus?.({ preventScroll: true });
+        if (browsing) {
+          label.removeAttribute("tabindex");
+          target.setAttribute("tabindex", "0");
+          target.focus({ preventScroll: true });
+        } else {
+          const nextChoice = target.querySelector('input[name="effect"]');
+          nextChoice.click();
+          nextChoice.focus({ preventScroll: true });
+        }
       });
     }
+  }
+  if (effectLibraryPages.length && typeof ResizeObserver === "function") {
+    const observer = new ResizeObserver(updateEffectLibraryOverflow);
+    for (const page of effectLibraryPages) observer.observe(page);
   }
 }
 
@@ -1042,6 +1055,7 @@ function showEffectLibraryPage(index) {
     }
   }
   syncEffectLibraryTabStops();
+  updateEffectLibraryOverflow();
 }
 
 function stepEffectLibrary(offset) {
@@ -1416,7 +1430,11 @@ function setControls(config, revealPage = true) {
   const effectChoice = editor.querySelector(`input[name=effect][value="${config.effect}"]`);
   if (effectChoice) {
     effectChoice.checked = true;
-    if (revealPage) showEffectLibraryPage(effectLibraryPages.indexOf(effectChoice.closest?.("[data-effect-page]")));
+    if (revealPage) {
+      const page = effectChoice.closest?.("[data-effect-page]");
+      showEffectLibraryPage(effectLibraryPages.indexOf(page));
+      revealEffectCard(page, effectChoice.parentElement);
+    }
   }
   if (longText) longText.value = config.motion.longText ?? "clip";
   if (pageHold) pageHold.value = config.motion.pageMs ?? 3000;
@@ -2065,15 +2083,10 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   count.value = `${message.value.length} / ${message.maxLength}`;
   document.querySelector("#brightness-value").value = `${draft.brightness}%`;
   brightness.setAttribute?.("aria-valuetext", `${draft.brightness}%`);
-  if (quickPower) {
-    quickPower.setAttribute("aria-pressed", String(draft.enabled));
-    quickPower.textContent = draft.enabled ? "Power: On" : "Power: Off";
-  }
-  const capsLabel = draft.allCaps ? "Caps: On" : "Caps: Off";
+  quickPower?.setAttribute("aria-pressed", String(draft.enabled));
   if (quickCaps) {
     quickCaps.hidden = !canAllCaps;
     quickCaps.setAttribute("aria-pressed", String(draft.allCaps));
-    quickCaps.textContent = capsLabel;
   }
   if (activeEffectHeading) activeEffectHeading.textContent = `${effectTitle(draft.effect)} settings`;
   const scrollableEffect = effectPanels.find(section => section.dataset.effectPanel === draft.effect)?.dataset.scrollDefault !== undefined;
@@ -2220,14 +2233,21 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
       ? "" : "Connected banner firmware supports None, Dissolve, and Wash out exits (Rain down requires newer firmware).";
   }
   const hiddenEffects = [];
+  let effectVisibilityChanged = false;
   for (const effect of expandedEffects) {
     const choice = editor.querySelector(`input[name=effect][value="${effect}"]`);
     if (!choice) continue;
     choice.disabled = !supportsEffect(effect);
-    if (choice.parentElement) choice.parentElement.hidden = choice.disabled && !choice.checked;
+    const label = choice.parentElement;
+    const hidden = choice.disabled && !choice.checked;
+    if (label && label.hidden !== hidden) {
+      label.hidden = hidden;
+      effectVisibilityChanged = true;
+    }
     if (choice.disabled) hiddenEffects.push(effectTitle(effect));
   }
   syncEffectLibraryTabStops();
+  if (effectVisibilityChanged) updateEffectLibraryOverflow();
   if (effectCapabilityNote) {
     const showCapability = Boolean(device && hiddenEffects.length);
     effectCapabilityNote.hidden = !showCapability;

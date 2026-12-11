@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=00a1bb4a79c0">
+  <link rel="stylesheet" href="styles.css?v=6049d40b468a">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=a0de1983d8e0"></script>
-  <script defer src="editor.js?v=d00cace39efb"></script>
+  <script defer src="editor.js?v=8a720b4c0057"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -148,28 +148,32 @@ document.addEventListener("DOMContentLoaded", async () => {
         </figure>
 
         <div id="quick-display-bar" class="quick-display-bar" role="group" aria-label="Quick Settings">
-          <button id="quick-power" type="button" class="quick-power-btn" aria-pressed="true">Power: On</button>
-          <button id="quick-caps" type="button" class="quick-power-btn" aria-label="All caps" aria-pressed="true">Caps: On</button>
+          <div class="quick-toggles">
+            <button id="quick-power" type="button" class="quick-toggle" aria-pressed="true">Power</button>
+            <button id="quick-caps" type="button" class="quick-toggle" aria-label="All caps" aria-pressed="true">Caps</button>
+          </div>
           <input id="enabled" type="checkbox" checked hidden>
           <input id="all-caps" type="checkbox" checked hidden>
-          <div class="quick-brightness-control range-control">
-            <div class="control-label">
-              <label for="brightness">Brightness</label>
-              <output id="brightness-value" for="brightness">78%</output>
+          <div class="quick-sliders">
+            <div class="range-control">
+              <div class="control-label">
+                <label for="brightness">Brightness</label>
+                <output id="brightness-value" for="brightness">78%</output>
+              </div>
+              <input id="brightness" type="range" min="0" max="100" value="78">
             </div>
-            <input id="brightness" type="range" min="0" max="100" value="78">
-          </div>
-          <div class="quick-motion-controls">
             <div id="scroll-options" class="range-control">
               <div class="control-label"><label for="scroll-speed">Scroll speed</label><output id="scroll-speed-value" for="scroll-speed">18 px/s</output></div>
               <input id="scroll-speed" type="range" min="0" max="50" value="18">
             </div>
+          </div>
+          <div class="quick-motion-controls">
             <div id="quick-placement-controls">
               <div id="scroll-direction-field" data-choice-label="Scroll direction">
                 <select id="scroll-direction" hidden><option value="left">Left</option><option value="right">Right</option><option value="bounce">Bounce</option></select>
               </div>
               <div id="alignment-field" data-choice-label="Text alignment" hidden>
-                <select id="alignment" aria-describedby="message-preview-note" hidden><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option></select>
+                <select id="alignment" aria-describedby="message-preview-note" hidden><option value="left" selected>Left</option><option value="center">Center</option><option value="right">Right</option></select>
               </div>
             </div>
           </div>
