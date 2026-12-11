@@ -171,23 +171,6 @@ input { accent-color: var(--accent); }
 }
 .offline-shortcut:hover { border-color: var(--highlight-border); background: var(--raised-hover); color: var(--selected-ink); }
 
-.tuning-nav { display: flex; gap: .2rem; margin-top: .42rem; border-bottom: 1px solid var(--line); }
-.tuning-nav button {
-  min-height: 44px;
-  flex: 1 1 0;
-  padding: .3rem .4rem;
-  border: 0;
-  background: transparent;
-  border-radius: .48rem .48rem 0 0;
-  color: var(--muted);
-  font-size: .83rem;
-  font-weight: 650;
-  white-space: nowrap;
-}
-.tuning-nav button[aria-pressed="true"] {
-  color: var(--accent-text);
-  box-shadow: inset 0 -2px var(--accent);
-}
 .icon-button {
   height: 44px;
   width: 44px;
@@ -512,6 +495,26 @@ input { accent-color: var(--accent); }
 .quick-motion-controls legend { font-size: .84rem; }
 .quick-motion-controls .choice-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .quick-motion-controls .choice-options label > span { flex: 1; padding-inline: .4rem; }
+.more-motion-options { grid-column: 1 / -1; min-width: 0; }
+.more-motion-options summary {
+  min-height: 44px;
+  padding-block: .67rem;
+  border-radius: .35rem;
+  color: var(--muted);
+  font-size: .84rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+.more-motion-options summary:hover,
+.more-motion-options[open] summary { color: var(--ink); }
+.more-motion-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: .65rem 1rem;
+  padding-block: .15rem .4rem;
+  font-size: .84rem;
+}
+.more-motion-fields > .hint { grid-column: 1 / -1; }
 
 .message { margin-top: 1.1rem; }
 .control-label { display: flex; align-items: baseline; justify-content: space-between; gap: .4rem .7rem; flex-wrap: wrap; font-weight: 600; }
@@ -589,7 +592,6 @@ input { accent-color: var(--accent); }
   border-inline-start: 0;
   border-top: 1px solid var(--line);
 }
-.control-group { border: 0; }
 .control-content { padding: .95rem 0 .25rem; font-size: .92rem; }
 .control-content, [data-effect-panel], .effect-detail, .cipher-timed-controls { display: grid; gap: .85rem; }
 .active-effect-heading { font-size: 1rem; font-weight: 680; color: var(--ink); letter-spacing: -.01em; }
@@ -804,23 +806,6 @@ input { accent-color: var(--accent); }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem 1.1rem; }
 .typewriter-colors { grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr)); }
 .toggle input { width: 20px; height: 20px; flex: 0 0 auto; cursor: pointer; }
-.compact-toggle { justify-content: flex-start; width: fit-content; min-height: 44px; padding-inline: .35rem; gap: .5rem; cursor: pointer; }
-.compact-toggle input { margin: 0; }
-.display-toggles {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: .35rem .95rem;
-  padding-top: .35rem;
-  border-top: 1px solid var(--line);
-}
-.display-toggles .compact-toggle {
-  display: inline-flex;
-  align-items: center;
-  flex: 0 0 auto;
-  padding-inline: 0;
-  white-space: nowrap;
-}
 
 .effect-picker { min-width: 0; padding: 0; border: 0; }
 .effect-page { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .65rem; }

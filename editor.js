@@ -10,8 +10,6 @@ const count = document.querySelector("#count");
 const messageError = document.querySelector("#message-error");
 const brightness = document.querySelector("#brightness");
 const allCaps = document.querySelector("#all-caps");
-const allCapsOption = document.querySelector("#all-caps-option");
-const displayCapsLabel = document.querySelector("#display-caps-label");
 const enabled = document.querySelector("#enabled");
 const canvas = document.querySelector("#matrix");
 const context = canvas.getContext("2d");
@@ -41,8 +39,6 @@ const previewUseBanner = document.querySelector("#preview-use-banner");
 const previewRetrySave = document.querySelector("#preview-retry-save");
 const quickPower = document.querySelector("#quick-power");
 const quickCaps = document.querySelector("#quick-caps");
-const quickBrightness = document.querySelector("#quick-brightness");
-const quickBrightnessValue = document.querySelector("#quick-brightness-value");
 const messagePreviewNote = document.querySelector("#message-preview-note");
 const messageDraftNote = document.querySelector("#message-draft-note");
 const effectLibraryPages = [...document.querySelectorAll("[data-effect-page]")];
@@ -138,11 +134,13 @@ const multiColorSaturationField = document.querySelector("#multi-color-saturatio
 const paletteSlots = [...document.querySelectorAll('[data-effect-panel="multi-color"] .palette-slot')];
 const extraSwatches = ["third", "fourth", "fifth"].map(slot => document.querySelector("#multi-color-" + slot));
 const multiColorPattern = document.querySelector("#multi-color-pattern");
-const motionStaticNote = document.querySelector("#motion-static-note");
 const scrollOptions = document.querySelector("#scroll-options");
 const scrollDirectionField = document.querySelector("#scroll-direction-field");
 const alignmentField = document.querySelector("#alignment-field");
-const clipNote = document.querySelector("#clip-note");
+const quickPlacementControls = document.querySelector("#quick-placement-controls");
+const moreMotionOptions = document.querySelector("#more-motion-options");
+const moreMotionSummary = moreMotionOptions?.querySelector?.("summary");
+const longTextField = document.querySelector("#long-text-field");
 const mode = document.querySelector("#mode");
 const devicePanel = document.querySelector("#device-panel");
 const devicePanelLabel = devicePanel.querySelector("summary");
@@ -1987,10 +1985,8 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
     gradientPulseOption.disabled = !canColorPulse;
     if (!canColorPulse && gradientDirection.value === "color-pulse") gradientDirection.value = "horizontal";
   }
-  if (allCapsOption) {
-    allCapsOption.hidden = Boolean(device && deviceState.config.allCaps === undefined);
-    if (allCapsOption.hidden) allCaps.checked = true;
-  }
+  const canAllCaps = !device || deviceState.config.allCaps !== undefined;
+  if (allCaps && !canAllCaps) allCaps.checked = true;
   if (waveAnchorField) {
     waveAnchorField.hidden = !canAnchorWave;
     if (!canAnchorWave) waveAnchor.value = "text";
@@ -2075,24 +2071,20 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   }
   const capsLabel = draft.allCaps ? "Caps: On" : "Caps: Off";
   if (quickCaps) {
-    quickCaps.hidden = Boolean(allCapsOption?.hidden);
+    quickCaps.hidden = !canAllCaps;
     quickCaps.setAttribute("aria-pressed", String(draft.allCaps));
     quickCaps.textContent = capsLabel;
   }
-  if (displayCapsLabel) displayCapsLabel.textContent = capsLabel;
-  if (quickBrightness) {
-    quickBrightness.value = String(draft.brightness);
-    quickBrightness.setAttribute?.("aria-valuetext", `${draft.brightness}%`);
-  }
-  if (quickBrightnessValue) quickBrightnessValue.value = `${draft.brightness}%`;
   if (activeEffectHeading) activeEffectHeading.textContent = `${effectTitle(draft.effect)} settings`;
   const scrollableEffect = effectPanels.find(section => section.dataset.effectPanel === draft.effect)?.dataset.scrollDefault !== undefined;
   const stationary = draft.motion.speed === 0;
   scrollSpeedValue.value = `${draft.motion.speed} px/s`;
   scrollSpeed.setAttribute("aria-valuetext", stationary ? "0 pixels per second, stationary" : `${draft.motion.speed} pixels per second`);
-  scrollDirectionField.hidden = stationary;
+  scrollDirectionField.hidden = !scrollableEffect || stationary;
   const typingFollow = draft.effect === "typewriter" && canFollow && valid && textWidth(draft.message) > width;
   alignmentField.hidden = !stationary || typingFollow;
+  if (quickPlacementControls) quickPlacementControls.hidden = scrollDirectionField.hidden && alignmentField.hidden;
+  const focusedMotionOption = moreMotionOptions?.contains?.(document.activeElement) ? document.activeElement : null;
   const wideStationary = valid && stationary && displayTextWidth(draft) > width;
   const pagingFeature = textPagingFeature(draft.effect);
   const stagedPages = pagingFeature === "reveal-paging";
@@ -2101,7 +2093,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   const paging = showPaging && draft.motion.longText === "pages";
   if (longText && pageHold) {
     const pendingPaging = pagingFeature && !canPage && draft.motion.longText === "pages";
-    document.querySelector("#long-text-field").hidden = !(showPaging && canPage) && !pendingPaging;
+    longTextField.hidden = !(showPaging && canPage) && !pendingPaging;
     const pagesOption = longText.querySelector?.('option[value="pages"]');
     if (pagesOption) pagesOption.disabled = !canPage;
     document.querySelector("#page-hold-field").hidden = stagedPages || !paging || !canPage;
@@ -2110,10 +2102,6 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
     pageHoldValue.value = `${draft.motion.pageMs / 1000} s`;
     pageHold.setAttribute("aria-valuetext", pageHoldValue.value);
   }
-  clipNote.hidden = !wideStationary || paging;
-  clipNote.textContent = typingFollow
-    ? "Long messages start at the left and shift to keep new text in view."
-    : "Text outside the display is cropped.";
   if (messagePreviewNote) {
     messagePreviewNote.hidden = !wideStationary;
     if (wideStationary) {
@@ -2122,17 +2110,8 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
         ? `Long text (${textWidth(draft.message)} px > 64 px): starts left and pans to follow new letters.`
         : paging ? `${pageCount} ${pageCount === 1 ? "page" : "pages"} · ${(stagedPages ? draft.settings.holdMs : draft.motion.pageMs) / 1000} s ${stagedPages ? "hold" : "each"}`
           : `Stationary (${draft.motion.alignment}): text wider than 64 px is cropped on the display.` +
-            (showPaging && canPage ? " Choose Show in pages in Text movement." :
+            (showPaging && canPage ? " Choose Show in pages under More motion options." :
               scrollableEffect ? " Increase Scroll speed in Quick Settings to scroll." : "");
-    }
-  }
-  if (motionStaticNote) {
-    motionStaticNote.hidden = scrollableEffect;
-    if (!scrollableEffect) {
-      motionStaticNote.textContent = `${effectTitle(draft.effect)} doesn’t scroll horizontally.` +
-        (typingFollow
-          ? " Long messages start left and pan automatically while typing."
-          : " Choose Text alignment in Quick Settings.");
     }
   }
   if (typingShiftNote) {
@@ -2163,6 +2142,14 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
     const duration = turnPause.valueAsNumber;
     turnPauseValue.value = duration === 0 ? "Off" : `${duration / 1000} s`;
     turnPause.setAttribute("aria-valuetext", turnPauseValue.value);
+  }
+  if (moreMotionOptions) {
+    moreMotionOptions.hidden = !showRepeat && turnPauseField?.hidden !== false && longTextField?.hidden !== false;
+    if (moreMotionOptions.hidden) moreMotionOptions.open = false;
+    if (focusedMotionOption?.closest?.("[hidden]")) {
+      const next = !moreMotionOptions.hidden ? moreMotionSummary : scrollableEffect ? scrollSpeed : message;
+      next?.focus({ preventScroll: true });
+    }
   }
   const rainbow = draft.effect === "marquee" && draft.settings.colorMode === "rainbow";
   if (marqueeColorModeField) marqueeColorModeField.hidden = !canRainbow;
@@ -2709,9 +2696,6 @@ quickPower?.addEventListener("click", () => {
   }
 });
 quickCaps?.addEventListener("click", () => allCaps?.click());
-quickBrightness?.addEventListener("input", () => {
-  brightness.value = quickBrightness.value;
-});
 pause.addEventListener("click", () => {
   paused = !paused;
   updateEditor();
@@ -4540,16 +4524,6 @@ bindChoices();
 bindPalettePresets();
 bindPaletteReorder();
 bindEffectLibraryKeyboard();
-const tuningButtons = [...document.querySelectorAll("[data-panel-button]")];
-const tuningGroups = [...document.querySelectorAll("section.control-group[data-group]")];
-function activateTuningPanel(name) {
-  if (!tuningGroups.length) return;
-  for (const tab of tuningButtons) tab.setAttribute("aria-pressed", String(tab.dataset.panelButton === name));
-  for (const group of tuningGroups) group.hidden = group.dataset.group !== name;
-}
-for (const button of tuningGroups.length ? tuningButtons : []) {
-  button.addEventListener("click", () => activateTuningPanel(button.dataset.panelButton));
-}
 effectPagePrevious?.addEventListener("click", () => stepEffectLibrary(-1));
 effectPageNext?.addEventListener("click", () => stepEffectLibrary(1));
 bindSavedLooks();

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=bd059ae5c428">
+  <link rel="stylesheet" href="styles.css?v=00a1bb4a79c0">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=a0de1983d8e0"></script>
-  <script defer src="editor.js?v=c2c2ac6acd66"></script>
+  <script defer src="editor.js?v=d00cace39efb"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -150,22 +150,53 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div id="quick-display-bar" class="quick-display-bar" role="group" aria-label="Quick Settings">
           <button id="quick-power" type="button" class="quick-power-btn" aria-pressed="true">Power: On</button>
           <button id="quick-caps" type="button" class="quick-power-btn" aria-label="All caps" aria-pressed="true">Caps: On</button>
+          <input id="enabled" type="checkbox" checked hidden>
+          <input id="all-caps" type="checkbox" checked hidden>
           <div class="quick-brightness-control range-control">
             <div class="control-label">
-              <label for="quick-brightness">Brightness</label>
-              <output id="quick-brightness-value" for="quick-brightness">78%</output>
+              <label for="brightness">Brightness</label>
+              <output id="brightness-value" for="brightness">78%</output>
             </div>
-            <input id="quick-brightness" type="range" min="0" max="100" value="78">
+            <input id="brightness" type="range" min="0" max="100" value="78">
           </div>
           <div class="quick-motion-controls">
             <div id="scroll-options" class="range-control">
               <div class="control-label"><label for="scroll-speed">Scroll speed</label><output id="scroll-speed-value" for="scroll-speed">18 px/s</output></div>
               <input id="scroll-speed" type="range" min="0" max="50" value="18">
             </div>
-            <div id="alignment-field" data-choice-label="Text alignment" hidden>
-              <select id="alignment" aria-describedby="clip-note" hidden><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option></select>
+            <div id="quick-placement-controls">
+              <div id="scroll-direction-field" data-choice-label="Scroll direction">
+                <select id="scroll-direction" hidden><option value="left">Left</option><option value="right">Right</option><option value="bounce">Bounce</option></select>
+              </div>
+              <div id="alignment-field" data-choice-label="Text alignment" hidden>
+                <select id="alignment" aria-describedby="message-preview-note" hidden><option value="left">Left</option><option value="center" selected>Center</option><option value="right">Right</option></select>
+              </div>
             </div>
           </div>
+          <details id="more-motion-options" class="more-motion-options" hidden>
+            <summary>More motion options</summary>
+            <div id="motion-controls" class="more-motion-fields">
+              <div id="repeat-options" data-choice-label="Repeat">
+                <select id="repeat-mode" aria-controls="repeat-pause-field" hidden><option value="continuous">Continuous</option><option value="pause">With pause</option></select>
+              </div>
+              <div id="repeat-pause-field" class="range-control" hidden>
+                <div class="control-label"><label for="repeat-pause">Pause between passes</label><output id="repeat-pause-value" for="repeat-pause">1.5 s</output></div>
+                <input id="repeat-pause" type="range" min="250" max="12000" step="250" value="1500">
+              </div>
+              <div id="turn-pause-field" class="range-control" hidden>
+                <div class="control-label"><label for="turn-pause">Pause at turn</label><output id="turn-pause-value" for="turn-pause">0 s</output></div>
+                <input id="turn-pause" type="range" min="0" max="3000" step="250" value="0">
+              </div>
+              <div id="long-text-field" data-choice-label="Long text" hidden>
+                <select id="long-text" aria-controls="page-hold-field" aria-describedby="page-hold-note message-preview-note" hidden><option value="clip">Crop</option><option value="pages">Show in pages</option></select>
+              </div>
+              <div id="page-hold-field" class="range-control" hidden>
+                <div class="control-label"><label for="page-hold">Time per page</label><output id="page-hold-value" for="page-hold">3 s</output></div>
+                <input id="page-hold" type="range" min="1000" max="10000" step="250" value="3000">
+              </div>
+              <p id="page-hold-note" class="hint" hidden>Each page uses the effect’s hold time.</p>
+            </div>
+          </details>
         </div>
 
         <div class="message">
@@ -223,12 +254,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       <section class="tuning" aria-labelledby="tuning-title">
         <h2 id="tuning-title">Controls</h2>
-        <div class="tuning-nav" aria-label="Control groups">
-          <button type="button" data-panel-button="style" aria-controls="style-controls" aria-pressed="true">Effect</button>
-          <button type="button" data-panel-button="motion" aria-controls="motion-controls" aria-pressed="false">Text movement</button>
-          <button type="button" data-panel-button="display" aria-controls="display-controls" aria-pressed="false">Display</button>
-        </div>
-        <section class="control-group" data-group="style">
+        <section aria-labelledby="active-effect-heading">
           <div id="style-controls" class="control-content">
             <p id="active-effect-heading" class="active-effect-heading" tabindex="-1">Marquee settings</p>
             <div data-effect-panel="marquee" data-scroll-default="18">
@@ -794,48 +820,6 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <input id="express-gap" type="range" min="1" max="4" step="1" value="2" data-setting="expressGap" data-unit=" px">
               </div>
               <label class="toggle">Steam<input id="express-steam" data-setting="expressSteam" type="checkbox"></label>
-            </div>
-          </div>
-        </section>
-
-        <section class="control-group" data-group="motion" hidden>
-          <div id="motion-controls" class="control-content">
-            <p id="motion-static-note" class="hint" hidden></p>
-            <div id="scroll-direction-field" data-choice-label="Scroll direction">
-              <select id="scroll-direction" aria-controls="repeat-options turn-pause-field" hidden><option value="left">Left</option><option value="right">Right</option><option value="bounce">Bounce</option></select>
-            </div>
-            <div id="repeat-options" data-choice-label="Repeat">
-              <select id="repeat-mode" aria-controls="repeat-pause-field" hidden><option value="continuous">Continuous</option><option value="pause">With pause</option></select>
-            </div>
-            <div id="repeat-pause-field" class="range-control" hidden>
-              <div class="control-label"><label for="repeat-pause">Pause between passes</label><output id="repeat-pause-value" for="repeat-pause">1.5 s</output></div>
-              <input id="repeat-pause" type="range" min="250" max="12000" step="250" value="1500">
-            </div>
-            <div id="turn-pause-field" class="range-control" hidden>
-              <div class="control-label"><label for="turn-pause">Pause at turn</label><output id="turn-pause-value" for="turn-pause">0 s</output></div>
-              <input id="turn-pause" type="range" min="0" max="3000" step="250" value="0">
-            </div>
-            <div id="long-text-field" data-choice-label="Long text" hidden>
-              <select id="long-text" aria-controls="page-hold-field" aria-describedby="page-hold-note clip-note" hidden><option value="clip">Crop</option><option value="pages">Show in pages</option></select>
-            </div>
-            <div id="page-hold-field" class="range-control" hidden>
-              <div class="control-label"><label for="page-hold">Time per page</label><output id="page-hold-value" for="page-hold">3 s</output></div>
-              <input id="page-hold" type="range" min="1000" max="10000" step="250" value="3000">
-            </div>
-            <p id="page-hold-note" class="hint" hidden>Each page uses the effect’s hold time.</p>
-            <p id="clip-note" class="hint" hidden>Text outside the display is cropped.</p>
-          </div>
-        </section>
-
-        <section class="control-group" data-group="display" hidden>
-          <div id="display-controls" class="control-content display-settings">
-            <div class="range-control">
-              <div class="control-label"><label for="brightness">Brightness</label><output id="brightness-value" for="brightness">78%</output></div>
-              <input id="brightness" type="range" min="0" max="100" value="78">
-            </div>
-            <div class="display-toggles display-options">
-              <label class="toggle compact-toggle"><span>Power</span><input id="enabled" type="checkbox" aria-label="Display power" checked></label>
-              <label id="all-caps-option" class="toggle compact-toggle"><span id="display-caps-label">Caps: On</span><input id="all-caps" type="checkbox" aria-label="All caps" checked></label>
             </div>
           </div>
         </section>
