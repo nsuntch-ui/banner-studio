@@ -14,6 +14,13 @@ const enabled = document.querySelector("#enabled");
 const canvas = document.querySelector("#matrix");
 const context = canvas.getContext("2d");
 const previewEl = document.querySelector(".preview");
+const previewHeading = document.querySelector("#preview-heading");
+const previewDimensions = document.querySelector("#preview-dimensions");
+const previewModeToggle = document.querySelector("#preview-mode-toggle");
+const previewEditPanel = document.querySelector("#preview-edit-panel");
+const previewCanvasPanel = document.querySelector("#preview-canvas-panel");
+const stageTitle = document.querySelector("#stage-title");
+const stageStatus = document.querySelector("#stage-status");
 const status = document.querySelector("#status");
 const mainConnectionStatus = document.querySelector("#main-connection-status");
 const bannerIdentity = document.querySelector("#banner-identity");
@@ -157,6 +164,7 @@ const pairingField = document.querySelector("#pairing-field");
 const pairingCode = document.querySelector("#pairing-code");
 const simulation = document.querySelector("#simulation");
 const settingsButton = document.querySelector("#settings-button");
+const addBannerOpen = document.querySelector("#add-banner-open");
 const settingsDialog = document.querySelector("#settings-dialog");
 const settingsClose = document.querySelector("#settings-close");
 const layoutTheme = document.querySelector("#layout-theme");
@@ -225,13 +233,15 @@ const paradeIcons = [
 const paradeWidth = 7;
 const paradeTextOffset = paradeWidth + 2;
 const layoutDescriptions = {
-  workbench: "Controls beside preview on wide screens; effect cards and tabs on phones.",
-  compact: "Tighter spacing for smaller screens.",
-  focus: "Single column centered around the banner preview.",
-  console: "Pinned preview beside controls on wide screens.",
+  relaxed: "Balanced spacing with controls beside the preview on wide screens.",
+  compact: "Tighter spacing so more controls fit without scrolling.",
 };
 
 let activeEffect;
+let previewMode = "edit";
+let savedMessageSelection = null;
+let settingsOpener = null;
+const hasCombinedPreview = Boolean(previewEditPanel && previewCanvasPanel && previewModeToggle);
 let draft = readEditor();
 let initialPreviewConfig = null;
 let applied = draft;
@@ -410,7 +420,8 @@ function connectionAdvice(error) {
 function applyAppearance(control, key) {
   if (!control?.options) return;
   const saved = preference(key);
-  if ([...control.options].some(option => option.value === saved)) control.value = saved;
+  const initial = key === "layout" ? (saved === "compact" ? "compact" : "relaxed") : saved;
+  if ([...control.options].some(option => option.value === initial)) control.value = initial;
   const update = () => {
     if (document.documentElement?.dataset) document.documentElement.dataset[key] = control.value;
     savePreference(key, control.value);
@@ -636,6 +647,62 @@ function bindPaletteReorder() {
   });
 }
 
+function isVisibleControl(el) {
+  if (!el || el.disabled) return false;
+  if ("isConnected" in el && !el.isConnected) return false;
+  if (el.hidden || el.closest?.("[hidden]")) return false;
+  if (el.tagName === "P" && !(el.tabIndex >= 0)) return false;
+  return true;
+}
+
+function rememberMessageSelection() {
+  if (!message) return;
+  try {
+    const start = typeof message.selectionStart === "number" ? message.selectionStart : message.value.length;
+    const end = typeof message.selectionEnd === "number" ? message.selectionEnd : start;
+    savedMessageSelection = {
+      start,
+      end,
+      direction: message.selectionDirection ?? "none",
+      value: message.value,
+    };
+  } catch {}
+}
+
+function syncPreviewMode() {
+  if (!hasCombinedPreview) return;
+  const showingPreview = previewMode === "preview";
+  if (previewEl?.dataset) previewEl.dataset.previewMode = previewMode;
+  previewEditPanel.hidden = previewEditPanel.inert = showingPreview;
+  previewCanvasPanel.hidden = previewCanvasPanel.inert = !showingPreview;
+  if (pause) pause.hidden = pause.inert = !showingPreview;
+  if (previewHeading) previewHeading.textContent = showingPreview ? "Banner preview" : "Message";
+  if (previewDimensions) previewDimensions.hidden = !showingPreview;
+  previewModeToggle.textContent = showingPreview ? "Edit message" : "Preview";
+}
+
+function focusPreviewControl() {
+  const target = isVisibleControl(pause) ? pause
+    : isVisibleControl(previewModeToggle) ? previewModeToggle
+    : isVisibleControl(message) ? message
+    : null;
+  target?.focus?.({ preventScroll: true });
+}
+
+function focusStageFallback() {
+  const target = [mainConnectionStatus, addBannerOpen, settingsButton].find(isVisibleControl);
+  target?.focus?.({ preventScroll: true });
+}
+
+function focusAfterSettingsClose(preferAddBanner = false) {
+  const opener = settingsOpener;
+  settingsOpener = null;
+  const target = preferAddBanner && isVisibleControl(addBannerOpen) ? addBannerOpen
+    : isVisibleControl(opener) ? opener
+    : [mainConnectionStatus, addBannerOpen, settingsButton].find(isVisibleControl);
+  target?.focus?.({ preventScroll: true });
+}
+
 function updateStickyPreviewClearance() {
   const rootStyle = document.documentElement?.style;
   if (!rootStyle) return;
@@ -667,6 +734,11 @@ function setConnectPath(path) {
 
 function openSettings(view = "app") {
   if (!settingsDialog || settingsDialog.open) return;
+  if (!settingsOpener && typeof document.activeElement !== "undefined" &&
+      document.activeElement && document.activeElement !== document.body &&
+      !settingsDialog.contains?.(document.activeElement)) {
+    settingsOpener = document.activeElement;
+  }
   settingsDialog.dataset.view = view;
   settingsTitle.textContent = view === "add" ? "Add banner" : view === "banner" ? "Banner settings" : "App settings";
   if (view !== "app") {
@@ -714,7 +786,7 @@ function applyPendingDraft() {
   }
   updateEditor();
   if (hadRecoveryFocus && previewRecovery?.hidden) {
-    pause?.focus?.({ preventScroll: true });
+    focusPreviewControl();
   } else if (hadSettingsFocus && retry?.hidden) {
     connectionTitle?.focus?.({ preventScroll: true });
   }
@@ -753,7 +825,7 @@ function useBannerSettings() {
   applied = deviceState.config;
   updateEditor();
   if (hadRecoveryFocus && previewRecovery?.hidden) {
-    pause?.focus?.({ preventScroll: true });
+    focusPreviewControl();
   } else if (hadSettingsFocus && settingsUseBanner?.hidden) {
     connectionTitle?.focus?.({ preventScroll: true });
   }
@@ -774,7 +846,7 @@ async function promptInstall() {
   const prompt = deferredInstallPrompt;
   deferredInstallPrompt = null;
   updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
-  if (hadStageFocus && installApp?.hidden) mainConnectionStatus?.focus?.({ preventScroll: true });
+  if (hadStageFocus && installApp?.hidden) focusStageFallback();
   else if (hadSettingsFocus && settingsInstallApp?.hidden && settingsDialog?.open) {
     (!reconnect?.hidden && !reconnect?.disabled ? reconnect : connectionTitle)?.focus?.({ preventScroll: true });
   }
@@ -1507,12 +1579,18 @@ function updateStatus(valid, dirty) {
   const canAdd = hosted && !device && !target;
   const knownBanner = Boolean(device || rememberedDevice || localOrigin);
   const pendingOfflineDraft = Boolean(device && !online && dirty);
+  if (addBannerOpen) addBannerOpen.hidden = !canAdd;
   if (mainConnectionStatus) {
     const connectionState = canAdd ? "unpaired" : disconnected ? "disconnected" : onBannerHotspot ? "direct" : "wifi";
     const connectionLabel = canAdd ? "Add banner" : disconnected ? "Disconnected" : onBannerHotspot
       ? "Connected directly to Banner" : "Connected over Wi-Fi";
     mainConnectionStatus.dataset.state = connectionState;
     if (mainConnectionStatus.textContent !== connectionLabel) mainConnectionStatus.textContent = connectionLabel;
+    if (mainConnectionStatus.tagName === "BUTTON") mainConnectionStatus.hidden = canAdd;
+  }
+  if (stageTitle && bannerName) {
+    const titleLabel = knownBanner ? (currentBannerName() || "LED Banner") : "LED Banner";
+    if (stageTitle.textContent !== titleLabel) stageTitle.textContent = titleLabel;
   }
   if (bannerIdentity) bannerIdentity.hidden = !knownBanner;
   if (bannerName) {
@@ -1759,11 +1837,18 @@ function updateStatus(valid, dirty) {
   const installInSettings = hadInstallFocus && document.activeElement === settingsInstallApp;
   if (installApp) installApp.hidden = !canInstall;
   if (settingsInstallApp) settingsInstallApp.hidden = !canInstall;
+  if (stageStatus) {
+    stageStatus.hidden = Boolean(
+      (!bannerIdentity || bannerIdentity.hidden) &&
+      (!mainConnectionStatus || mainConnectionStatus.hidden) &&
+      (!installApp || installApp.hidden),
+    );
+  }
   if (hadInstallFocus) {
     if (installInSettings && settingsDialog?.open) {
       (!reconnect?.hidden && !reconnect?.disabled ? reconnect : connectionTitle)?.focus?.({ preventScroll: true });
     } else {
-      mainConnectionStatus?.focus?.({ preventScroll: true });
+      focusStageFallback();
     }
   }
 
@@ -2160,8 +2245,13 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
     moreMotionOptions.hidden = !showRepeat && turnPauseField?.hidden !== false && longTextField?.hidden !== false;
     if (moreMotionOptions.hidden) moreMotionOptions.open = false;
     if (focusedMotionOption?.closest?.("[hidden]")) {
-      const next = !moreMotionOptions.hidden ? moreMotionSummary : scrollableEffect ? scrollSpeed : message;
-      next?.focus({ preventScroll: true });
+      const fallbackControl = (!hasCombinedPreview || previewMode === "edit") && isVisibleControl(message)
+        ? message
+        : previewModeToggle ?? pause;
+      const next = !moreMotionOptions.hidden ? moreMotionSummary
+        : scrollableEffect ? scrollSpeed
+        : fallbackControl;
+      next?.focus?.({ preventScroll: true });
     }
   }
   const rainbow = draft.effect === "marquee" && draft.settings.colorMode === "rainbow";
@@ -2721,6 +2811,42 @@ pause.addEventListener("click", () => {
   updateEditor();
   announceConnection(paused ? "Preview paused" : "Preview playing");
 });
+for (const eventName of ["input", "keyup", "mouseup", "select"]) {
+  message?.addEventListener?.(eventName, rememberMessageSelection);
+}
+document.addEventListener?.("selectionchange", () => {
+  if (document.activeElement === message) rememberMessageSelection();
+});
+previewModeToggle?.addEventListener("click", () => {
+  if (!hasCombinedPreview) return;
+  if (previewMode === "edit") {
+    if (!validMessage(draft.message)) {
+      updateEditor();
+      message?.focus?.({ preventScroll: true });
+      return;
+    }
+    rememberMessageSelection();
+    previewMode = "preview";
+    syncPreviewMode();
+    paint();
+    updateStickyPreviewClearance();
+    previewModeToggle.focus?.({ preventScroll: true });
+    return;
+  }
+  previewMode = "edit";
+  syncPreviewMode();
+  updateStickyPreviewClearance();
+  message?.focus?.({ preventScroll: true });
+  if (savedMessageSelection && message && message.value === savedMessageSelection.value) {
+    try {
+      message.setSelectionRange?.(
+        savedMessageSelection.start,
+        savedMessageSelection.end,
+        savedMessageSelection.direction ?? "none",
+      );
+    } catch {}
+  }
+});
 connection.addEventListener("click", () => {
   online = !online;
   waitingForRetry = online && !sameConfig(applied, draft);
@@ -2764,9 +2890,22 @@ deviceForm.addEventListener("submit", event => {
   }
   connectDevice(origin, key, { userGesture: true });
 });
-settingsButton?.addEventListener("click", () => openSettings());
-mainConnectionStatus?.addEventListener("click", openGuidedConnect);
-bannerSettingsOpen?.addEventListener("click", openGuidedConnect);
+settingsButton?.addEventListener("click", () => {
+  settingsOpener = settingsButton;
+  openSettings();
+});
+addBannerOpen?.addEventListener("click", () => {
+  settingsOpener = addBannerOpen;
+  openGuidedConnect();
+});
+mainConnectionStatus?.addEventListener("click", () => {
+  settingsOpener = mainConnectionStatus;
+  openGuidedConnect();
+});
+bannerSettingsOpen?.addEventListener("click", () => {
+  settingsOpener = bannerSettingsOpen;
+  openGuidedConnect();
+});
 bannerNameForm?.addEventListener("submit", event => {
   event.preventDefault();
   if (!localOrigin && !rememberedDevice) return;
@@ -2909,10 +3048,18 @@ async function openOfflineGuide() {
 }
 offlineMode?.addEventListener("click", openOfflineGuide);
 offlineClose?.addEventListener("click", () => offlineDialog.close());
-settingsClose?.addEventListener("click", () => settingsDialog.close());
+settingsClose?.addEventListener("click", () => {
+  settingsDialog.close();
+  focusAfterSettingsClose(settingsDialog.dataset.view === "add");
+});
 settingsDialog?.addEventListener?.("close", () => {
   setBannerForgetConfirmation(false);
   setWifiForgetConfirmation(false);
+  if (settingsOpener !== null || (typeof document.activeElement !== "undefined" &&
+      (!document.activeElement || document.activeElement === document.body ||
+       settingsDialog.contains?.(document.activeElement)))) {
+    focusAfterSettingsClose(settingsDialog.dataset.view === "add");
+  }
 });
 localAppLink?.addEventListener("click", async () => {
   if (!localOrigin || !device || !online || openingApp) return;
@@ -2944,7 +3091,7 @@ document.querySelector("#disconnect-confirm")?.addEventListener("click", () => {
   setBannerForgetConfirmation(false);
   disconnectDevice();
   settingsDialog.close?.();
-  mainConnectionStatus?.focus?.();
+  focusAfterSettingsClose(true);
 });
 showPairing.addEventListener("click", () => {
   const visible = pairingField.hidden;
@@ -4549,6 +4696,7 @@ effectPageNext?.addEventListener("click", () => stepEffectLibrary(1));
 bindSavedLooks();
 applyAppearance(layoutTheme, "layout");
 applyAppearance(colorScheme, "palette");
+syncPreviewMode();
 updateEditor();
 initialPreviewConfig = cloneConfig(draft);
 if (document.querySelector('meta[name="banner-hosted-app"]')) {
