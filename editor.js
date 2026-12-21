@@ -2727,6 +2727,8 @@ async function connectDevice(origin, key, options = {}) {
   const hadDevice = Boolean(device);
   const priorKey = rememberedDevice?.key ?? device?.key ?? null;
   const priorOrigin = rememberedDevice?.origin ?? device?.origin ?? null;
+  const switching = Boolean(options.claim && rememberedDevice);
+  const savedKey = switching && rememberedPersisted ? priorKey : null;
   const priorApplied = applied ?? startingDraft;
   let checkDraftCompatibility = false;
   connectButton.disabled = true;
@@ -2756,8 +2758,12 @@ async function connectDevice(origin, key, options = {}) {
         key = await bannerDevice.claim(origin, options.claim);
         if (epoch !== sessionEpoch) return;
       }
-      rememberDevice({ origin, key, ...(options.fallback ? { fallback: options.fallback } : {}) }, {});
-      clearHandoff();
+      // A switch remains cancelable through the first display read. For initial
+      // pairing retain the redeemed key so an interrupted read can be retried.
+      if (!switching) {
+        rememberDevice({ origin, key, ...(options.fallback ? { fallback: options.fallback } : {}) }, {});
+        clearHandoff();
+      }
       permissionState = "granted";
     }
     const resolvedKey = key || await bannerDevice.pair(origin);
@@ -2769,6 +2775,11 @@ async function connectDevice(origin, key, options = {}) {
       ...(options.fallback ? { fallback: options.fallback } : {}),
     }, preferHostname, timeout, epoch);
     if (epoch !== sessionEpoch) return;
+    if (switching && (readRememberedDevice()?.key ?? null) !== savedKey) {
+      clearHandoff();
+      nextRetry = 0;
+      return;
+    }
     device = next;
     reading = null;
     deviceState = result;
@@ -2817,7 +2828,10 @@ async function connectDevice(origin, key, options = {}) {
       permissionState = permission;
     }
     const rejectedClaim = Boolean(options.claim && (error.status === 403 || error.status === 400));
-    if (rejectedClaim || error.status === 401) {
+    if (switching) {
+      clearHandoff();
+      nextRetry = 0;
+    } else if (rejectedClaim || error.status === 401) {
       clearHandoff();
       needsPairing = true;
     }
@@ -2827,6 +2841,7 @@ async function connectDevice(origin, key, options = {}) {
     } else {
       connectError = connectionAdvice(error);
     }
+    if (switching) connectError = "Switch failed. Keeping the saved banner. Open a fresh link to try again.";
     deviceFeedback.textContent = connectError;
     if (origin === localOrigin && !device) localConnectError = true;
     if (needsPairing && deviceForm && !localOrigin) deviceForm.hidden = false;
@@ -2996,6 +3011,11 @@ reconnect?.addEventListener("click", async () => {
 });
 cancelHandoff?.addEventListener("click", () => {
   const hadFocus = typeof document.activeElement !== "undefined" && document.activeElement === cancelHandoff;
+  // Invalidate late claim and display responses without forgetting the saved device.
+  sessionEpoch++;
+  connectButton.disabled = false;
+  nextRetry = 0;
+  deviceFeedback.textContent = "";
   clearHandoff();
   claimError = "";
   connectError = "";
