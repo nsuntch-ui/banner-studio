@@ -19,6 +19,8 @@ const previewDimensions = document.querySelector("#preview-dimensions");
 const previewModeToggle = document.querySelector("#preview-mode-toggle");
 const previewEditPanel = document.querySelector("#preview-edit-panel");
 const previewCanvasPanel = document.querySelector("#preview-canvas-panel");
+const studioFamily = document.querySelector("#studio-family");
+const studioFamilyInput = document.querySelector("#studio-family-input");
 const stageTitle = document.querySelector("#stage-title");
 const stageStatus = document.querySelector("#stage-status");
 const status = document.querySelector("#status");
@@ -295,6 +297,39 @@ function savePreference(name, value) {
     if (value === null) globalThis.localStorage?.removeItem(`banner-studio.${name}`);
     else globalThis.localStorage?.setItem(`banner-studio.${name}`, value);
   } catch {}
+}
+
+function bindStudioName(button, input) {
+  if (!button || !input) return;
+  const defaultName = button.textContent;
+  const normalize = value => (value ?? "").trim().slice(0, input.maxLength).trimEnd() || defaultName;
+  button.textContent = normalize(preference("studio-name"));
+
+  function finishEditing(save, restoreFocus) {
+    if (input.hidden) return;
+    if (save) {
+      const name = normalize(input.value);
+      button.textContent = name;
+      savePreference("studio-name", name === defaultName ? null : name);
+    }
+    input.hidden = true;
+    button.hidden = false;
+    if (restoreFocus) button.focus({ preventScroll: true });
+  }
+
+  button.addEventListener("click", () => {
+    input.value = button.textContent;
+    button.hidden = true;
+    input.hidden = false;
+    input.focus({ preventScroll: true });
+    input.select();
+  });
+  input.addEventListener("keydown", event => {
+    if (event.isComposing || (event.key !== "Enter" && event.key !== "Escape")) return;
+    event.preventDefault();
+    finishEditing(event.key === "Enter", true);
+  });
+  input.addEventListener("blur", () => finishEditing(true, false));
 }
 
 function readHandoff() {
@@ -678,7 +713,7 @@ function syncPreviewMode() {
   if (pause) pause.hidden = pause.inert = !showingPreview;
   if (previewHeading) previewHeading.textContent = showingPreview ? "Banner preview" : "Message";
   if (previewDimensions) previewDimensions.hidden = !showingPreview;
-  previewModeToggle.textContent = showingPreview ? "Edit message" : "Preview";
+  previewModeToggle.hidden = previewModeToggle.inert = showingPreview;
 }
 
 function focusPreviewControl() {
@@ -2245,9 +2280,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
     moreMotionOptions.hidden = !showRepeat && turnPauseField?.hidden !== false && longTextField?.hidden !== false;
     if (moreMotionOptions.hidden) moreMotionOptions.open = false;
     if (focusedMotionOption?.closest?.("[hidden]")) {
-      const fallbackControl = (!hasCombinedPreview || previewMode === "edit") && isVisibleControl(message)
-        ? message
-        : previewModeToggle ?? pause;
+      const fallbackControl = [message, previewCanvasPanel, previewModeToggle, pause].find(isVisibleControl);
       const next = !moreMotionOptions.hidden ? moreMotionSummary
         : scrollableEffect ? scrollSpeed
         : fallbackControl;
@@ -2818,21 +2851,21 @@ document.addEventListener?.("selectionchange", () => {
   if (document.activeElement === message) rememberMessageSelection();
 });
 previewModeToggle?.addEventListener("click", () => {
-  if (!hasCombinedPreview) return;
-  if (previewMode === "edit") {
-    if (!validMessage(draft.message)) {
-      updateEditor();
-      message?.focus?.({ preventScroll: true });
-      return;
-    }
-    rememberMessageSelection();
-    previewMode = "preview";
-    syncPreviewMode();
-    paint();
-    updateStickyPreviewClearance();
-    previewModeToggle.focus?.({ preventScroll: true });
+  if (!hasCombinedPreview || previewMode !== "edit") return;
+  if (!validMessage(draft.message)) {
+    updateEditor();
+    message?.focus?.({ preventScroll: true });
     return;
   }
+  rememberMessageSelection();
+  previewMode = "preview";
+  syncPreviewMode();
+  paint();
+  updateStickyPreviewClearance();
+  previewCanvasPanel.focus({ preventScroll: true });
+});
+previewCanvasPanel?.addEventListener("click", () => {
+  if (!hasCombinedPreview || previewMode !== "preview") return;
   previewMode = "edit";
   syncPreviewMode();
   updateStickyPreviewClearance();
@@ -4695,6 +4728,7 @@ effectPagePrevious?.addEventListener("click", () => stepEffectLibrary(-1));
 effectPageNext?.addEventListener("click", () => stepEffectLibrary(1));
 bindSavedLooks();
 applyAppearance(layoutTheme, "layout");
+bindStudioName(studioFamily, studioFamilyInput);
 applyAppearance(colorScheme, "palette");
 syncPreviewMode();
 updateEditor();

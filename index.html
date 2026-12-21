@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1c6757e9d0ff">
+  <link rel="stylesheet" href="styles.css?v=542b74ee4c2f">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=a0de1983d8e0"></script>
-  <script defer src="editor.js?v=ebd7193ade8f"></script>
+  <script defer src="editor.js?v=2eb19e86208c"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -105,7 +105,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 <body>
   <header class="top-bar">
     <div class="top-inner">
-      <div class="brand"><span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><div><strong>LED BANNER</strong><span class="studio-family">Untch Family Studio</span></div></div>
+      <div class="brand">
+        <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <div class="brand-inner">
+          <strong>LED BANNER</strong>
+          <button id="studio-family" class="studio-family" type="button" title="Edit studio name">Untch Family Studio</button>
+          <input id="studio-family-input" class="studio-family-input" type="text" aria-label="Studio name" maxlength="40" autocomplete="off" enterkeyhint="done" hidden>
+        </div>
+      </div>
       <div class="top-actions">
         <button id="add-banner-open" class="icon-button" type="button" aria-label="Add banner" title="Add banner" aria-haspopup="dialog" aria-controls="settings-dialog" hidden><svg class="icon-glyph" aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
         <button id="saved-looks-open" class="icon-button" type="button" aria-label="Saved looks" title="Saved looks" aria-haspopup="dialog" aria-controls="saved-looks-dialog"><svg class="icon-glyph" aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/></svg></button>
@@ -136,7 +143,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <figcaption><b id="preview-heading">Message</b><span id="preview-dimensions" hidden>64 × 8</span></figcaption>
             <span id="preview-live-pill" class="preview-sync-pill" hidden></span>
             <button id="pause" type="button" hidden inert>Pause preview</button>
-            <button id="preview-mode-toggle" class="preview-mode-toggle" type="button" aria-controls="preview-canvas-panel preview-edit-panel">Preview</button>
+            <button id="preview-mode-toggle" class="preview-mode-toggle" type="button" aria-controls="preview-canvas-panel">Preview</button>
           </div>
           <div class="preview-stage">
             <div id="preview-edit-panel" class="preview-edit-panel">
@@ -144,7 +151,9 @@ document.addEventListener("DOMContentLoaded", async () => {
               <input id="message" type="text" maxlength="64" value="WELCOME!" autocomplete="off" spellcheck="false" aria-describedby="message-error message-preview-note">
               <output id="count" for="message">8 / 64</output>
             </div>
-            <div id="preview-canvas-panel" class="matrix-frame" hidden inert><canvas id="matrix" width="768" height="96" role="img" aria-label="Simulated 64 by 8 LED display">LED banner preview</canvas></div>
+            <button id="preview-canvas-panel" class="matrix-frame" type="button" aria-label="Edit message" aria-controls="preview-edit-panel" title="Edit message" hidden inert>
+              <canvas id="matrix" width="768" height="96" aria-hidden="true"></canvas>
+            </button>
           </div>
           <p id="message-draft-note" hidden>Draft kept while this page is open. Reconnect to apply.</p>
           <p id="message-error" class="error" aria-live="polite" hidden>Use letters A–Z, numbers, spaces, or . , ! ? * : -</p>
