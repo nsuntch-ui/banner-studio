@@ -25,6 +25,9 @@ const stageTitle = document.querySelector("#stage-title");
 const stageStatus = document.querySelector("#stage-status");
 const status = document.querySelector("#status");
 const mainConnectionStatus = document.querySelector("#main-connection-status");
+const connectionStateLabel = document.querySelector("#connection-state-label");
+const appConnectionSummary = document.querySelector("#app-connection-summary");
+const appConnectionOpen = document.querySelector("#app-connection-open");
 const bannerIdentity = document.querySelector("#banner-identity");
 const bannerSettingsOpen = document.querySelector("#banner-settings-open");
 const bannerName = document.querySelector("#banner-name");
@@ -767,6 +770,18 @@ function setConnectPath(path) {
   }
 }
 
+function applySettingsView(view) {
+  settingsDialog.dataset.view = view;
+  if (settingsTitle) {
+    settingsTitle.textContent = view === "add" ? "Add banner" : view === "banner" ? "Banner settings" : "App settings";
+  }
+  if (view !== "app") {
+    if (bannerNameInput) bannerNameInput.value = currentBannerName();
+    if (bannerNameStatus) bannerNameStatus.textContent = "";
+    if (bannerReady) bannerReady.hidden = !device || !online || Boolean(currentBannerName());
+  }
+}
+
 function openSettings(view = "app") {
   if (!settingsDialog || settingsDialog.open) return;
   if (!settingsOpener && typeof document.activeElement !== "undefined" &&
@@ -774,28 +789,29 @@ function openSettings(view = "app") {
       !settingsDialog.contains?.(document.activeElement)) {
     settingsOpener = document.activeElement;
   }
-  settingsDialog.dataset.view = view;
-  settingsTitle.textContent = view === "add" ? "Add banner" : view === "banner" ? "Banner settings" : "App settings";
-  if (view !== "app") {
-    bannerNameInput.value = currentBannerName();
-    bannerNameStatus.textContent = "";
-    bannerReady.hidden = !device || !online || Boolean(currentBannerName());
-  }
+  applySettingsView(view);
   settingsDialog.showModal?.();
 }
 
-function openGuidedConnect() {
-  if (needsPairing) setConnectPath("home");
+function showGuidedConnect() {
+  const switchedOpenDialog = Boolean(settingsDialog?.open);
   const view = localOrigin || device || rememberedDevice || pendingHandoff ? "banner" : "add";
-  openSettings(view);
+  if (switchedOpenDialog) applySettingsView(view);
+  if (needsPairing) setConnectPath("home");
+  if (!switchedOpenDialog) openSettings(view);
   if (permissionState === "denied" && permissionHelp && !permissionHelp.hidden) {
     permissionHelp.scrollIntoView?.({ block: "nearest" });
     if (reconnect && !reconnect.hidden) reconnect.focus?.({ preventScroll: true });
+    else if (switchedOpenDialog) connectionTitle?.focus?.({ preventScroll: true });
   } else {
     connectionBar?.scrollIntoView?.({ block: "nearest" });
     if (reconnect && !reconnect.hidden) reconnect.focus?.({ preventScroll: true });
-    else if (view === "banner") connectionTitle?.focus?.({ preventScroll: true });
+    else if (view === "banner" || switchedOpenDialog) connectionTitle?.focus?.({ preventScroll: true });
   }
+}
+
+function openGuidedConnect() {
+  showGuidedConnect();
 }
 
 function applyPendingDraft() {
@@ -1605,6 +1621,64 @@ function bannerHostname(target = device ?? rememberedDevice ?? pendingHandoff) {
   return [target?.origin, target?.fallback, advertised].find(origin => origin?.endsWith(".local")) ?? null;
 }
 
+function computeConnectionPresentation({
+  canAdd,
+  disconnected,
+  pendingHandoff,
+  needsPairing,
+  connectError,
+  localConnectError,
+  onBannerHotspot,
+  device,
+  online,
+  reading,
+  connecting,
+  permissionState,
+  confirmHandoff,
+  hosted,
+}) {
+  const target = pendingHandoff ?? rememberedDevice;
+  if (!disconnected && device && online && !needsPairing) {
+    return onBannerHotspot
+      ? { light: "green", state: "direct", label: "Connected directly to Banner" }
+      : { light: "green", state: "wifi", label: "Connected over Wi-Fi" };
+  }
+  if (connecting || Boolean(device && !online && reading)) {
+    return {
+      light: "yellow",
+      state: "connecting",
+      label: device || rememberedDevice ? "Reconnecting to banner…" : "Connecting to banner…",
+    };
+  }
+  if (Boolean(pendingHandoff && !device && !connectError && permissionState !== "denied" && !needsPairing)) {
+    return {
+      light: "yellow",
+      state: "pending",
+      label: confirmHandoff
+        ? "Confirm switching to new banner"
+        : permissionState === "prompt"
+          ? "Finish pairing — allow local access"
+          : "Finish pairing",
+    };
+  }
+  if (permissionState === "denied" && (device || target || connectError)) {
+    return { light: "red", state: "blocked", label: "Local network access blocked" };
+  }
+  if (needsPairing) {
+    return { light: "red", state: "pairing", label: "Pairing needed" };
+  }
+  if ((device && !online) || rememberedDevice || (localOrigin && localConnectError) || connectError) {
+    return { light: "red", state: "disconnected", label: "Disconnected" };
+  }
+  if (canAdd) {
+    return { light: "red", state: "unpaired", label: "Not connected — add banner" };
+  }
+  if (!online) {
+    return { light: "red", state: "preview", label: "Offline simulation" };
+  }
+  return { light: "red", state: "preview", label: "Preview only — no banner connected" };
+}
+
 function updateStatus(valid, dirty) {
   mode.textContent = device ? "Banner" : "Simulator";
   const target = pendingHandoff ?? rememberedDevice;
@@ -1614,33 +1688,62 @@ function updateStatus(valid, dirty) {
   const canAdd = hosted && !device && !target;
   const knownBanner = Boolean(device || rememberedDevice || localOrigin);
   const pendingOfflineDraft = Boolean(device && !online && dirty);
+  const confirmHandoff = handoffNeedsConfirmation();
+  const presentation = computeConnectionPresentation({
+    canAdd,
+    disconnected,
+    pendingHandoff,
+    needsPairing,
+    connectError,
+    localConnectError,
+    onBannerHotspot,
+    device,
+    online,
+    reading,
+    connecting: Boolean(connectButton?.disabled),
+    permissionState,
+    confirmHandoff,
+    hosted,
+  });
   if (addBannerOpen) addBannerOpen.hidden = !canAdd;
   if (mainConnectionStatus) {
-    const connectionState = canAdd ? "unpaired" : disconnected ? "disconnected" : onBannerHotspot ? "direct" : "wifi";
-    const connectionLabel = canAdd ? "Add banner" : disconnected ? "Disconnected" : onBannerHotspot
-      ? "Connected directly to Banner" : "Connected over Wi-Fi";
-    mainConnectionStatus.dataset.state = connectionState;
-    if (mainConnectionStatus.textContent !== connectionLabel) mainConnectionStatus.textContent = connectionLabel;
-    if (mainConnectionStatus.tagName === "BUTTON") mainConnectionStatus.hidden = canAdd;
+    if (mainConnectionStatus.tagName === "BUTTON") {
+      mainConnectionStatus.hidden = false;
+      if (mainConnectionStatus.dataset.state !== presentation.state) mainConnectionStatus.dataset.state = presentation.state;
+      if (mainConnectionStatus.dataset.light !== presentation.light) mainConnectionStatus.dataset.light = presentation.light;
+      const opensBanner = Boolean(localOrigin || device || rememberedDevice || pendingHandoff);
+      const ariaText = `${presentation.label}. Open ${opensBanner ? "Banner settings" : "Add banner"}`;
+      if (mainConnectionStatus.getAttribute("aria-label") !== ariaText) mainConnectionStatus.setAttribute("aria-label", ariaText);
+      if (mainConnectionStatus.title !== presentation.label) mainConnectionStatus.title = presentation.label;
+    } else if (mainConnectionStatus.dataset) {
+      mainConnectionStatus.dataset.state = presentation.state;
+    }
   }
-  if (stageTitle && bannerName) {
+  for (const summary of [connectionStateLabel, appConnectionSummary]) {
+    if (!summary) continue;
+    if (summary.dataset && summary.dataset.light !== presentation.light) summary.dataset.light = presentation.light;
+    if (summary.textContent !== presentation.label) summary.textContent = presentation.label;
+  }
+  if (stageTitle && bannerNameForm) {
     const titleLabel = knownBanner ? (currentBannerName() || "LED Banner") : "LED Banner";
     if (stageTitle.textContent !== titleLabel) stageTitle.textContent = titleLabel;
   }
   if (bannerIdentity) bannerIdentity.hidden = !knownBanner;
-  if (bannerName) {
+  if (bannerName || bannerNameForm || bannerDetails) {
     const label = currentBannerName() || "LED Banner";
-    if (bannerName.textContent !== label) bannerName.textContent = label;
+    if (bannerName && bannerName.textContent !== label) bannerName.textContent = label;
     bannerSettingsOpen?.setAttribute("aria-label", `Banner settings for ${label}`);
-    bannerNameForm.hidden = !knownBanner || Boolean(pendingHandoff);
-    if (disconnected) bannerReady.hidden = true;
-    bannerDetails.hidden = !knownBanner;
-    const address = bannerDevice.address(deviceState?.address ?? "") ??
-      [device?.origin, device?.fallback, rememberedDevice?.origin, rememberedDevice?.fallback]
-        .find(origin => origin && !origin.endsWith(".local"));
-    const host = bannerHostname();
-    bannerDetailAddress.textContent = originHost(address) || "Unknown";
-    bannerDetailHost.textContent = originHost(host) || "Unavailable";
+    if (bannerNameForm) bannerNameForm.hidden = !knownBanner || Boolean(pendingHandoff);
+    if (disconnected && bannerReady) bannerReady.hidden = true;
+    if (bannerDetails) bannerDetails.hidden = !knownBanner;
+    if (bannerDetailAddress || bannerDetailHost) {
+      const address = bannerDevice.address(deviceState?.address ?? "") ??
+        [device?.origin, device?.fallback, rememberedDevice?.origin, rememberedDevice?.fallback]
+          .find(origin => origin && !origin.endsWith(".local"));
+      const host = bannerHostname();
+      if (bannerDetailAddress) bannerDetailAddress.textContent = originHost(address) || "Unknown";
+      if (bannerDetailHost) bannerDetailHost.textContent = originHost(host) || "Unavailable";
+    }
   }
   if (messageDraftNote) messageDraftNote.hidden = !pendingOfflineDraft;
   if (offlineMode) offlineMode.hidden = !knownBanner || onBannerHotspot;
@@ -1659,7 +1762,6 @@ function updateStatus(valid, dirty) {
     }
   }
   const host = originHost(device?.origin ?? localOrigin ?? target?.origin);
-  const confirmHandoff = handoffNeedsConfirmation();
   let sourceLabel = !online ? "Offline simulation" : location.protocol === "https:" ? "Web app · Not connected" : "Browser only";
   let label = "Simulation only — no banner connected";
   let state = "sim";
@@ -1867,11 +1969,7 @@ function updateStatus(valid, dirty) {
   if (installApp) installApp.hidden = !canInstall;
   if (settingsInstallApp) settingsInstallApp.hidden = !canInstall;
   if (stageStatus) {
-    stageStatus.hidden = Boolean(
-      (!bannerIdentity || bannerIdentity.hidden) &&
-      (!mainConnectionStatus || mainConnectionStatus.hidden) &&
-      (!installApp || installApp.hidden),
-    );
+    stageStatus.hidden = !installApp || installApp.hidden;
   }
   if (hadInstallFocus) {
     if (installInSettings && settingsDialog?.open) {
@@ -2547,7 +2645,7 @@ async function applyDeviceDraft() {
 function readDevice(userGesture = false) {
   if (!device || applying) return;
   if (!reading) reading = readCurrentDevice(device);
-  if (userGesture) updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
+  if (userGesture || !online) updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
   return reading;
 }
 
@@ -2634,6 +2732,8 @@ async function connectDevice(origin, key, options = {}) {
   }
   const startingDraft = draft;
   const hadDevice = Boolean(device);
+  const priorKey = rememberedDevice?.key ?? device?.key ?? null;
+  const priorOrigin = rememberedDevice?.origin ?? device?.origin ?? null;
   const priorApplied = applied ?? startingDraft;
   let checkDraftCompatibility = false;
   connectButton.disabled = true;
@@ -2687,8 +2787,13 @@ async function connectDevice(origin, key, options = {}) {
     needsPairing = false;
     claimError = "";
     rememberDevice(next, result);
-    if (bannerReady && settingsDialog?.open && settingsDialog.dataset.view === "banner" && !currentBannerName()) {
-      bannerReady.hidden = false;
+    if (settingsDialog?.open && settingsDialog.dataset.view === "banner") {
+      if (bannerReady && !currentBannerName()) bannerReady.hidden = false;
+      if ((next.key !== priorKey || next.origin !== priorOrigin) &&
+          bannerNameInput && document.activeElement !== bannerNameInput) {
+        bannerNameInput.value = currentBannerName();
+        if (bannerNameStatus) bannerNameStatus.textContent = "";
+      }
     }
     const programmaticFileFixture = location.protocol === "file:" && !options.userGesture && !options.claim && !hadDevice;
     const hasDraftEdits = programmaticFileFixture
@@ -2933,6 +3038,7 @@ bannerSettingsOpen?.addEventListener("click", () => {
   settingsOpener = bannerSettingsOpen;
   openGuidedConnect();
 });
+appConnectionOpen?.addEventListener("click", () => showGuidedConnect());
 bannerNameForm?.addEventListener("submit", event => {
   event.preventDefault();
   if (!localOrigin && !rememberedDevice) return;
@@ -3077,15 +3183,16 @@ offlineMode?.addEventListener("click", openOfflineGuide);
 offlineClose?.addEventListener("click", () => offlineDialog.close());
 settingsClose?.addEventListener("click", () => {
   settingsDialog.close();
-  focusAfterSettingsClose(settingsDialog.dataset.view === "add");
+  focusAfterSettingsClose(settingsDialog.dataset.view === "add" && !isVisibleControl(settingsOpener));
 });
 settingsDialog?.addEventListener?.("close", () => {
+  if (settingsDialog.open) return;
   setBannerForgetConfirmation(false);
   setWifiForgetConfirmation(false);
   if (settingsOpener !== null || (typeof document.activeElement !== "undefined" &&
       (!document.activeElement || document.activeElement === document.body ||
        settingsDialog.contains?.(document.activeElement)))) {
-    focusAfterSettingsClose(settingsDialog.dataset.view === "add");
+    focusAfterSettingsClose(settingsDialog.dataset.view === "add" && !isVisibleControl(settingsOpener));
   }
 });
 localAppLink?.addEventListener("click", async () => {

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=d24f8992946b">
+  <link rel="stylesheet" href="styles.css?v=fc366070197e">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=a0de1983d8e0"></script>
-  <script defer src="editor.js?v=d9f7b6d6cb91"></script>
+  <script defer src="editor.js?v=6287e22e06c7"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -108,7 +108,12 @@ document.addEventListener("DOMContentLoaded", async () => {
       <div class="brand">
         <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
         <div class="brand-inner">
-          <strong>LED BANNER</strong>
+          <div class="brand-title-row">
+            <strong>LED BANNER</strong>
+            <button id="main-connection-status" class="connection-indicator" data-state="preview" data-light="red" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-describedby="connection-status-help" aria-label="Preview only — no banner connected. Open Add banner" title="Preview only — no banner connected">
+              <span class="connection-light" aria-hidden="true"></span>
+            </button>
+          </div>
           <button id="studio-family" class="studio-family" type="button" title="Edit studio name">Untch Family Studio</button>
           <input id="studio-family-input" class="studio-family-input" type="text" aria-label="Studio name" maxlength="40" autocomplete="off" enterkeyhint="done" hidden>
         </div>
@@ -128,10 +133,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         <span id="connection-status-help" class="sr-only">Connection options</span>
         <p id="connection-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
         <div id="stage-status" class="stage-status">
-          <div id="banner-identity" class="banner-identity" hidden>
-            <button id="banner-settings-open" class="ghost" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-label="Banner settings"><span id="banner-name">LED Banner</span><span aria-hidden="true">›</span></button>
-          </div>
-          <button id="main-connection-status" class="main-connection-status" data-state="disconnected" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-describedby="connection-status-help">Disconnected</button>
           <button id="install-app" class="offline-shortcut stage-action" type="button" hidden>Install on this phone</button>
         </div>
         <div id="pwa-update" class="app-update" hidden>
@@ -901,7 +902,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     <div class="settings-body">
       <section id="connection-bar" class="settings-section connection-bar settings-connection" aria-labelledby="connection-title" data-state="sim" data-settings-section="connection">
-        <h3 id="connection-title" class="sr-only" tabindex="-1">Banner connection</h3>
+        <h3 id="connection-title" tabindex="-1">Banner connection</h3>
+        <p id="connection-state-label" class="connection-state-label" data-light="red">Preview only — no banner connected</p>
         <form id="banner-name-form" class="device-form" hidden>
           <p id="banner-ready" class="setup-confirmed" hidden>✓ Ready to control</p>
           <label class="field" for="banner-name-input">Banner name</label>
@@ -1006,6 +1008,14 @@ document.addEventListener("DOMContentLoaded", async () => {
           <button id="wifi-forget-confirm" class="ghost" type="button" aria-describedby="wifi-forget-description">Forget Wi-Fi and restart</button>
         </div>
         <p id="wifi-recovery-feedback" class="hint" role="status"></p>
+      </section>
+
+      <section class="settings-section settings-connection-entry" aria-labelledby="app-connection-title" data-settings-section="connection-entry">
+        <h3 id="app-connection-title">Banner connection</h3>
+        <div class="connection-entry-row">
+          <p id="app-connection-summary" class="connection-state-label" data-light="red">Preview only — no banner connected</p>
+          <button id="app-connection-open" class="ghost" type="button">Banner connection</button>
+        </div>
       </section>
 
       <section class="settings-section settings-appearance" aria-labelledby="appearance-title" data-settings-section="appearance">
