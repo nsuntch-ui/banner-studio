@@ -433,6 +433,13 @@ const bannerDevice = (() => {
     }, undefined, true).then(checkState);
   }
 
-  return { address, fields, isTransition, validKey, handoff, appLink, claim, localNetworkPermission,
+  function retrySave(device, { instance, revision }) {
+    return request(device.origin, "/api/v1/display", {
+      method: "PUT", headers: { "X-Banner-Key": device.key },
+      body: new URLSearchParams({ instance, revision, retrySave: "1" }),
+    }, undefined, true).then(checkState);
+  }
+
+  return { address, fields, isTransition, validKey, handoff, appLink, claim, localNetworkPermission, retrySave,
     wifiRecovery, forgetWiFi, pair, get, put, validLookName, checkState, checkBrowserLook, checkLook, lookRequest };
 })();

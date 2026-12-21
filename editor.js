@@ -1916,10 +1916,15 @@ function updateStatus(valid, dirty) {
   } else if (deviceState?.save === "failed" && !dirty && !applying) {
     badgeState = "error";
     pillText = "Save failed";
-    recoveryText = "Live on banner, but settings didn’t save for restart. Retrying…";
-    showRetrySave = true;
-    announceKey = "save-failed";
-    announceMessage = "Could not save settings to banner";
+    const recovery = deviceState.saveRecovery;
+    recoveryText = recovery === "unavailable"
+      ? "Storage unavailable. Edits are temporary. Restarting may discard them and will check storage again."
+      : recovery === "exhausted" ? "Live on banner. Automatic retries stopped. Save again before restarting."
+      : recovery === "retrying" ? "Live on banner. Retrying the save automatically."
+      : "Live on banner. Changes haven’t been saved for restart.";
+    showRetrySave = recovery !== "unavailable";
+    announceKey = "save-failed-" + (recovery ?? "unknown");
+    announceMessage = "Could not save settings to banner. " + recoveryText;
   }
 
   if (previewLivePill) {
@@ -1941,6 +1946,7 @@ function updateStatus(valid, dirty) {
       previewUseBanner.disabled = Boolean(applying || reading);
     }
     if (previewRetrySave) {
+      previewRetrySave.textContent = deviceState?.saveRecovery === "exhausted" ? "Retry save" : "Check save status";
       previewRetrySave.hidden = !showRetrySave;
       previewRetrySave.disabled = Boolean(reading || applying);
     }
@@ -2590,10 +2596,15 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   paint();
 }
 
-async function applyDeviceDraft() {
+async function applyDeviceDraft(retrySave = false) {
   const current = device;
   if (!current || !online || waitingForRetry || applying || reading || !supportsDraft(draft) ||
-      !validMessage(draft.message) || sameConfig(draft, applied)) return;
+      !validMessage(draft.message)) return;
+  if (retrySave) {
+    if (deviceState.save !== "failed" || deviceState.saveRecovery !== "exhausted" ||
+        !sameConfig(draft, applied)) return;
+    pendingSaveAnnouncement = true;
+  } else if (sameConfig(draft, applied)) return;
   const submitted = draft;
   const announceApplied = explicitDraftSubmission;
   explicitDraftSubmission = false;
@@ -2601,7 +2612,8 @@ async function applyDeviceDraft() {
   applying = true;
   updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
   try {
-    const result = await bannerDevice.put(current, deviceState, submitted);
+    const result = retrySave ? await bannerDevice.retrySave(current, deviceState)
+      : await bannerDevice.put(current, deviceState, submitted);
     if (device !== current || epoch !== writeEpoch) return;
     deviceState = result;
     applied = result.config;
@@ -2998,7 +3010,8 @@ retry.addEventListener("click", applyPendingDraft);
 previewApplyDraft?.addEventListener("click", applyPendingDraft);
 previewUseBanner?.addEventListener("click", useBannerSettings);
 settingsUseBanner?.addEventListener("click", useBannerSettings);
-previewRetrySave?.addEventListener("click", () => readDevice());
+previewRetrySave?.addEventListener("click", () => deviceState?.saveRecovery === "exhausted"
+  ? applyDeviceDraft(true) : readDevice());
 connectPathHome?.addEventListener("click", () => setConnectPath("home"));
 connectPathSetup?.addEventListener("click", () => setConnectPath("setup"));
 reconnect?.addEventListener("click", async () => {
