@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=bb323e5d3257">
+  <link rel="stylesheet" href="styles.css?v=548dc781737b">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=b05244bef135"></script>
-  <script defer src="editor.js?v=16f4ddf05e40"></script>
+  <script defer src="device.js?v=e7542768f621"></script>
+  <script defer src="editor.js?v=a1992329cecc"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -286,7 +286,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <h2 id="tuning-title">Controls</h2>
         <section aria-labelledby="active-effect-heading">
           <div id="style-controls" class="control-content">
-            <p id="active-effect-heading" class="active-effect-heading" tabindex="-1">Marquee settings</p>
+            <h3 id="active-effect-heading" class="active-effect-heading" tabindex="-1">Marquee settings</h3>
             <div data-effect-panel="marquee" data-scroll-default="18">
               <div id="marquee-color-mode-field" data-choice-label="Color style">
                 <select id="marquee-color-mode" data-setting="colorMode" aria-controls="marquee-color-field marquee-rainbow-field" hidden><option value="solid">Solid</option><option value="rainbow">Rainbow</option></select>
@@ -513,7 +513,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             <div data-effect-panel="cipher" data-scroll-default="0" hidden>
               <div data-choice-label="Symbol set">
-                <select id="cipher-symbols" data-setting="cipherSymbols" aria-describedby="cipher-mode-note" hidden>
+                <select id="cipher-symbols" data-setting="cipherSymbols" hidden>
                   <option value="symbols">Symbols</option><option value="hex">Hex</option><option value="digits">Digits</option>
                 </select>
               </div>
@@ -949,7 +949,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             <a id="first-local-editor" class="ghost settings-link primary-action" target="_blank" rel="noopener" hidden>Open local editor</a>
             <a id="first-local-hostname" class="ghost settings-link" target="_blank" rel="noopener" hidden>Try the banner’s network name</a>
             <div id="card-discovery">
-              <label class="field">Last four digits or letters of Banner-Setup-XXXX
+              <label class="field">Last four hex characters (0–9, A–F) of Banner-Setup-XXXX
                 <input id="card-suffix" maxlength="4" placeholder="XXXX" autocomplete="off" spellcheck="false">
               </label>
               <a id="card-editor" target="_blank" rel="noopener noreferrer" class="ghost settings-link" hidden>Open banner by name</a>

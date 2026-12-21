@@ -65,6 +65,7 @@ const connectPathSetup = document.querySelector("#connect-path-setup");
 const cardSuffix = document.querySelector("#card-suffix");
 cardSuffix?.addEventListener("input", () => {
   const link = document.querySelector("#card-editor");
+  if (!link) return;
   const suffix = cardSuffix.value.trim().toLowerCase();
   link.hidden = !/^[0-9a-f]{4}$/.test(suffix);
   if (link.hidden) link.removeAttribute("href");
@@ -268,16 +269,19 @@ let device = null;
 let deviceState = null;
 let reading = null;
 let applying = false;
+let applyingPower = false;
 let sending = null;
 let writeError = "";
 let localDraftEdited = false;
 let localConnectError = false;
 let connectError = "";
+let switchNotice = "";
 let claimError = "";
 let permissionState = "prompt";
 let needsPairing = false;
 let openingApp = false;
 let changingWifi = false;
+const handoffStorageKey = "banner-studio.handoff";
 let pendingHandoff = readHandoff();
 let rememberedDevice = readRememberedDevice();
 let rememberedPersisted = Boolean(rememberedDevice);
@@ -288,6 +292,8 @@ let sessionEpoch = 0;
 let cancelSettingsEscapeUntil = 0;
 let deferredInstallPrompt = null;
 let lastStatusAnnounceKey = "";
+let lastConnectionAnnouncement = "";
+let deferredStatusAnnouncement = null;
 let wasConnectedOnline = false;
 let pendingSaveAnnouncement = false;
 let saveAnnounceTimer = null;
@@ -340,27 +346,54 @@ function bindStudioName(button, input) {
   input.addEventListener("blur", () => finishEditing(true, false));
 }
 
-function readHandoff() {
-  if (location.protocol !== "https:") return null;
-  const fragment = (location.hash ?? "").slice(1);
-  const handoff = bannerDevice.handoff(fragment);
+function storedHandoff(storage) {
+  const raw = storage.getItem(handoffStorageKey);
+  if (!raw) return null;
+  let saved;
+  try { saved = JSON.parse(raw); } catch { return null; }
+  if (!Number.isFinite(saved?.expires) || saved.expires <= Date.now() || typeof saved.fragment !== "string") return null;
+  const parsed = bannerDevice.handoff(saved.fragment);
+  return parsed && { ...parsed, expires: saved.expires };
+}
+
+function preserveHandoff(handoff) {
+  // Keep the original claim deadline across worker updates, including a lost session entry.
+  const expires = handoff.expires;
+  if (!Number.isFinite(expires) || expires <= Date.now()) return false;
+  const matches = entry => entry?.code === handoff.code && entry.origin === handoff.origin &&
+    entry.fallback === handoff.fallback && entry.expires === expires;
   try {
     const storage = globalThis.sessionStorage;
-    if (handoff && storage) {
-      storage.setItem("banner-studio.handoff", JSON.stringify({ fragment, expires: Date.now() + 300000 }));
-      history.replaceState(history.state, "", location.pathname + location.search);
-    } else if (!handoff && storage) {
-      const saved = JSON.parse(storage.getItem("banner-studio.handoff"));
-      if (saved?.expires > Date.now()) return bannerDevice.handoff(saved.fragment);
-      storage.removeItem("banner-studio.handoff");
+    if (matches(storedHandoff(storage))) return true;
+    const params = new URLSearchParams({ banner: originHost(handoff.origin), claim: handoff.code });
+    if (handoff.fallback) params.set("host", originHost(handoff.fallback));
+    storage.setItem(handoffStorageKey, JSON.stringify({ fragment: params.toString(), expires }));
+    return matches(storedHandoff(storage));
+  } catch {
+    return false;
+  }
+}
+
+function readHandoff() {
+  if (location.protocol !== "https:") return null;
+  const handoff = bannerDevice.handoff((location.hash ?? "").slice(1));
+  if (handoff) {
+    handoff.expires = Date.now() + 300000;
+    if (preserveHandoff(handoff)) {
+      try { history.replaceState(history.state, "", location.pathname + location.search); } catch {}
     }
-  } catch {}
-  return handoff;
+    return handoff;
+  }
+  try {
+    const saved = storedHandoff(globalThis.sessionStorage);
+    if (!saved) globalThis.sessionStorage.removeItem(handoffStorageKey);
+    return saved;
+  } catch { return null; }
 }
 
 function clearHandoff() {
   pendingHandoff = null;
-  try { globalThis.sessionStorage?.removeItem("banner-studio.handoff"); } catch {}
+  try { globalThis.sessionStorage?.removeItem(handoffStorageKey); } catch {}
   if (bannerDevice.handoff((location.hash ?? "").slice(1))) {
     history.replaceState(history.state, "", location.pathname + location.search);
   }
@@ -406,7 +439,7 @@ function rememberDevice(target, state) {
 function handoffNeedsConfirmation() {
   if (!pendingHandoff || !rememberedDevice) return false;
   if (pendingHandoff.origin !== rememberedDevice.origin) return true;
-  return Boolean(pendingHandoff.fallback && rememberedDevice.fallback &&
+  return Boolean((pendingHandoff.fallback || rememberedDevice.fallback) &&
     pendingHandoff.fallback !== rememberedDevice.fallback);
 }
 
@@ -435,8 +468,7 @@ function syncRememberedConnection() {
   if (pendingHandoff) return;
   if (device) {
     sessionEpoch++;
-    writeEpoch++;
-    applying = false;
+    invalidateDisplayWrite();
     reading = null;
     device = null;
     deviceState = null;
@@ -447,6 +479,7 @@ function syncRememberedConnection() {
   nextRetry = 0;
   needsPairing = false;
   connectError = "";
+  switchNotice = "";
   claimError = "";
   updateEditor();
 }
@@ -759,9 +792,21 @@ function updateStickyPreviewClearance() {
 }
 
 function announceConnection(text) {
-  if (!connectionAnnouncer || !text) return;
-  if (settingsDialog?.open || offlineDialog?.open) return;
-  connectionAnnouncer.textContent = text;
+  if (!connectionAnnouncer || !text) return false;
+  if (settingsDialog?.open || offlineDialog?.open || document.querySelector("#saved-looks-dialog")?.open) return false;
+  const output = text === lastConnectionAnnouncement ? `${text}\u00a0` : text;
+  connectionAnnouncer.textContent = output;
+  lastConnectionAnnouncement = output;
+  return true;
+}
+
+function flushDeferredStatusAnnouncement() {
+  if (!deferredStatusAnnouncement) return;
+  const { key, message: text } = deferredStatusAnnouncement;
+  if (announceConnection(text)) {
+    lastStatusAnnounceKey = key;
+    deferredStatusAnnouncement = null;
+  }
 }
 
 function setConnectPath(path) {
@@ -869,8 +914,7 @@ function useBannerSettings() {
     typeof document.activeElement !== "undefined" &&
     (document.activeElement === retry || document.activeElement === settingsUseBanner)
   );
-  writeEpoch++;
-  applying = false;
+  invalidateDisplayWrite();
   localDraftEdited = false;
   waitingForRetry = false;
   writeError = "";
@@ -1164,7 +1208,8 @@ function bindEffectLibraryKeyboard() {
         revealKeyboardChoice();
       });
       input.addEventListener("keydown", event => {
-        if (page.hidden || input.disabled || label.hidden) return;
+        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+            page.hidden || input.disabled || label.hidden) return;
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
           if (!input.checked) input.click();
@@ -1278,6 +1323,7 @@ function bindSavedLooks() {
     dialog.close();
     open.focus?.({ preventScroll: true });
   }
+  dialog.addEventListener?.("close", flushDeferredStatusAnnouncement);
 
   function browserLook(slot) {
     const raw = localStorage.getItem(storageKey(slot));
@@ -1302,7 +1348,14 @@ function bindSavedLooks() {
 
   document.addEventListener?.("effect-compatibility", () => {
     if (!dialog.open || !view || view.busy) return;
-    if (newerEffectActive()) form.hidden = true;
+    if (newerEffectActive()) {
+      const focusInsideForm = typeof document.activeElement !== "undefined" && form.contains?.(document.activeElement);
+      view.edit = null;
+      form.hidden = true;
+      clearNameValidity();
+      setLookNotice(feedback, "", false);
+      if (focusInsideForm) (document.querySelector("#newer-looks [data-latest-app]") ?? close).focus?.({ preventScroll: true });
+    }
     renderLooks(view);
   });
 
@@ -1383,7 +1436,9 @@ function bindSavedLooks() {
 
   function ensureSource(state, requireOnline = true) {
     if (state.source !== bannerSource() || state.epoch !== sessionEpoch) {
-      throw new Error("The connection changed. Close and reopen Saved looks.");
+      const error = new Error("The connection changed. Close and reopen Saved looks.");
+      error.connectionChanged = true;
+      throw error;
     }
     if (requireOnline && state.banner && !online) throw new Error("Reconnect to the banner to manage its saved looks.");
   }
@@ -1477,6 +1532,11 @@ function bindSavedLooks() {
   });
   refresh.addEventListener("click", () => {
     if (!view || view.busy) return;
+    if (view.source !== bannerSource() || view.epoch !== sessionEpoch) {
+      refresh.disabled = true;
+      setLookNotice(status, "The connection changed. Close and reopen Saved looks.", true);
+      return;
+    }
     close.focus?.({ preventScroll: true });
     loadLooks(!view.banner);
   });
@@ -1497,7 +1557,7 @@ function bindSavedLooks() {
     editLook(Math.max(initialSlots, ...view.looks.map(look => look.slot)) + 1, null, add);
   });
   erase.addEventListener("click", () => {
-    if (!view?.edit?.look || view.busy) return;
+    if (newerEffectActive() || view?.needsRefresh || !view?.edit?.look || view.busy) return;
     view.edit.remove = true;
     formTitle.textContent = `Delete ${view.edit.look.name}?`;
     nameField.hidden = true;
@@ -1569,7 +1629,11 @@ function bindSavedLooks() {
       (list.querySelector(`[data-look-slot="${slot}"]`) ?? close).focus?.({ preventScroll: true });
     } catch (error) {
       if (isCurrent(state)) {
-        if (error.status === 409) {
+        if (error.connectionChanged) {
+          refresh.disabled = true;
+          setLookNotice(feedback, error.message, true);
+          setLookNotice(status, error.message, true);
+        } else if (error.status === 409) {
           setLookNotice(feedback, error.message, true);
           requireLookRefresh(state, `${error.message} Refresh saved looks to see the current slots.`);
         } else if (requestedBannerWrite && (!error.status || error.status >= 500)) {
@@ -1585,6 +1649,13 @@ function bindSavedLooks() {
       state.busy = false;
       close.disabled = false;
       if (isCurrent(state)) {
+        if (newerEffectActive()) {
+          state.edit = null;
+          form.hidden = true;
+          clearNameValidity();
+          setLookNotice(feedback, "", false);
+          renderLooks(state);
+        }
         confirm.disabled = Boolean(state.needsRefresh);
         erase.disabled = Boolean(state.needsRefresh);
         cancel.disabled = false;
@@ -1761,7 +1832,7 @@ function updateStatus(valid, dirty) {
       if (mainConnectionStatus.dataset.state !== presentation.state) mainConnectionStatus.dataset.state = presentation.state;
       if (mainConnectionStatus.dataset.light !== presentation.light) mainConnectionStatus.dataset.light = presentation.light;
       const opensBanner = Boolean(localOrigin || device || rememberedDevice || pendingHandoff);
-      const ariaText = `${presentation.label}. Open ${opensBanner ? "Banner settings" : "Add banner"}`;
+      const ariaText = `${presentation.label}${presentation.label.endsWith("…") ? " " : ". "}Open ${opensBanner ? "Banner settings" : "Add banner"}`;
       if (mainConnectionStatus.getAttribute("aria-label") !== ariaText) mainConnectionStatus.setAttribute("aria-label", ariaText);
       if (mainConnectionStatus.title !== presentation.label) mainConnectionStatus.title = presentation.label;
     } else if (mainConnectionStatus.dataset) {
@@ -1817,8 +1888,15 @@ function updateStatus(valid, dirty) {
     if (!online) {
       label = reading || connectButton.disabled ? "Connecting to banner…" : connectError || "Banner offline";
       state = "offline";
+    } else if (newerEffectActive()) {
+      label = deviceState.save === "failed"
+        ? "Connected · read-only (newer effect) · could not save"
+        : "Connected · read-only (newer effect)";
+      state = "draft";
     } else if (!valid) {
-      label = "Message contains unsupported characters";
+      label = deviceState.save === "failed"
+        ? "Message contains unsupported characters · could not save"
+        : "Message contains unsupported characters";
       state = "draft";
     } else if (!supportsDraft(draft)) {
       label = "These settings require newer banner firmware";
@@ -1955,17 +2033,49 @@ function updateStatus(valid, dirty) {
     }
     showApplyDraft = dirty;
     showUseBanner = true;
+    if (device && online && deviceState?.save === "failed") {
+      const recovery = deviceState.saveRecovery;
+      const saveFailureText = recovery === "unavailable"
+        ? "Storage unavailable. Edits are temporary. Restarting may discard them and will check storage again."
+        : recovery === "exhausted" ? "Live on banner. Automatic retries stopped. Save again before restarting."
+        : recovery === "retrying" ? "Live on banner. Retrying the save automatically."
+        : "Live on banner. Changes haven’t been saved for restart.";
+      recoveryText += ` ${saveFailureText}`;
+      showRetrySave = recovery !== "unavailable";
+    }
   } else if (device && !valid) {
     badgeState = "error";
-    pillText = "Not sent";
+    const saveFailed = online && deviceState?.save === "failed";
+    pillText = saveFailed ? "Not sent · save failed" : "Not sent";
+    if (saveFailed) {
+      const recovery = deviceState.saveRecovery;
+      recoveryText = recovery === "unavailable"
+        ? "Storage unavailable. Edits are temporary. Restarting may discard them and will check storage again."
+        : recovery === "exhausted" ? "Live on banner. Automatic retries stopped. Save again before restarting."
+        : recovery === "retrying" ? "Live on banner. Retrying the save automatically."
+        : "Live on banner. Changes haven’t been saved for restart.";
+      showRetrySave = recovery !== "unavailable";
+      announceKey = "save-failed-" + (recovery ?? "unknown");
+      announceMessage = "Could not save settings to banner. " + recoveryText;
+    }
   } else if (device && !supportsDraft(draft)) {
     badgeState = "draft";
     pillText = "Not supported";
     recoveryText = `Connected firmware doesn’t support ${unsupportedFeatureLabel(draft)}. Choose a supported option or use the banner’s settings (${appliedSummary}).`;
+    if (online && deviceState?.save === "failed") {
+      const recovery = deviceState.saveRecovery;
+      const saveFailureText = recovery === "unavailable"
+        ? "Storage unavailable. Edits are temporary. Restarting may discard them and will check storage again."
+        : recovery === "exhausted" ? "Live on banner. Automatic retries stopped. Save again before restarting."
+        : recovery === "retrying" ? "Live on banner. Retrying the save automatically."
+        : "Live on banner. Changes haven’t been saved for restart.";
+      recoveryText += ` ${saveFailureText}`;
+      showRetrySave = recovery !== "unavailable";
+    }
     showUseBanner = true;
     announceKey = "unsupported";
     announceMessage = "These settings require newer banner firmware";
-  } else if (deviceState?.save === "failed" && !dirty && !applying) {
+  } else if (deviceState?.save === "failed" && !applying) {
     badgeState = "error";
     pillText = "Save failed";
     const recovery = deviceState.saveRecovery;
@@ -2010,8 +2120,17 @@ function updateStatus(valid, dirty) {
     announceMessage = "Connected to banner";
   }
   wasConnectedOnline = connectedOnline;
-  if (announceKey && announceKey !== lastStatusAnnounceKey) announceConnection(announceMessage);
-  lastStatusAnnounceKey = announceKey;
+  if (announceKey && announceKey !== lastStatusAnnounceKey) {
+    if (announceConnection(announceMessage)) {
+      lastStatusAnnounceKey = announceKey;
+      deferredStatusAnnouncement = null;
+    } else {
+      deferredStatusAnnouncement = { key: announceKey, message: announceMessage };
+    }
+  } else if (!announceKey) {
+    lastStatusAnnounceKey = "";
+    deferredStatusAnnouncement = null;
+  }
 
   const canInstall = hosted && connectedOnline && Boolean(deferredInstallPrompt) && !isStandaloneMode();
   const hadInstallFocus = !canInstall && typeof document.activeElement !== "undefined" &&
@@ -2262,51 +2381,52 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   const canExitTime = !device || features.includes("transition-exit-time");
   const canStyleTyping = !device || features.includes("typewriter-style");
   const canFollow = canFollowTyping();
-  scrollSpeed.max = !device || features.includes("scroll-speed-50") ? "50" : "100";
+  const clampToDevice = !newerEffectActive();
+  scrollSpeed.max = !device || !clampToDevice || features.includes("scroll-speed-50") ? "50" : "100";
   if (gradientPulseOption) {
     gradientPulseOption.hidden = !canColorPulse;
     gradientPulseOption.disabled = !canColorPulse;
-    if (!canColorPulse && gradientDirection.value === "color-pulse") gradientDirection.value = "horizontal";
+    if (clampToDevice && !canColorPulse && gradientDirection.value === "color-pulse") gradientDirection.value = "horizontal";
   }
-  const canAllCaps = !device || deviceState.config.allCaps !== undefined;
-  if (allCaps && !canAllCaps) allCaps.checked = true;
+  const canAllCaps = !device || !clampToDevice || deviceState.config.allCaps !== undefined;
+  if (clampToDevice && allCaps && !canAllCaps) allCaps.checked = true;
   if (waveAnchorField) {
     waveAnchorField.hidden = !canAnchorWave;
-    if (!canAnchorWave) waveAnchor.value = "text";
+    if (clampToDevice && !canAnchorWave) waveAnchor.value = "text";
   }
   if (waveOffsetField) waveOffsetField.hidden = !canOffsetWave;
   if (multiColorSaturationField) multiColorSaturationField.hidden = !canTuneMultiSat;
   if (sineWholeLettersField) sineWholeLettersField.hidden = !canWholeSine;
   draft = readEditor();
-  if (draft.effect === "rainbow-wave" && !canOffsetWave) draft.settings.waveOffset = 0;
-  if (draft.effect === "multi-color" && !supportsFiveColors() && draft.settings.colorCount <= 3) {
+  if (clampToDevice && draft.effect === "rainbow-wave" && !canOffsetWave) draft.settings.waveOffset = 0;
+  if (clampToDevice && draft.effect === "multi-color" && !supportsFiveColors() && draft.settings.colorCount <= 3) {
     Object.assign(draft.settings, { color4: "#b995ff", color5: "#76e3bf" });
   }
-  if (draft.effect === "multi-color" && !canTuneMultiSat) draft.settings.colorSaturation = "high";
-  if (draft.effect === "sine-wave" && !canWholeSine) draft.settings.sineWholeLetters = false;
+  if (clampToDevice && draft.effect === "multi-color" && !canTuneMultiSat) draft.settings.colorSaturation = "high";
+  if (clampToDevice && draft.effect === "sine-wave" && !canWholeSine) draft.settings.sineWholeLetters = false;
   if (typingRhythmField) typingRhythmField.hidden = !canStyleTyping;
   if (typingExitField) typingExitField.hidden = !canStyleTyping;
   if (typingCursorColorField) typingCursorColorField.hidden = !canStyleTyping || draft.settings.cursor === "hidden";
   if (typingShiftField) typingShiftField.hidden = !canFollow;
-  if (draft.effect === "typewriter" && !canStyleTyping) {
+  if (clampToDevice && draft.effect === "typewriter" && !canStyleTyping) {
     Object.assign(draft.settings, { typingRhythm: "robotic", typingExit: "restart", cursorColor: draft.settings.color });
   }
-  if (draft.effect === "typewriter" && !canFollow) draft.settings.typingShift = "snap";
+  if (clampToDevice && draft.effect === "typewriter" && !canFollow) draft.settings.typingShift = "snap";
   const positionReveal = draft.effect === "cipher" && draft.motion.speed > 0 && supportsCipherPosition();
   if (cipherGateField) cipherGateField.hidden = !positionReveal;
   if (cipherTimedControls) cipherTimedControls.hidden = positionReveal;
   if (cipherAccentField) cipherAccentField.hidden = !supportsCipherPosition();
-  if (draft.effect === "cipher" && !supportsCipherPosition()) {
+  if (clampToDevice && draft.effect === "cipher" && !supportsCipherPosition()) {
     Object.assign(draft.settings, { cipherGate: 32, cipherAccent: false });
   }
   if (cipherLockControls) {
     cipherLockControls.hidden = !supportsCipherPosition() || !canTuneCipherLock || !draft.settings.cipherAccent;
   }
-  if (draft.effect === "cipher" && !canTuneCipherLock) {
+  if (clampToDevice && draft.effect === "cipher" && !canTuneCipherLock) {
     Object.assign(draft.settings, { cipherLockColor: "#bc85ff", cipherLockMs: 220 });
   }
   if (dropSpreadField) dropSpreadField.hidden = !canDropSpread || draft.settings.dropOrder === "together";
-  if (draft.effect === "drop-bounce" && !canDropSpread) draft.settings.dropSpread = "standard";
+  if (clampToDevice && draft.effect === "drop-bounce" && !canDropSpread) draft.settings.dropSpread = "standard";
   if (dropExitField) dropExitField.hidden = !canExitTime || !draft.settings.animatedExit;
   if (curtainExitField) curtainExitField.hidden = !canExitTime || !draft.settings.animatedExit;
   if (zipperExitField) zipperExitField.hidden = !canExitTime || !draft.settings.animatedExit;
@@ -2323,25 +2443,25 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   if (liquidDrainControls) liquidDrainControls.hidden = draft.settings.fillEnd !== "drain";
   const liquidStyleNote = document.querySelector("#liquid-fill-style-note");
   if (liquidStyleNote) liquidStyleNote.hidden = !usesLiquidSwish(draft) || supportsLiquidSwish();
-  if (bannerDevice.isTransition(draft.effect) && !canExitTime) {
+  if (clampToDevice && bannerDevice.isTransition(draft.effect) && !canExitTime) {
     draft.settings.exitMs = draft.settings.enterMs;
   }
-  if (!canRepeat) Object.assign(draft.motion, { repeat: "continuous", pauseMs: 1500 });
-  if (device && !features.includes("paged-text")) {
+  if (clampToDevice && !canRepeat) Object.assign(draft.motion, { repeat: "continuous", pauseMs: 1500 });
+  if (clampToDevice && device && !features.includes("paged-text")) {
     draft.motion.pageMs = 3000;
     if (!textPagingFeature(draft.effect)) draft.motion.longText = "clip";
   }
-  if (draft.effect === "marquee" && !canRainbow) {
+  if (clampToDevice && draft.effect === "marquee" && !canRainbow) {
     Object.assign(draft.settings, { colorMode: "solid", colorSpeed: 24 });
-  } else if (draft.effect === "gradient" && !canColorPulse) {
+  } else if (clampToDevice && draft.effect === "gradient" && !canColorPulse) {
     draft.settings.pulseMs = 2500;
   }
-  if (draft.effect === "gradient") {
+  if (clampToDevice && draft.effect === "gradient") {
     if (!canTuneBreath) Object.assign(draft.settings, { breathMs: 3250, breathDepth: 70 });
     if (!canAnchorGradient) draft.settings.gradientAnchor = "text";
     if (!canShimmerGradient) Object.assign(draft.settings, { gradientShimmer: false, shimmerStrength: 15 });
   }
-  if (draft.effect === "marquee" && !canPauseTurn) draft.settings.turnPauseMs = 0;
+  if (clampToDevice && draft.effect === "marquee" && !canPauseTurn) draft.settings.turnPauseMs = 0;
   const valid = validMessage(draft.message);
   message.setAttribute("aria-invalid", String(!valid));
   messageError.hidden = valid;
@@ -2350,7 +2470,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   brightness.setAttribute?.("aria-valuetext", `${draft.brightness}%`);
   const blockedPower = device && online && (!valid || waitingForRetry || !supportsDraft(draft));
   quickPower?.setAttribute("aria-pressed", String(blockedPower ? applied.enabled : draft.enabled));
-  if (quickPower) quickPower.disabled = Boolean(blockedPower && (waitingForRetry || applying || reading || !supportsDraft(draft)));
+  if (quickPower) quickPower.disabled = Boolean(applyingPower || (blockedPower && (waitingForRetry || applying || reading)));
   if (quickCaps) {
     quickCaps.hidden = !canAllCaps;
     quickCaps.setAttribute("aria-pressed", String(draft.allCaps));
@@ -2401,10 +2521,12 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   const trainHint = document.querySelector("#express-hint");
   if (trainHint && draft.effect === "north-pole-express") {
     const train = expressLayout(draft);
-    trainHint.textContent = [
-      train.words.length < 2 ? "Use two or more words to see car spacing." : "",
-      !train.engine ? "Shorten the message or scroll to show the engine and steam." : ""
-    ].filter(Boolean).join(" ");
+    trainHint.textContent = !train.carriageWidth
+      ? "Add a word to show the train."
+      : [
+        train.words.length < 2 ? "Use two or more words to see car spacing." : "",
+        !train.engine ? "Shorten the message or scroll to show the engine and steam." : ""
+      ].filter(Boolean).join(" ");
     trainHint.hidden = !trainHint.textContent;
   }
   if (typingShiftNote) {
@@ -2580,10 +2702,15 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   }
   const compatibilityNotice = document.querySelector("#newer-effect");
   if (compatibilityNotice && compatibilityNotice.hidden === newerEffectActive()) {
-    compatibilityNotice.hidden = !newerEffectActive();
-    for (const section of document.querySelectorAll(".preview, #quick-display-bar, .library, .tuning")) {
-      section.inert = newerEffectActive();
+    const activating = newerEffectActive();
+    compatibilityNotice.hidden = !activating;
+    const sections = [...document.querySelectorAll(".preview, #quick-display-bar, .library, .tuning")];
+    const lostFocus = activating && typeof document.activeElement !== "undefined" &&
+      sections.some(section => section.contains?.(document.activeElement));
+    for (const section of sections) {
+      section.inert = activating;
     }
+    if (lostFocus) (compatibilityNotice.querySelector("[data-latest-app]") ?? compatibilityNotice).focus?.({ preventScroll: true });
     document.dispatchEvent(new Event("effect-compatibility"));
   }
   const canSend = !newerEffectActive() && device && online && valid && supportsDraft(draft) &&
@@ -2614,6 +2741,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   }
   // At zero speed the user controls placement. Resuming starts at that position.
   if (display.effect === "typewriter") {
+    syncTypewriter(display);
     if (!canFollowTyping() || display.settings.typingShift !== "smooth" || textWidth(display.message) <= width) {
       animation.textX = typingTargetX(display);
     }
@@ -2653,7 +2781,6 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
     animation.cipherHold = 0;
     animation.cipherAges.fill(-1);
   }
-  if (display.effect === "typewriter") syncTypewriter(display);
   if (bannerDevice.isTransition(display.effect) && animation.transitionPhase === "exit" && !display.settings.animatedExit) {
     animation.transitionPhase = "gap";
     animation.transitionProgress = 0;
@@ -2673,20 +2800,31 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   if (!hasCombinedPreview || previewMode === "preview") paint();
 }
 
+function invalidateDisplayWrite() {
+  // A stale request's finally block cannot release controls owned by a later write.
+  writeEpoch++;
+  applying = false;
+  if (applyingPower) quickPower.disabled = false;
+  applyingPower = false;
+}
+
 async function applyDeviceDraft(retrySave = false, powerOnly = false) {
   const current = device;
-  if (newerEffectActive() || !current || !online || waitingForRetry || applying || reading || !supportsDraft(draft) ||
-      (!powerOnly && !validMessage(draft.message))) return;
+  if (newerEffectActive() || !current || !online || applying || reading) return;
   if (retrySave) {
-    if (deviceState.save !== "failed" || deviceState.saveRecovery !== "exhausted" ||
-        !sameConfig(draft, applied)) return;
+    if (deviceState.save !== "failed" || deviceState.saveRecovery !== "exhausted") return;
     pendingSaveAnnouncement = true;
-  } else if (!powerOnly && sameConfig(draft, applied)) return;
+  } else {
+    if (waitingForRetry) return;
+    if (!powerOnly && (!supportsDraft(draft) || !validMessage(draft.message) || sameConfig(draft, applied))) return;
+  }
   const submitted = powerOnly ? { ...applied, enabled: !applied.enabled } : draft;
+  const startEnabled = enabled.checked;
   const announceApplied = explicitDraftSubmission;
   explicitDraftSubmission = false;
   const epoch = writeEpoch;
   applying = true;
+  applyingPower = powerOnly;
   if (powerOnly) quickPower.disabled = true;
   updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
   try {
@@ -2700,7 +2838,7 @@ async function applyDeviceDraft(retrySave = false, powerOnly = false) {
       return;
     }
     applied = result.config;
-    if (powerOnly) enabled.checked = applied.enabled;
+    if (powerOnly && enabled.checked === startEnabled) enabled.checked = applied.enabled;
     if (result.message) {
       waitingForRetry = true;
       writeError = result.message;
@@ -2726,6 +2864,7 @@ async function applyDeviceDraft(retrySave = false, powerOnly = false) {
   } finally {
     if (device === current && epoch === writeEpoch) {
       applying = false;
+      applyingPower = false;
       updateEditor();
     }
   }
@@ -2745,7 +2884,9 @@ async function readCurrentDevice(current) {
     const [target, result] = await readTarget(current, !online, undefined, epoch);
     if (device !== current || epoch !== sessionEpoch) return;
     Object.assign(current, target);
-    rememberDevice(current, result);
+    if (!rememberedPersisted || (readRememberedDevice()?.key ?? null) === current.key) {
+      rememberDevice(current, result);
+    }
     const dirty = (previous.newerEffect && waitingForRetry) || !sameConfig(draft, applied);
     const changed = previous.newerEffect !== result.newerEffect || result.revision !== previous.revision || result.instance !== previous.instance;
     if (dirty && (changed || !online)) {
@@ -2811,8 +2952,7 @@ async function readTarget(target, preferHostname = false, permissionTimeout, exp
 async function connectDevice(origin, key, options = {}) {
   if (connectButton.disabled) return;
   const epoch = ++sessionEpoch;
-  writeEpoch++;
-  applying = false;
+  invalidateDisplayWrite();
   reading = null;
   pendingSaveAnnouncement = false;
   if (saveAnnounceTimer !== null) {
@@ -2824,15 +2964,16 @@ async function connectDevice(origin, key, options = {}) {
   const priorKey = rememberedDevice?.key ?? device?.key ?? null;
   const priorOrigin = rememberedDevice?.origin ?? device?.origin ?? null;
   const switching = Boolean(options.claim && rememberedDevice);
-  const savedKey = switching && rememberedPersisted ? priorKey : null;
+  let expectedSavedKey = rememberedPersisted ? priorKey : null;
   const priorApplied = applied ?? startingDraft;
   let checkDraftCompatibility = false;
   connectButton.disabled = true;
   if (origin === localOrigin) localConnectError = false;
   connectError = "";
+  if (options.userGesture || switching) switchNotice = "";
   claimError = "";
   nextRetry = Date.now() + 10000;
-  deviceFeedback.textContent = "Connecting to banner…";
+  deviceFeedback.textContent = switchNotice || "Connecting to banner…";
   updateEditor();
   try {
     let preferHostname = Boolean(options.fallback);
@@ -2857,7 +2998,13 @@ async function connectDevice(origin, key, options = {}) {
       // A switch remains cancelable through the first display read. For initial
       // pairing retain the redeemed key so an interrupted read can be retried.
       if (!switching) {
+        if (!options.replaceRemembered && (readRememberedDevice()?.key ?? null) !== expectedSavedKey) {
+          clearHandoff();
+          nextRetry = 0;
+          return;
+        }
         rememberDevice({ origin, key, ...(options.fallback ? { fallback: options.fallback } : {}) }, {});
+        expectedSavedKey = key;
         clearHandoff();
       }
       permissionState = "granted";
@@ -2871,7 +3018,8 @@ async function connectDevice(origin, key, options = {}) {
       ...(options.fallback ? { fallback: options.fallback } : {}),
     }, preferHostname, timeout, epoch);
     if (epoch !== sessionEpoch) return;
-    if (switching && (readRememberedDevice()?.key ?? null) !== savedKey) {
+    if (!options.replaceRemembered && (switching || rememberedPersisted || expectedSavedKey !== null) &&
+        (readRememberedDevice()?.key ?? null) !== expectedSavedKey) {
       clearHandoff();
       nextRetry = 0;
       return;
@@ -2886,6 +3034,7 @@ async function connectDevice(origin, key, options = {}) {
     clearHandoff();
     needsPairing = false;
     claimError = "";
+    if (switching) switchNotice = "";
     rememberDevice(next, result);
     if (settingsDialog?.open && settingsDialog.dataset.view === "banner") {
       if (bannerReady && !currentBannerName()) bannerReady.hidden = false;
@@ -2937,7 +3086,10 @@ async function connectDevice(origin, key, options = {}) {
     } else {
       connectError = connectionAdvice(error);
     }
-    if (switching) connectError = "Switch failed. Keeping the saved banner. Open a fresh link to try again.";
+    if (switching) {
+      switchNotice = "Switch failed. Keeping the saved banner. Open a fresh link to try again.";
+      connectError = switchNotice;
+    }
     deviceFeedback.textContent = connectError;
     if (origin === localOrigin && !device) localConnectError = true;
     if (needsPairing && deviceForm && !localOrigin) deviceForm.hidden = false;
@@ -2951,15 +3103,15 @@ async function connectDevice(origin, key, options = {}) {
 
 function disconnectDevice() {
   sessionEpoch++;
-  writeEpoch++;
+  invalidateDisplayWrite();
   device = null;
   deviceState = null;
-  applying = false;
   reading = null;
   connectButton.disabled = false;
   online = true;
   localConnectError = false;
   connectError = "";
+  switchNotice = "";
   claimError = "";
   needsPairing = false;
   waitingForRetry = false;
@@ -3033,7 +3185,7 @@ editor.addEventListener("input", () => {
   updateEditor(false, true);
 });
 quickPower?.addEventListener("click", () => {
-  if (device && online && !validMessage(draft.message)) {
+  if (device && online && (!validMessage(draft.message) || !supportsDraft(draft))) {
     void applyDeviceDraft(false, true);
     return;
   }
@@ -3243,8 +3395,7 @@ wifiForgetConfirm?.addEventListener("click", async () => {
   if (!device || !online || changingWifi) return;
   const current = device;
   const epoch = sessionEpoch;
-  writeEpoch++;
-  applying = false;
+  invalidateDisplayWrite();
   const hotspot = bannerHotspotName();
   changingWifi = true;
   wifiRecoveryFeedback.textContent = "Clearing the banner’s saved Wi-Fi…";
@@ -3291,6 +3442,7 @@ async function openOfflineGuide() {
 }
 offlineMode?.addEventListener("click", openOfflineGuide);
 offlineClose?.addEventListener("click", () => offlineDialog.close());
+offlineDialog?.addEventListener?.("close", flushDeferredStatusAnnouncement);
 settingsClose?.addEventListener("click", () => {
   settingsDialog.close();
   focusAfterSettingsClose(settingsDialog.dataset.view === "add" && !isVisibleControl(settingsOpener));
@@ -3304,6 +3456,7 @@ settingsDialog?.addEventListener?.("close", () => {
        settingsDialog.contains?.(document.activeElement)))) {
     focusAfterSettingsClose(settingsDialog.dataset.view === "add" && !isVisibleControl(settingsOpener));
   }
+  flushDeferredStatusAnnouncement();
 });
 localAppLink?.addEventListener("click", async () => {
   if (!localOrigin || !device || !online || openingApp) return;
@@ -4973,6 +5126,10 @@ if (document.querySelector('meta[name="banner-hosted-app"]')) {
       event.preventDefault();
       return;
     }
+    if (event.detail?.reloading && pendingHandoff && !preserveHandoff(pendingHandoff)) {
+      event.preventDefault();
+      return;
+    }
     if (event.detail?.reloading && !device && localDraftEdited) {
       try {
         sessionStorage.setItem(previewUpdateDraftKey, JSON.stringify(draft));
@@ -4987,7 +5144,7 @@ if (typeof ResizeObserver === "function" && previewEl) {
   new ResizeObserver(updateStickyPreviewClearance).observe(previewEl);
 }
 if (typeof ResizeObserver === "function") {
-  for (const dialog of [settingsDialog, offlineDialog]) {
+  for (const dialog of [settingsDialog, offlineDialog, document.querySelector("#saved-looks-dialog")]) {
     const header = dialog?.querySelector?.(".settings-header");
     if (!header) continue;
     new ResizeObserver(() => {

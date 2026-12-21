@@ -146,7 +146,7 @@ const bannerDevice = (() => {
     // Firmware features require the fields they advertise. Browser looks can omit
     // newer fields, but any values they do store need to work in the editor.
     const checkOption = (feature, value) => features.includes(feature) || (browserLook && value !== undefined);
-    const validColor = value => browserLook ? validSetting(color, value) : color.test(value);
+    const validColor = value => validSetting(color, value);
     const fiveColors = features.includes("multi-color-five");
     return (!spec && !newer) || !settings || typeof settings !== "object" || Array.isArray(settings) || !motion || (browserLook && typeof effect !== "string") ||
         !range(motion.speed, 0, isStationaryEffect(effect) ? 0
@@ -228,7 +228,10 @@ const bannerDevice = (() => {
 
   function checkState(state) {
     const config = state?.config;
-    const features = Array.isArray(state?.features) ? state.features : [];
+    if (state?.features !== undefined && !Array.isArray(state.features)) {
+      throw new Error("This banner returned an unsupported display state.");
+    }
+    const features = state?.features ?? [];
     const listedEffects = state?.effects;
     const newerEffect = typeof config?.effect === "string" && !Object.hasOwn(effects, config.effect) &&
       Array.isArray(listedEffects) && listedEffects.includes(config.effect);
@@ -285,8 +288,10 @@ const bannerDevice = (() => {
       method: "POST", headers: { "X-Banner-Local": "1" },
     });
     const url = new URL(data?.url);
+    const parsedHandoff = handoff(url.hash.slice(1));
     if (url.origin !== hostedOrigin || ![hostedPath, freshHostedPath].includes(url.pathname) || url.search ||
-        url.username || url.password || !handoff(url.hash.slice(1))) {
+        url.username || url.password || !parsedHandoff ||
+        (parsedHandoff.origin !== origin && parsedHandoff.fallback !== origin)) {
       throw new Error("The banner did not return a valid app link.");
     }
     // The fresh path bypasses old service workers. The nonce also bypasses the HTTP cache.
