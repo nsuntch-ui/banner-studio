@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=777f21d7f6bf">
+  <link rel="stylesheet" href="styles.css?v=bb323e5d3257">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=25a0225b2cf2"></script>
-  <script defer src="editor.js?v=e02ab99b3ad1"></script>
+  <script defer src="device.js?v=b05244bef135"></script>
+  <script defer src="editor.js?v=16f4ddf05e40"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -53,6 +53,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     showAvailability();
   }
 
+  function reopenShell() {
+    // The release and pairing entry is online only. The activated worker owns this route.
+    if (location.pathname.endsWith("/open.html")) location.replace(new URL("./", location.href));
+    else location.reload();
+  }
+
   function onControllerChange() {
     const next = workers.controller;
     if (next === controller) return;
@@ -64,7 +70,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const requestedHere = next === reloadFor;
     clearActivation();
     note.textContent = "App update available";
-    if (requestedHere && canReload(true)) location.reload();
+    if (requestedHere && canReload(true)) reopenShell();
   }
 
   function watchInstaller() {
@@ -81,7 +87,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const waiting = registration.waiting;
     if (reloadFor || (!waiting && !activatedUpdate) || !canReload(!waiting)) return;
     if (!waiting) {
-      location.reload();
+      reopenShell();
       return;
     }
 
@@ -126,6 +132,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     </div>
   </header>
 
+  <!-- Independent native radio focus history on each page. -->
+  <form id="effect-group-0" hidden></form>
+  <form id="effect-group-1" hidden></form>
+  <form id="effect-group-2" hidden></form>
   <main class="workspace">
     <form id="editor" class="editor">
       <section class="stage" aria-labelledby="stage-title">
@@ -139,6 +149,11 @@ document.addEventListener("DOMContentLoaded", async () => {
           <p id="pwa-update-note" role="status">App update available</p>
           <button id="pwa-update-button" class="ghost stage-action" type="button" aria-describedby="pwa-update-note">Update app</button>
         </div>
+        <aside id="newer-effect" role="status" hidden>
+          <strong>This effect needs a newer app</strong>
+          <p>Read-only. The editor shows your local draft.</p>
+          <a href="https://nsuntch-ui.github.io/banner-studio/open.html" target="_blank" rel="noopener noreferrer" data-latest-app>Open latest app</a> (internet required). Your draft stays in this tab.
+        </aside>
         <figure class="preview" data-preview-mode="edit">
           <div class="preview-toolbar">
             <figcaption><b id="preview-heading">Message</b><span id="preview-dimensions" hidden>64 × 8</span></figcaption>
@@ -309,7 +324,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 </div>
                 <div class="range-control">
                   <div class="control-label"><label for="breath-depth">Breath depth</label><output for="breath-depth">70%</output></div>
-                  <input id="breath-depth" data-setting="breathDepth" data-unit="%" type="range" min="0" max="100" step="1" value="70">
+                  <input id="breath-depth" data-setting="breathDepth" data-unit="%" type="range" min="0" max="100" step="1" value="70" aria-describedby="breath-hint">
+                  <p id="breath-hint" class="hint" hidden>Raise depth above 0% to see the breathing cycle.</p>
                 </div>
               </div>
               <label id="gradient-shimmer-field" class="toggle">Shimmer<input id="gradient-shimmer" data-setting="gradientShimmer" type="checkbox" aria-controls="gradient-shimmer-controls" aria-describedby="gradient-capability-note"></label>
@@ -362,7 +378,8 @@ document.addEventListener("DOMContentLoaded", async () => {
               </div>
               <div class="range-control">
                 <div class="control-label"><label for="wave-saturation">Saturation</label><output for="wave-saturation">100%</output></div>
-                <input id="wave-saturation" data-setting="waveSaturation" data-unit="%" type="range" min="0" max="100" value="100">
+                <input id="wave-saturation" data-setting="waveSaturation" data-unit="%" type="range" min="0" max="100" value="100" aria-describedby="wave-hint">
+                <p id="wave-hint" class="hint" hidden>At 0% saturation the wave appears white. Raise saturation to see hue changes.</p>
               </div>
               <div data-choice-label="Color direction">
                 <select id="wave-direction" data-setting="waveDirection" hidden><option value="left">Left</option><option value="right">Right</option></select>
@@ -832,9 +849,10 @@ document.addEventListener("DOMContentLoaded", async () => {
               </div>
               <div class="range-control">
                 <div class="control-label"><label for="express-gap">Car spacing</label><output for="express-gap">2 px</output></div>
-                <input id="express-gap" type="range" min="1" max="4" step="1" value="2" data-setting="expressGap" data-unit=" px">
+                <input id="express-gap" aria-describedby="express-hint" type="range" min="1" max="4" step="1" value="2" data-setting="expressGap" data-unit=" px">
               </div>
-              <label class="toggle">Steam<input id="express-steam" data-setting="expressSteam" type="checkbox"></label>
+              <label class="toggle">Steam<input id="express-steam" data-setting="expressSteam" type="checkbox" aria-describedby="express-hint"></label>
+              <p id="express-hint" class="hint" hidden></p>
             </div>
           </div>
         </section>
@@ -855,6 +873,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       <p id="saved-looks-location-hint" class="hint"></p>
       <p id="saved-looks-status" class="hint" role="status"></p>
       <button id="saved-looks-refresh" class="ghost" type="button" hidden>Refresh saved looks</button>
+      <p id="newer-looks" hidden>Requires newer app. <a href="https://nsuntch-ui.github.io/banner-studio/open.html" target="_blank" rel="noopener noreferrer" data-latest-app>Open latest app</a> (internet required). Your draft stays in this tab.</p>
       <ol id="saved-looks-list" class="saved-looks-list"></ol>
       <button id="saved-looks-add" class="ghost" type="button" hidden>Add a look</button>
       <p id="saved-looks-limit-note" class="hint" hidden>All 10 slots used — manage or delete a look to free one.</p>
@@ -929,6 +948,13 @@ document.addEventListener("DOMContentLoaded", async () => {
             <p id="connect-home-copy" class="hint">Open the banner’s local editor from a device on its home Wi-Fi. Choose Banner settings → Pair the installed app → Open web app.</p>
             <a id="first-local-editor" class="ghost settings-link primary-action" target="_blank" rel="noopener" hidden>Open local editor</a>
             <a id="first-local-hostname" class="ghost settings-link" target="_blank" rel="noopener" hidden>Try the banner’s network name</a>
+            <div id="card-discovery">
+              <label class="field">Last four digits or letters of Banner-Setup-XXXX
+                <input id="card-suffix" maxlength="4" placeholder="XXXX" autocomplete="off" spellcheck="false">
+              </label>
+              <a id="card-editor" target="_blank" rel="noopener noreferrer" class="ghost settings-link" hidden>Open banner by name</a>
+              <p class="hint">Use your setup card. If the name won’t open or you need the suffix, hold BOOT for 3 seconds while powered on. Choose Set up a banner and join the matching hotspot.</p>
+            </div>
             <button id="connect-path-setup" class="ghost" type="button">Set up a banner</button>
           </div>
         </div>

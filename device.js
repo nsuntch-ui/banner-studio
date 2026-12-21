@@ -138,7 +138,7 @@ const bannerDevice = (() => {
     return typeof value === "string" && pattern.test(value);
   }
 
-  function invalidAppearance(config, features, browserLook = false) {
+  function invalidAppearance(config, features, browserLook = false, newer = false) {
     const effect = config?.effect;
     const motion = config?.motion;
     const settings = config?.settings;
@@ -148,7 +148,7 @@ const bannerDevice = (() => {
     const checkOption = (feature, value) => features.includes(feature) || (browserLook && value !== undefined);
     const validColor = value => browserLook ? validSetting(color, value) : color.test(value);
     const fiveColors = features.includes("multi-color-five");
-    return !spec || !settings || !motion || (browserLook && typeof effect !== "string") ||
+    return (!spec && !newer) || !settings || typeof settings !== "object" || Array.isArray(settings) || !motion || (browserLook && typeof effect !== "string") ||
         !range(motion.speed, 0, isStationaryEffect(effect) ? 0
           : features.includes("scroll-speed-50") ? 50 : 100) ||
         !["left", "right", "bounce"].includes(motion.direction) ||
@@ -158,7 +158,7 @@ const bannerDevice = (() => {
         ((features.includes("paged-text") || motion.longText !== undefined) &&
           (!["clip", "pages"].includes(motion.longText) || !interval(motion.pageMs, 1000, 10000))) ||
         (browserLook && motion.pageMs !== undefined && !interval(motion.pageMs, 1000, 10000)) ||
-        !Object.entries(spec).every(([name, pattern]) => validSetting(pattern, settings[name])) ||
+        !Object.entries(spec ?? {}).every(([name, pattern]) => validSetting(pattern, settings[name])) ||
         (effect === "snowfall" && (!range(settings.snowSpeed, 1, 8) || !range(settings.snowLight, 20, 70))) ||
         (effect === "candy-cane" && (!range(settings.caneWidth, 1, 6) || !range(settings.caneSpeed, 0, 12))) ||
         (effect === "tree-lights" && (!range(settings.treeSpeed, 0, 200) || settings.treeSpeed % 10 !== 0 ||
@@ -230,19 +230,21 @@ const bannerDevice = (() => {
     const config = state?.config;
     const features = Array.isArray(state?.features) ? state.features : [];
     const listedEffects = state?.effects;
+    const newerEffect = typeof config?.effect === "string" && !Object.hasOwn(effects, config.effect) &&
+      Array.isArray(listedEffects) && listedEffects.includes(config.effect);
     if (state?.version !== 1 || state.width !== 64 || state.height !== 8 ||
         typeof state.instance !== "string" || !range(state.revision, 0, 4294967295) ||
         !["pending", "saved", "failed"].includes(state.save) ||
         (listedEffects !== undefined && (!Array.isArray(listedEffects) ||
-          !listedEffects.every(name => typeof name === "string") || !listedEffects.includes(config?.effect))) ||
+          !listedEffects.every(name => typeof name === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(name)) || !listedEffects.includes(config?.effect))) ||
         typeof config?.message !== "string" ||
         config.message.length > 64 || !/^[A-Za-z0-9 .,!?*:\-]*$/.test(config.message) ||
         typeof config.enabled !== "boolean" || !range(config.brightness, 0, 100) ||
         (config.allCaps !== undefined && typeof config.allCaps !== "boolean") ||
-        invalidAppearance(config, features)) {
+        invalidAppearance(config, features, false, newerEffect)) {
       throw new Error("This banner returned an unsupported display state.");
     }
-    return state;
+    return { ...state, newerEffect };
   }
 
   async function request(origin, path, options, timeout = 3500, allowConflict = false) {
@@ -341,9 +343,9 @@ const bannerDevice = (() => {
   function checkLook(look, state) {
     const entry = readLook(look);
     const config = { ...entry.appearance, message: "", brightness: 0, enabled: true, allCaps: true };
-    checkState({ version: 1, width: 64, height: 8, instance: "", revision: 0, save: "saved",
+    const checked = checkState({ version: 1, width: 64, height: 8, instance: "", revision: 0, save: "saved",
       effects: state?.effects, features: state?.features, config });
-    return entry;
+    return checked.newerEffect ? { ...entry, unavailable: true, newerEffect: true } : entry;
   }
 
   async function lookRequest(device, state, method = "GET", params) {

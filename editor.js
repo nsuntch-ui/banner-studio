@@ -62,6 +62,14 @@ const firstConnection = document.querySelector("#first-connection");
 const firstConnectionError = document.querySelector("#first-connection-error");
 const connectPathHome = document.querySelector("#connect-path-home");
 const connectPathSetup = document.querySelector("#connect-path-setup");
+const cardSuffix = document.querySelector("#card-suffix");
+cardSuffix?.addEventListener("input", () => {
+  const link = document.querySelector("#card-editor");
+  const suffix = cardSuffix.value.trim().toLowerCase();
+  link.hidden = !/^[0-9a-f]{4}$/.test(suffix);
+  if (link.hidden) link.removeAttribute("href");
+  else link.href = "http://banner-" + suffix + ".local/";
+});
 const connectHomeStep = document.querySelector("#connect-home-step");
 const connectHomeCopy = document.querySelector("#connect-home-copy");
 const firstLocalEditor = document.querySelector("#first-local-editor");
@@ -811,7 +819,16 @@ function openGuidedConnect() {
   showGuidedConnect();
 }
 
+function newerEffectActive() { return Boolean(deviceState?.newerEffect); }
+
+for (const link of document.querySelectorAll("[data-latest-app]")) {
+  link.addEventListener("click", () => {
+    link.search = "?launch=" + Date.now().toString(36);
+  });
+}
+
 function applyPendingDraft() {
+  if (newerEffectActive()) return;
   const hadRecoveryFocus = Boolean(
     previewRecovery && !previewRecovery.hidden &&
     typeof document.activeElement !== "undefined" &&
@@ -841,7 +858,7 @@ function applyPendingDraft() {
 }
 
 function useBannerSettings() {
-  if (!deviceState) return;
+  if (!deviceState || newerEffectActive()) return;
   const hadRecoveryFocus = Boolean(
     previewRecovery && !previewRecovery.hidden &&
     typeof document.activeElement !== "undefined" &&
@@ -1029,11 +1046,15 @@ function canFollowTyping() {
 }
 
 function typingTargetX(state, count = animation.typingCount, stage = animation.typingStage) {
-  if (!canFollowTyping() || textWidth(state.message) <= width) return alignedTextX(state);
-  const visible = Math.min(state.message.length, count + (stage === "wrong" ? 1 : 0));
-  if (stage === "gap" || visible <= 0) return 0;
+  if (!canFollowTyping()) return alignedTextX(state);
   const cursor = state.settings.cursor;
   const cursorExtra = cursor === "hidden" ? -1 : cursor === "star" ? 5 : 3;
+  // Reserve the final cursor throughout the pass. Only the ten-letter star drops its spacer.
+  if (textWidth(state.message) <= width) {
+    return Math.min(alignedTextX(state), Math.max(0, width - state.message.length * 6 - cursorExtra));
+  }
+  const visible = Math.min(state.message.length, count + (stage === "wrong" ? 1 : 0));
+  if (stage === "gap" || visible <= 0) return 0;
   const needed = visible * 6 + cursorExtra;
   return needed > width ? width - needed : 0;
 }
@@ -1094,41 +1115,59 @@ function revealEffectCard(page, label) {
   updateEffectLibraryOverflow();
 }
 
+const lastEffectFocus = new WeakMap();
+
+function selectEffectChoice(input) {
+  for (const other of editor.querySelectorAll?.('input[name="effect"]:checked') ?? []) {
+    if (other !== input) other.checked = false;
+  }
+  input.checked = true;
+}
+
 function syncEffectLibraryTabStops() {
-  const page = effectLibraryPages[effectLibraryPage];
-  if (!page) return;
-  const labels = visibleEffectLabels(page);
-  const hasChecked = labels.some(label => label.querySelector?.('input[name="effect"]')?.checked);
-  const focused = document.activeElement;
-  const tabStop = hasChecked ? null : labels.includes(focused) ? focused : labels[0];
-  for (const effectPage of effectLibraryPages) {
-    for (const label of effectPage.querySelectorAll?.("label") ?? []) {
-      if (label === tabStop) {
-        if (label.getAttribute?.("tabindex") !== "0") label.setAttribute?.("tabindex", "0");
-      } else {
-        label.removeAttribute?.("tabindex");
-      }
+  for (const [index, page] of effectLibraryPages.entries()) {
+    const choices = visibleEffectLabels(page).map(label => label.querySelector("input"));
+    const remembered = lastEffectFocus.get(page);
+    const stop = choices.find(input => input.checked) ?? (choices.includes(remembered) ? remembered : choices[0]);
+    for (const input of page.querySelectorAll('input[name="effect"]')) {
+      // Each native group remembers focus separately, including when checked on another page.
+      const group = "effect-group-" + index;
+      if (input.disabled) input.removeAttribute("form");
+      else if (input.getAttribute("form") !== group) input.setAttribute("form", group);
+      input.tabIndex = !page.hidden && input === stop ? 0 : -1;
     }
   }
+}
+
+function revealKeyboardChoice() {
+  const input = document.activeElement;
+  if (!input?.matches?.('input[name="effect"]:focus-visible')) return;
+  const label = input.parentElement;
+  const page = label.closest("[data-effect-page]");
+  revealEffectCard(page, label);
+  const bounds = label.getBoundingClientRect();
+  const top = previewEl && getComputedStyle(previewEl).position === "sticky" &&
+    previewEl.getBoundingClientRect().left < bounds.right ? previewEl.getBoundingClientRect().bottom : 0;
+  if (bounds.bottom > innerHeight - 6) window.scrollBy(0, bounds.bottom - innerHeight + 6);
+  else if (bounds.top < top + 6) window.scrollBy(0, bounds.top - top - 6);
 }
 
 function bindEffectLibraryKeyboard() {
   for (const page of effectLibraryPages) {
     page.addEventListener?.("scroll", updateEffectLibraryOverflow, { passive: true });
-    page.addEventListener?.("focusin", event => revealEffectCard(page, event.target.closest("label")));
     for (const label of page.querySelectorAll?.("label") ?? []) {
-      label.addEventListener?.("keydown", event => {
-        const input = label.querySelector?.('input[name="effect"]');
-        const browsing = event.target === label;
+      const input = label.querySelector('input[name="effect"]');
+      input.addEventListener("input", () => { if (input.checked) selectEffectChoice(input); });
+      input.addEventListener("focus", () => {
+        lastEffectFocus.set(page, input);
+        syncEffectLibraryTabStops();
+        revealKeyboardChoice();
+      });
+      input.addEventListener("keydown", event => {
+        if (page.hidden || input.disabled || label.hidden) return;
         if (event.key === "Enter" || event.key === " ") {
-          if (browsing) {
-            event.preventDefault();
-            if (!input || input.disabled || label.hidden) return;
-            input.click?.();
-            input.focus?.({ preventScroll: true });
-          } else if (event.key === "Enter") {
-            event.preventDefault();
-          }
+          event.preventDefault();
+          if (!input.checked) input.click();
           return;
         }
         if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
@@ -1141,15 +1180,9 @@ function bindEffectLibraryKeyboard() {
         const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1;
         const target = neighbors[(index + neighbors.length + step) % neighbors.length];
         if (!target || target === label) return;
-        if (browsing) {
-          label.removeAttribute("tabindex");
-          target.setAttribute("tabindex", "0");
-          target.focus({ preventScroll: true });
-        } else {
-          const nextChoice = target.querySelector('input[name="effect"]');
-          nextChoice.click();
-          nextChoice.focus({ preventScroll: true });
-        }
+        const next = target.querySelector("input");
+        if (visibleEffectLabels(page).some(item => item.querySelector("input").checked)) next.click();
+        next.focus({ preventScroll: true });
       });
     }
   }
@@ -1267,7 +1300,15 @@ function bindSavedLooks() {
     return looks;
   }
 
+  document.addEventListener?.("effect-compatibility", () => {
+    if (!dialog.open || !view || view.busy) return;
+    if (newerEffectActive()) form.hidden = true;
+    renderLooks(view);
+  });
+
   function renderLooks(state) {
+    const notice = document.querySelector("#newer-looks");
+    if (notice) notice.hidden = !newerEffectActive() && !state.looks.some(entry => entry.newerEffect);
     list.replaceChildren();
     const count = Math.max(initialSlots, ...state.looks.map(look => look.slot));
     for (let slot = 1; slot <= count; slot++) {
@@ -1278,12 +1319,13 @@ function bindSavedLooks() {
       const detail = document.createElement("small");
       label.textContent = look?.name ?? `Slot ${slot}`;
       detail.textContent = "Empty";
-      if (look?.unavailable) detail.textContent = "Unavailable";
+      if (look?.newerEffect) detail.textContent = "Requires newer app";
+      else if (look?.unavailable) detail.textContent = "Unavailable";
       else if (look) detail.textContent = effectTitle(look.appearance.effect);
       summary.append(label, detail);
       item.append(summary);
       list.append(item);
-      if (look?.unavailable) continue;
+      if (look?.unavailable || newerEffectActive()) continue;
       const actions = document.createElement("div");
       actions.className = "saved-looks-actions";
       const button = (text, action) => {
@@ -1300,12 +1342,12 @@ function bindSavedLooks() {
       button(look ? "Manage" : "Save", trigger => editLook(slot, look, trigger)).dataset.lookSlot = slot;
       item.append(actions);
     }
-    add.hidden = count >= limit || state.looks.length < count;
+    add.hidden = newerEffectActive() || count >= limit || state.looks.length < count;
     const unavailable = state.looks.filter(look => look.unavailable).length;
     if (limitNote) {
       limitNote.hidden = state.looks.length < limit;
       limitNote.textContent = unavailable === limit
-        ? "All 10 slots contain unavailable looks. Their data is kept in this browser."
+        ? "All 10 slots contain unavailable looks. Their data is preserved."
         : defaultLimitNote;
     }
     const countLabel = unavailable > 0 ? `used · ${unavailable} unavailable` : "saved";
@@ -1314,8 +1356,10 @@ function bindSavedLooks() {
   }
 
   function editLook(slot, look, trigger) {
+    if (newerEffectActive() || look?.unavailable) return;
     if (!view || view.busy || view.needsRefresh) return;
-    view.edit = { slot, look, trigger, remove: false };
+    view.edit = { slot, look, trigger, remove: false, snapshot: cloneConfig(draft),
+      instance: deviceState?.instance, revision: deviceState?.revision };
     form.hidden = false;
     formTitle.textContent = look ? `Replace ${look.name} with the current effect and settings?` : "Save the current effect and settings";
     nameInput.value = look?.name ?? `Look ${slot}`;
@@ -1345,6 +1389,7 @@ function bindSavedLooks() {
   }
 
   function applyLook(look) {
+    if (newerEffectActive() || look.unavailable) return;
     try {
       ensureSource(view, false);
     } catch (error) {
@@ -1466,12 +1511,13 @@ function bindSavedLooks() {
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const state = view;
-    if (!state?.edit || state.busy || state.needsRefresh) return;
-    const { slot, look, remove } = state.edit;
+    if (newerEffectActive() || !state?.edit || state.busy || state.needsRefresh) return;
+    const { slot, look, remove, snapshot, instance, revision } = state.edit;
     const token = look?.token ?? 0;
     const name = nameInput.value.trim();
     let requestedBannerWrite = false;
     state.busy = true;
+    close.disabled = true;
     locationButton.disabled = true;
     confirm.disabled = true;
     erase.disabled = true;
@@ -1480,6 +1526,11 @@ function bindSavedLooks() {
     setLookNotice(feedback, remove ? "Deleting…" : "Saving…", false);
     try {
       ensureSource(state);
+      if (!remove && (!sameConfig(snapshot, draft) || (state.banner &&
+          (deviceState.instance !== instance || deviceState.revision !== revision)))) {
+        requireLookRefresh(state, "The display changed. Check the current effect and refresh before saving again.");
+        return;
+      }
       if (!remove && !bannerDevice.validLookName(name)) {
         nameInput.setAttribute?.("aria-invalid", "true");
         nameInput.setAttribute?.("aria-describedby", "saved-looks-form-status");
@@ -1489,7 +1540,7 @@ function bindSavedLooks() {
         if (!remove && (!sameConfig(draft, applied) || applying || waitingForRetry || !validMessage(draft.message))) {
           throw new Error("Wait for the current effect to reach the banner, then try again.");
         }
-        const params = remove ? { slot, token } : { slot, token, name, instance: deviceState.instance, revision: deviceState.revision };
+        const params = remove ? { slot, token } : { slot, token, name, instance, revision };
         requestedBannerWrite = true;
         state.looks = await bannerDevice.lookRequest(state.banner, deviceState, remove ? "POST" : "PUT", params);
       } else {
@@ -1501,7 +1552,7 @@ function bindSavedLooks() {
         }
         if (remove) localStorage.removeItem(storageKey(slot));
         else {
-          const { effect, motion, settings } = draft;
+          const { effect, motion, settings } = snapshot;
           let next;
           do { next = crypto.getRandomValues(new Uint32Array(1))[0]; } while (!next || next === token);
           const record = { slot, token: next, name, appearance: { effect, motion, settings } };
@@ -1532,6 +1583,7 @@ function bindSavedLooks() {
       }
     } finally {
       state.busy = false;
+      close.disabled = false;
       if (isCurrent(state)) {
         confirm.disabled = Boolean(state.needsRefresh);
         erase.disabled = Boolean(state.needsRefresh);
@@ -1549,7 +1601,7 @@ function setControls(config, revealPage = true) {
   if (allCaps) allCaps.checked = config.allCaps ?? true;
   const effectChoice = editor.querySelector(`input[name=effect][value="${config.effect}"]`);
   if (effectChoice) {
-    effectChoice.checked = true;
+    selectEffectChoice(effectChoice);
     if (revealPage) {
       const page = effectChoice.closest?.("[data-effect-page]");
       showEffectLibraryPage(effectLibraryPages.indexOf(page));
@@ -1933,7 +1985,7 @@ function updateStatus(valid, dirty) {
     if (previewLivePill.textContent !== pillText) previewLivePill.textContent = pillText;
   }
   if (previewRecovery) {
-    const showRecovery = Boolean(recoveryText);
+    const showRecovery = Boolean(recoveryText) && !newerEffectActive();
     previewRecovery.hidden = !showRecovery;
     previewRecovery.dataset.state = badgeState;
     if (previewRecoveryText && previewRecoveryText.textContent !== recoveryText) previewRecoveryText.textContent = recoveryText;
@@ -1981,6 +2033,8 @@ function updateStatus(valid, dirty) {
   if (firstLocalEditor) {
     const hostname = bannerHostname();
     const localTarget = homeBannerOrigin() ?? hostname;
+    const discovery = document.querySelector("#card-discovery");
+    if (discovery) discovery.hidden = Boolean(localTarget);
     firstLocalEditor.hidden = !localTarget;
     if (localTarget) firstLocalEditor.href = localTarget + "/";
     else firstLocalEditor.removeAttribute?.("href");
@@ -2025,10 +2079,10 @@ function updateStatus(valid, dirty) {
     wifiForgetConfirm.disabled = changingWifi || !available;
     if (!available) setWifiForgetConfirmation(false);
   }
-  retry.hidden = !online || !waitingForRetry || !dirty;
+  retry.hidden = newerEffectActive() || !online || !waitingForRetry || !dirty;
   retry.disabled = Boolean(!valid || !supportsDraft(draft) || applying || reading);
   if (settingsUseBanner) {
-    settingsUseBanner.hidden = !online || !waitingForRetry || !deviceState;
+    settingsUseBanner.hidden = newerEffectActive() || !online || !waitingForRetry || !deviceState;
     settingsUseBanner.disabled = Boolean(applying || reading);
   }
   if (reconnect) {
@@ -2294,7 +2348,9 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   count.value = `${message.value.length} / ${message.maxLength}`;
   document.querySelector("#brightness-value").value = `${draft.brightness}%`;
   brightness.setAttribute?.("aria-valuetext", `${draft.brightness}%`);
-  quickPower?.setAttribute("aria-pressed", String(draft.enabled));
+  const blockedPower = device && online && (!valid || waitingForRetry || !supportsDraft(draft));
+  quickPower?.setAttribute("aria-pressed", String(blockedPower ? applied.enabled : draft.enabled));
+  if (quickPower) quickPower.disabled = Boolean(blockedPower && (waitingForRetry || applying || reading || !supportsDraft(draft)));
   if (quickCaps) {
     quickCaps.hidden = !canAllCaps;
     quickCaps.setAttribute("aria-pressed", String(draft.allCaps));
@@ -2337,6 +2393,19 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
             (showPaging && canPage ? " Choose Show in pages under More motion options." :
               scrollableEffect ? " Increase Scroll speed in Quick Settings to scroll." : "");
     }
+  }
+  const waveHint = document.querySelector("#wave-hint");
+  if (waveHint) waveHint.hidden = draft.settings.waveSaturation !== 0;
+  const breathHint = document.querySelector("#breath-hint");
+  if (breathHint) breathHint.hidden = draft.settings.breathDepth !== 0;
+  const trainHint = document.querySelector("#express-hint");
+  if (trainHint && draft.effect === "north-pole-express") {
+    const train = expressLayout(draft);
+    trainHint.textContent = [
+      train.words.length < 2 ? "Use two or more words to see car spacing." : "",
+      !train.engine ? "Shorten the message or scroll to show the engine and steam." : ""
+    ].filter(Boolean).join(" ");
+    trainHint.hidden = !trainHint.textContent;
   }
   if (typingShiftNote) {
     const shortTyping = draft.effect === "typewriter" && canFollow && textWidth(draft.message) <= width;
@@ -2489,7 +2558,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
 
   if (!device && online && !waitingForRetry && valid) applied = draft;
   const dirty = !sameConfig(applied, draft);
-  if (!dirty && !draftCompatibility) {
+  if (!dirty && !draftCompatibility && !newerEffectActive()) {
     waitingForRetry = false;
     draftDecisionReason = "";
     explicitDraftSubmission = false;
@@ -2509,7 +2578,15 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
       saveAnnounceTimer = null;
     }
   }
-  const canSend = device && online && valid && supportsDraft(draft) &&
+  const compatibilityNotice = document.querySelector("#newer-effect");
+  if (compatibilityNotice && compatibilityNotice.hidden === newerEffectActive()) {
+    compatibilityNotice.hidden = !newerEffectActive();
+    for (const section of document.querySelectorAll(".preview, #quick-display-bar, .library, .tuning")) {
+      section.inert = newerEffectActive();
+    }
+    document.dispatchEvent(new Event("effect-compatibility"));
+  }
+  const canSend = !newerEffectActive() && device && online && valid && supportsDraft(draft) &&
     dirty && !waitingForRetry && !applying && !reading;
   if (!canSend && sending !== null) {
     clearTimeout(sending);
@@ -2593,30 +2670,37 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
     animation.turnElapsed = 0;
   }
   canvas.setAttribute("aria-label", `64 by 8 preview, ${display.enabled ? display.message : "display off"}`);
-  paint();
+  if (!hasCombinedPreview || previewMode === "preview") paint();
 }
 
-async function applyDeviceDraft(retrySave = false) {
+async function applyDeviceDraft(retrySave = false, powerOnly = false) {
   const current = device;
-  if (!current || !online || waitingForRetry || applying || reading || !supportsDraft(draft) ||
-      !validMessage(draft.message)) return;
+  if (newerEffectActive() || !current || !online || waitingForRetry || applying || reading || !supportsDraft(draft) ||
+      (!powerOnly && !validMessage(draft.message))) return;
   if (retrySave) {
     if (deviceState.save !== "failed" || deviceState.saveRecovery !== "exhausted" ||
         !sameConfig(draft, applied)) return;
     pendingSaveAnnouncement = true;
-  } else if (sameConfig(draft, applied)) return;
-  const submitted = draft;
+  } else if (!powerOnly && sameConfig(draft, applied)) return;
+  const submitted = powerOnly ? { ...applied, enabled: !applied.enabled } : draft;
   const announceApplied = explicitDraftSubmission;
   explicitDraftSubmission = false;
   const epoch = writeEpoch;
   applying = true;
+  if (powerOnly) quickPower.disabled = true;
   updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
   try {
     const result = retrySave ? await bannerDevice.retrySave(current, deviceState)
       : await bannerDevice.put(current, deviceState, submitted);
     if (device !== current || epoch !== writeEpoch) return;
     deviceState = result;
+    if (result.newerEffect) {
+      waitingForRetry = true;
+      draftDecisionReason = "conflict";
+      return;
+    }
     applied = result.config;
+    if (powerOnly) enabled.checked = applied.enabled;
     if (result.message) {
       waitingForRetry = true;
       writeError = result.message;
@@ -2662,13 +2746,13 @@ async function readCurrentDevice(current) {
     if (device !== current || epoch !== sessionEpoch) return;
     Object.assign(current, target);
     rememberDevice(current, result);
-    const dirty = !sameConfig(draft, applied);
-    const changed = result.revision !== previous.revision || result.instance !== previous.instance;
+    const dirty = (previous.newerEffect && waitingForRetry) || !sameConfig(draft, applied);
+    const changed = previous.newerEffect !== result.newerEffect || result.revision !== previous.revision || result.instance !== previous.instance;
     if (dirty && (changed || !online)) {
       waitingForRetry = true;
       writeError = changed ? "Banner settings changed · draft ready to apply" : "";
       draftDecisionReason = changed ? "conflict" : "offline";
-    } else if (!dirty && changed) {
+    } else if (!dirty && changed && !result.newerEffect) {
       setControls(result.config, result.config.effect !== previous.config.effect);
       draftCompatibility = null;
       draftDecisionReason = "";
@@ -2676,7 +2760,7 @@ async function readCurrentDevice(current) {
       draftDecisionReason = "";
     }
     deviceState = result;
-    applied = result.config;
+    if (!result.newerEffect) applied = result.config;
     online = true;
     needsPairing = false;
     connectError = "";
@@ -2795,7 +2879,7 @@ async function connectDevice(origin, key, options = {}) {
     device = next;
     reading = null;
     deviceState = result;
-    applied = result.config;
+    if (!result.newerEffect) applied = result.config;
     online = true;
     if (!localOrigin) permissionState = "granted";
     localConnectError = false;
@@ -2815,7 +2899,7 @@ async function connectDevice(origin, key, options = {}) {
     const hasDraftEdits = programmaticFileFixture
       ? (waitingForRetry || !sameConfig(startingDraft, draft))
       : (localDraftEdited || waitingForRetry || !sameConfig(priorApplied, draft) || !sameConfig(startingDraft, draft));
-    const differsFromBanner = !sameConfig(draft, result.config);
+    const differsFromBanner = result.newerEffect || !sameConfig(draft, result.config);
     const keepDraft = hasDraftEdits && differsFromBanner;
     checkDraftCompatibility = keepDraft;
     draftCompatibility = null;
@@ -2825,7 +2909,7 @@ async function connectDevice(origin, key, options = {}) {
     writeError = keepDraft
       ? (hadDevice ? "Reconnected · banner running its own settings" : "Connected · banner running its own settings")
       : "";
-    if (!keepDraft) setControls(result.config);
+    if (!keepDraft && !result.newerEffect) setControls(result.config);
     deviceKey.value = "";
     deviceForm.hidden = true;
     simulation.hidden = true;
@@ -2949,6 +3033,10 @@ editor.addEventListener("input", () => {
   updateEditor(false, true);
 });
 quickPower?.addEventListener("click", () => {
+  if (device && online && !validMessage(draft.message)) {
+    void applyDeviceDraft(false, true);
+    return;
+  }
   enabled.checked = !enabled.checked;
   if (typeof Event === "function" && enabled.dispatchEvent) {
     enabled.dispatchEvent(new Event("input", { bubbles: true }));
@@ -4145,7 +4233,8 @@ function drawTypewriter(text, left, light, settings) {
   drawText(revealed, left, () => color, light);
   if (settings.cursor === "hidden" || animation.time % 0.8 >= 0.45) return;
   const cursor = { block: [0x7f, 0x7f, 0x7f], underline: [0x40, 0x40, 0x40], star: asteriskCursor }[settings.cursor];
-  const cursorStart = left + revealed.length * 6;
+  const tight = settings.cursor === "star" && text.length === 10 && revealed.length === 10;
+  const cursorStart = left + revealed.length * 6 - (tight ? 1 : 0);
   const cursorColor = rgb(settings.cursorColor ?? settings.color);
   cursor.forEach((column, offset) => {
     for (let y = 0; y < 7; y++) {
@@ -4841,7 +4930,7 @@ function animate(timestamp) {
   lastTick = timestamp;
   if (!paused) {
     advanceAnimation(previewState(), elapsed);
-    if (timestamp - lastPaint >= 16) {
+    if ((!hasCombinedPreview || previewMode === "preview") && timestamp - lastPaint >= 16) {
       paint();
       lastPaint = timestamp;
     }
@@ -4907,7 +4996,10 @@ if (typeof ResizeObserver === "function") {
     }).observe(header);
   }
 }
-window.addEventListener?.("resize", updateStickyPreviewClearance);
+window.addEventListener?.("resize", () => {
+  updateStickyPreviewClearance();
+  revealKeyboardChoice();
+});
 window.addEventListener?.("beforeinstallprompt", event => {
   event.preventDefault();
   deferredInstallPrompt = event;

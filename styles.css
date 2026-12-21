@@ -223,6 +223,20 @@ input { accent-color: var(--accent); }
   background: currentColor;
   box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
 }
+.connection-light::before {
+  content: "";
+  position: absolute;
+  background: var(--page);
+  inset: 4px 2px;
+}
+[data-light="yellow"] .connection-light::before { inset: 2px; border-radius: 50%; }
+[data-light="green"] .connection-light::before {
+  background: transparent;
+  inset: 2px 2px 3px;
+  border: solid var(--page);
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
 .connection-light::after {
   content: "";
   position: absolute;
@@ -1057,10 +1071,7 @@ button.matrix-frame:hover, button.matrix-frame:focus-visible { border-color: var
   color: var(--accent-text);
   box-shadow: inset 0 -2px var(--accent);
 }
-.effect-picker input:focus-visible + .effect-card,
-.effect-picker .effect-card:focus-visible,
-.effect-picker label:focus-visible .effect-card { outline: 3px solid var(--accent); outline-offset: 3px; }
-.effect-picker label:focus-visible { outline: none; }
+.effect-picker input:focus-visible + .effect-card { outline: 3px solid var(--accent); outline-offset: -3px; }
 .effect-card strong { font-size: .9rem; }
 .effect-card small { color: var(--muted); font-size: .8rem; }
 .effect-sample {
@@ -1448,6 +1459,11 @@ button.matrix-frame:hover, button.matrix-frame:focus-visible { border-color: var
   .offline-shortcut { padding: .38rem .58rem; font-size: .78rem; }
 }
 
+@media (max-width: 350px) {
+  .library-header h2 { font-size: .9rem; }
+  .library-pagination { gap: .1rem; }
+  .library-pagination #effect-page-label { min-width: 0; font-size: .74rem; }
+}
 @media (max-width: 380px) {
   .library-header { column-gap: .25rem; }
   #effect-page-label { min-width: 4.125rem; }
@@ -1483,6 +1499,9 @@ button.matrix-frame:hover, button.matrix-frame:focus-visible { border-color: var
 }
 
 @media (min-width: 960px) {
+  .effect-page:is([data-effect-page="Stationary"], [data-effect-page="Seasonal"]) {
+    --effect-column-width: calc((100% - 2 * var(--effect-gap)) / 3);
+  }
   .top-inner { width: min(100% - 3rem, 76rem); }
   .workspace { width: min(100% - 3rem, 72rem); margin: 2rem auto 3rem; }
   .editor {
@@ -1502,3 +1521,6 @@ button.matrix-frame:hover, button.matrix-frame:focus-visible { border-color: var
   }
   [data-layout="compact"] .library { margin-block-start: .8rem; }
 }
+
+#newer-effect, #newer-looks { padding: .8rem; border: 1px solid currentColor; border-radius: .8rem; }
+[data-latest-app] { color: inherit; font-weight: bold; }
