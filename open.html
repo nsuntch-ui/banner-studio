@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=fc366070197e">
+  <link rel="stylesheet" href="styles.css?v=f9807b746422">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=a0de1983d8e0"></script>
-  <script defer src="editor.js?v=6287e22e06c7"></script>
+  <script defer src="editor.js?v=89a8774b6ad7"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -126,7 +126,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     </div>
   </header>
 
-  <main class="workspace studio-workspace">
+  <main class="workspace">
     <form id="editor" class="editor">
       <section class="stage" aria-labelledby="stage-title">
         <h1 id="stage-title" class="sr-only">LED Banner</h1>
@@ -463,7 +463,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                   <option value="wave">Wave</option><option value="ripple">Elastic Ripple</option><option value="counter">Counter Wave</option>
                 </select>
               </div>
-              <label id="sine-whole-letters-field" class="toggle compact-toggle">
+              <label id="sine-whole-letters-field" class="toggle">
                 <span>Move whole letters</span><input id="sine-whole-letters" data-setting="sineWholeLetters" type="checkbox">
               </label>
               <div class="range-control">
@@ -528,7 +528,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <label class="swatch">Decoded color<input data-setting="color" type="color" value="#bbffe4"></label>
                 <label class="swatch">Scrambled color<input data-setting="scrambleColor" type="color" value="#4d87a9"></label>
               </div>
-              <label id="cipher-accent-field" class="toggle compact-toggle" hidden>
+              <label id="cipher-accent-field" class="toggle" hidden>
                 <span>Color lock</span><input id="cipher-accent" data-setting="cipherAccent" type="checkbox" aria-controls="cipher-lock-controls">
               </label>
               <div id="cipher-lock-controls" class="effect-detail" hidden>
@@ -581,7 +581,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <select id="curtain-axis" data-setting="curtainAxis" hidden><option value="sides">Left and right</option><option value="top-bottom">Top and bottom</option></select>
               </div>
               <label class="swatch">Text color<input data-setting="color" type="color" value="#f5bfdf"></label>
-              <label class="toggle compact-toggle"><span>Seam glow</span><input data-setting="seamGlow" type="checkbox"></label>
+              <label class="toggle"><span>Seam glow</span><input data-setting="seamGlow" type="checkbox"></label>
               <div class="range-control">
                 <div class="control-label"><label for="curtain-enter">Slide time</label><output for="curtain-enter">1.25 s</output></div>
                 <input id="curtain-enter" data-setting="enterMs" type="range" min="500" max="3000" step="250" value="1250">
@@ -901,11 +901,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     </header>
 
     <div class="settings-body">
-      <section id="connection-bar" class="settings-section connection-bar settings-connection" aria-labelledby="connection-title" data-state="sim" data-settings-section="connection">
+      <section id="connection-bar" class="settings-section connection-bar" aria-labelledby="connection-title" data-state="sim" data-settings-section="connection">
         <h3 id="connection-title" tabindex="-1">Banner connection</h3>
         <p id="connection-state-label" class="connection-state-label" data-light="red">Preview only — no banner connected</p>
         <form id="banner-name-form" class="device-form" hidden>
-          <p id="banner-ready" class="setup-confirmed" hidden>✓ Ready to control</p>
+          <p id="banner-ready" hidden>✓ Ready to control</p>
           <label class="field" for="banner-name-input">Banner name</label>
           <div class="banner-name-row">
             <input id="banner-name-input" type="text" maxlength="32" placeholder="LED Banner" autocomplete="off" enterkeyhint="done">
@@ -1010,7 +1010,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         <p id="wifi-recovery-feedback" class="hint" role="status"></p>
       </section>
 
-      <section class="settings-section settings-connection-entry" aria-labelledby="app-connection-title" data-settings-section="connection-entry">
+      <section class="settings-section" aria-labelledby="app-connection-title" data-settings-section="connection-entry">
         <h3 id="app-connection-title">Banner connection</h3>
         <div class="connection-entry-row">
           <p id="app-connection-summary" class="connection-state-label" data-light="red">Preview only — no banner connected</p>
@@ -1018,7 +1018,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         </div>
       </section>
 
-      <section class="settings-section settings-appearance" aria-labelledby="appearance-title" data-settings-section="appearance">
+      <section class="settings-section" aria-labelledby="appearance-title" data-settings-section="appearance">
         <h3 id="appearance-title">Appearance</h3>
         <button id="settings-install-app" class="ghost" type="button" hidden>Install on this phone</button>
         <div class="fields appearance-fields">
@@ -1043,7 +1043,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         </div>
       </section>
 
-      <details id="simulation" class="simulation settings-section settings-simulation" data-settings-section="simulation">
+      <details id="simulation" class="simulation settings-section" data-settings-section="simulation">
         <summary>Test connection behavior</summary>
         <div class="simulation-body"><p class="hint">Disconnect and make an edit to see how the app keeps your draft.</p><button id="connection" class="ghost" type="button">Simulate disconnect</button></div>
       </details>

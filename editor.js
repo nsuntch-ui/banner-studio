@@ -28,9 +28,6 @@ const mainConnectionStatus = document.querySelector("#main-connection-status");
 const connectionStateLabel = document.querySelector("#connection-state-label");
 const appConnectionSummary = document.querySelector("#app-connection-summary");
 const appConnectionOpen = document.querySelector("#app-connection-open");
-const bannerIdentity = document.querySelector("#banner-identity");
-const bannerSettingsOpen = document.querySelector("#banner-settings-open");
-const bannerName = document.querySelector("#banner-name");
 const bannerNameForm = document.querySelector("#banner-name-form");
 const bannerNameInput = document.querySelector("#banner-name-input");
 const bannerNameStatus = document.querySelector("#banner-name-status");
@@ -1728,11 +1725,7 @@ function updateStatus(valid, dirty) {
     const titleLabel = knownBanner ? (currentBannerName() || "LED Banner") : "LED Banner";
     if (stageTitle.textContent !== titleLabel) stageTitle.textContent = titleLabel;
   }
-  if (bannerIdentity) bannerIdentity.hidden = !knownBanner;
-  if (bannerName || bannerNameForm || bannerDetails) {
-    const label = currentBannerName() || "LED Banner";
-    if (bannerName && bannerName.textContent !== label) bannerName.textContent = label;
-    bannerSettingsOpen?.setAttribute("aria-label", `Banner settings for ${label}`);
+  if (bannerNameForm || bannerDetails) {
     if (bannerNameForm) bannerNameForm.hidden = !knownBanner || Boolean(pendingHandoff);
     if (disconnected && bannerReady) bannerReady.hidden = true;
     if (bannerDetails) bannerDetails.hidden = !knownBanner;
@@ -3032,10 +3025,6 @@ addBannerOpen?.addEventListener("click", () => {
 });
 mainConnectionStatus?.addEventListener("click", () => {
   settingsOpener = mainConnectionStatus;
-  openGuidedConnect();
-});
-bannerSettingsOpen?.addEventListener("click", () => {
-  settingsOpener = bannerSettingsOpen;
   openGuidedConnect();
 });
 appConnectionOpen?.addEventListener("click", () => showGuidedConnect());
