@@ -1,53 +1,69 @@
 "use strict";
 
+// Stable wire and storage identities. Append new entries without renumbering
+// existing ordinals. Category and card order are independent presentation choices.
+const bannerEffects = (() => {
+  const color = /^#[0-9a-f]{6}$/i;
+  const transitionFields = { color, enterMs: /^\d+$/, holdMs: /^\d+$/, animatedExit: /^(true|false)$/ };
+  // Ordinal, wire ID, firmware enum, title, motion family, required settings.
+  const rows = [
+    [0, "marquee", "Marquee", "Marquee", "scroll", { color }],
+    [1, "gradient", "Gradient", "Gradient", "scroll", { start: color, end: color,
+      direction: /^(horizontal|vertical|color-pulse)$/, pulse: /^(true|false)$/ }],
+    [2, "typewriter", "Typewriter", "Typewriter", "typing", { color, cursor: /^(block|underline|star|hidden)$/,
+      speed: /^(?:[1-9]|1[0-5])$/ }],
+    [3, "rainbow-wave", "RainbowWave", "Rainbow Wave", "scroll", { waveSpeed: /^\d+$/, waveWidth: /^\d+$/, waveSaturation: /^\d+$/,
+      waveDirection: /^(left|right)$/ }],
+    [4, "multi-color", "MultiColor", "Multi-Color", "scroll", { color1: color, color2: color, color3: color, colorCount: /^[2-5]$/,
+      colorGrouping: /^(letter|word)$/, colorPattern: /^(cycle|mirror)$/ }],
+    [5, "sine-wave", "SineWave", "Sine Wave", "scroll", { color, sineStyle: /^(wave|ripple|counter)$/, sineDirection: /^(left|right)$/,
+      sineSpeed: /^\d+$/, sineWidth: /^\d+$/, sineDepth: /^\d+$/, counterSpeed: /^\d+$/, counterStrength: /^\d+$/ }],
+    [6, "cipher", "Cipher", "Cipher", "scroll", { color, scrambleColor: color, cipherSymbols: /^(symbols|hex|digits)$/,
+      cipherOrder: /^(forward|reverse|outside-in)$/, decodeMs: /^\d+$/, holdMs: /^\d+$/, scrambleRate: /^\d+$/ }],
+    [7, "drop-bounce", "DropBounce", "Drop Bounce", "transition", { ...transitionFields, dropLanding: /^(soft|firm)$/, dropOrder: /^(left|right|together)$/ }],
+    [8, "curtain", "Curtain", "Curtain", "transition", { ...transitionFields, curtainAxis: /^(sides|top-bottom)$/, seamGlow: /^(true|false)$/ }],
+    [9, "radar", "Radar", "Radar", "reveal", { color, radarBeamColor: color, radarDirection: /^(left|right|alternate)$/,
+      radarTrail: /^(sharp|afterglow)$/, enterMs: /^\d+$/, holdMs: /^\d+$/, animatedExit: /^(true|false)$/,
+      exitMs: /^\d+$/ }],
+    [10, "matrix-rain", "MatrixRain", "Matrix Rain", "reveal", { color, rainColor: color, rainDensity: /^(low|medium|high)$/,
+      enterMs: /^\d+$/, holdMs: /^\d+$/, rainExit: /^(off|dissolve|wash-out|rain-down)$/, exitMs: /^\d+$/ }],
+    [11, "liquid-fill", "LiquidFill", "Liquid Fill", "scroll", { color, fillColor: color, fillMs: /^\d+$/, fillEnd: /^(drain|hold)$/,
+      fillHoldMs: /^\d+$/, drainMs: /^\d+$/ }],
+    [12, "zipper", "Zipper", "Zipper", "transition", { ...transitionFields, zipperPattern: /^(rows|checkerboard)$/, zipperDirection: /^(inward|outward)$/ }],
+    [13, "snowfall", "Snowfall", "Snowfall", "scroll", { color, snowDensity: /^(low|medium|high)$/, snowSpeed: /^\d+$/, snowLight: /^\d+$/ }],
+    [14, "icon-parade", "IconParade", "Icon Parade", "scroll", { color, iconColor: color, paradeIcon: /^(heart|arrow|snowflake|rotate)$/ }],
+    [15, "candy-cane", "CandyCane", "Candy Cane", "scroll", { canePalette: /^(classic|peppermint|frost-blue)$/, caneWidth: /^\d+$/, caneSpeed: /^\d+$/ }],
+    [16, "tree-lights", "TreeLights", "Tree Lights", "scroll", { treePalette: /^(multicolor|warm-white|frost)$/, treeDensity: /^(sparse|balanced|full)$/,
+      treeSpeed: /^\d+$/, treeGlow: /^\d+$/ }],
+    [17, "gingerbread-icing", "GingerbreadIcing", "Gingerbread Icing", "scroll", { gingerPalette: /^(vanilla|mint|berry)$/, gingerSpeed: /^\d+$/,
+      gingerSprinkles: /^(true|false)$/ }],
+    [18, "north-pole-express", "NorthPoleExpress", "North Pole Express", "scroll", { expressPalette: /^(classic|frost|candy)$/, expressGap: /^\d+$/,
+      expressSteam: /^(true|false)$/ }],
+  ];
+  const catalog = rows.map(([ordinal, id, symbol, title, family, fields]) =>
+    Object.freeze({ ordinal, id, symbol, title, family, fields: Object.freeze(fields) }));
+  const byId = new Map(catalog.map(item => [item.id, item]));
+  const fields = Object.freeze(Object.fromEntries(catalog.map(item => [item.id, item.fields])));
+  const isTransition = id => byId.get(id)?.family === "transition";
+  const isStageEffect = id => isTransition(id) || byId.get(id)?.family === "reveal";
+  const isStationaryEffect = id => isStageEffect(id) || byId.get(id)?.family === "typing";
+  const title = id => byId.get(id)?.title ?? id;
+  // The initial three effects predate feature discovery.
+  const advertised = catalog.filter(item => item.ordinal >= 3).map(item => item.id);
+  return Object.freeze({ catalog: Object.freeze(catalog), fields, color, title,
+    advertised: Object.freeze(advertised), isTransition, isStageEffect, isStationaryEffect });
+})();
+
+if (typeof module !== "undefined" && module.exports) module.exports = bannerEffects;
+
+;
+"use strict";
+
 const bannerDevice = (() => {
   const hostedOrigin = "https://nsuntch-ui.github.io";
   const hostedPath = "/banner-studio/";
   const freshHostedPath = `${hostedPath}open.html`;
-  const color = /^#[0-9a-f]{6}$/i;
-  const transitionFields = { color, enterMs: /^\d+$/, holdMs: /^\d+$/, animatedExit: /^(true|false)$/ };
-  const effects = {
-    marquee: { color },
-    gradient: { start: color, end: color,
-      direction: /^(horizontal|vertical|color-pulse)$/, pulse: /^(true|false)$/ },
-    typewriter: { color, cursor: /^(block|underline|star|hidden)$/,
-      speed: /^(?:[1-9]|1[0-5])$/ },
-    "rainbow-wave": { waveSpeed: /^\d+$/, waveWidth: /^\d+$/, waveSaturation: /^\d+$/,
-      waveDirection: /^(left|right)$/ },
-    "multi-color": { color1: color, color2: color, color3: color, colorCount: /^[2-5]$/,
-      colorGrouping: /^(letter|word)$/, colorPattern: /^(cycle|mirror)$/ },
-    "sine-wave": { color, sineStyle: /^(wave|ripple|counter)$/, sineDirection: /^(left|right)$/,
-      sineSpeed: /^\d+$/, sineWidth: /^\d+$/, sineDepth: /^\d+$/, counterSpeed: /^\d+$/, counterStrength: /^\d+$/ },
-    cipher: { color, scrambleColor: color, cipherSymbols: /^(symbols|hex|digits)$/,
-      cipherOrder: /^(forward|reverse|outside-in)$/, decodeMs: /^\d+$/, holdMs: /^\d+$/, scrambleRate: /^\d+$/ },
-    "drop-bounce": { ...transitionFields, dropLanding: /^(soft|firm)$/, dropOrder: /^(left|right|together)$/ },
-    curtain: { ...transitionFields, curtainAxis: /^(sides|top-bottom)$/, seamGlow: /^(true|false)$/ },
-    zipper: { ...transitionFields, zipperPattern: /^(rows|checkerboard)$/, zipperDirection: /^(inward|outward)$/ },
-    radar: { color, radarBeamColor: color, radarDirection: /^(left|right|alternate)$/,
-      radarTrail: /^(sharp|afterglow)$/, enterMs: /^\d+$/, holdMs: /^\d+$/, animatedExit: /^(true|false)$/,
-      exitMs: /^\d+$/ },
-    "matrix-rain": { color, rainColor: color, rainDensity: /^(low|medium|high)$/,
-      enterMs: /^\d+$/, holdMs: /^\d+$/, rainExit: /^(off|dissolve|wash-out|rain-down)$/, exitMs: /^\d+$/ },
-    "liquid-fill": { color, fillColor: color, fillMs: /^\d+$/, fillEnd: /^(drain|hold)$/,
-      fillHoldMs: /^\d+$/, drainMs: /^\d+$/ },
-    snowfall: { color, snowDensity: /^(low|medium|high)$/, snowSpeed: /^\d+$/, snowLight: /^\d+$/ },
-    "icon-parade": { color, iconColor: color, paradeIcon: /^(heart|arrow|snowflake|rotate)$/ },
-    "candy-cane": { canePalette: /^(classic|peppermint|frost-blue)$/, caneWidth: /^\d+$/, caneSpeed: /^\d+$/ },
-    "tree-lights": { treePalette: /^(multicolor|warm-white|frost)$/, treeDensity: /^(sparse|balanced|full)$/,
-      treeSpeed: /^\d+$/, treeGlow: /^\d+$/ },
-    "gingerbread-icing": { gingerPalette: /^(vanilla|mint|berry)$/, gingerSpeed: /^\d+$/,
-      gingerSprinkles: /^(true|false)$/ },
-    "north-pole-express": { expressPalette: /^(classic|frost|candy)$/, expressGap: /^\d+$/,
-      expressSteam: /^(true|false)$/ },
-  };
-
-  function isTransition(effect) {
-    return effect === "drop-bounce" || effect === "curtain" || effect === "zipper";
-  }
-
-  function isStationaryEffect(effect) {
-    return effect === "typewriter" || isTransition(effect) || effect === "radar" || effect === "matrix-rain";
-  }
+  const { color, fields: effects, isTransition, isStationaryEffect } = bannerEffects;
 
   function address(value) {
     try {
