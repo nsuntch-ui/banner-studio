@@ -493,14 +493,6 @@ input { accent-color: var(--accent); }
   font-weight: 620;
   line-height: 1.2;
 }
-.preview-sync-pill[data-state="sending"],
-.preview-sync-pill[data-state="saving"] {
-  background: var(--accent-soft);
-  border-color: var(--highlight-border);
-  color: var(--accent-text);
-}
-.preview-sync-pill[data-state="sending"]::before,
-.preview-sync-pill[data-state="saving"]::before { background: var(--accent); }
 .preview-sync-pill[data-state="draft"],
 .preview-sync-pill[data-state="offline"] {
   background: var(--warning-soft);

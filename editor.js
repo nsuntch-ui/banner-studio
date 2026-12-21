@@ -1818,19 +1818,13 @@ function updateStatus(valid, dirty) {
     showUseBanner = true;
     announceKey = "unsupported";
     announceMessage = "These settings require newer banner firmware";
-  } else if (device && (dirty || applying)) {
-    badgeState = "sending";
-    pillText = "Sending…";
-  } else if (deviceState?.save === "failed") {
+  } else if (deviceState?.save === "failed" && !dirty && !applying) {
     badgeState = "error";
     pillText = "Save failed";
     recoveryText = "Live on banner, but settings didn’t save for restart. Retrying…";
     showRetrySave = true;
     announceKey = "save-failed";
     announceMessage = "Could not save settings to banner";
-  } else if (deviceState?.save === "pending") {
-    badgeState = "saving";
-    pillText = "Saving…";
   }
 
   if (previewLivePill) {
@@ -4353,6 +4347,7 @@ function drawTreeLights(text, left, light, settings) {
   const sixColors = palette === "multicolor" && supportsTreeFeature("tree-six-colors");
   const primaries = sixColors && supportsSeasonalPrimaries("tree-lights");
   const evergreen = primaries ? treeMulticolorEvergreen : treeEvergreen;
+  const textColor = supportsTreeFeature("tree-text-headroom") ? evergreen.map(channel => channel * 0.8) : evergreen;
   let stops = treePalettes[palette];
   if (palette === "multicolor" && !primaries) stops = sixColors ? previousTreeMulticolor : legacyTreeMulticolor;
   const density = settings.treeDensity ?? "balanced";
@@ -4401,11 +4396,15 @@ function drawTreeLights(text, left, light, settings) {
         if (vividBulbs) {
           const weight = Math.min(1, 1.5 * blend);
           const gain = 0.55 + 0.45 * blend;
-          color = evergreen.map((base, channel) => base + (stop[channel] * gain - base) * weight);
+          color = textColor.map((base, channel) => base + (stop[channel] * gain - base) * weight);
         } else {
           color = brighterGlow
-            ? evergreen.map((base, channel) => base + (255 - base) * (stop[channel] / 255) * blend)
-            : mixRgb(evergreen, stop, blend);
+            ? textColor.map((base, channel) => {
+              const original = evergreen[channel];
+              const target = original + (255 - original) * stop[channel] / 255;
+              return base + (target - base) * blend;
+            })
+            : mixRgb(textColor, stop, blend);
         }
         bulbPixels.set(selected[b], color);
       }
@@ -4415,7 +4414,7 @@ function drawTreeLights(text, left, light, settings) {
       const [col, y] = lit[k];
       const column = glyphX + col;
       if (column < 0 || column >= width) continue;
-      pixel(column, y, bulbPixels.get(k) ?? evergreen, light);
+      pixel(column, y, bulbPixels.get(k) ?? textColor, light);
     }
   }
 }
@@ -4571,9 +4570,8 @@ function drawExpress(text, state, left, light) {
   });
 }
 
-function drawEffect(text, state) {
+function drawEffect(text, state, light) {
   const { settings, effect } = state;
-  const light = state.brightness / 100;
   const left = Math.floor(animation.textX);
 
   if (effect === "marquee") {
@@ -4703,8 +4701,10 @@ function paint() {
   const page = animation.pages[animation.pageIndex] ?? display.message;
   const text = display.allCaps ? page.toUpperCase() : page;
   if (!display.enabled || display.brightness === 0) return;
-  if (display.effect === "snowfall") drawSnowfall(display, display.brightness / 100);
-  if ((text.length || display.effect === "icon-parade") && animation.passWait === null) drawEffect(text, display);
+  // Give dim pixels contrast on screen before applying fades and relative effect brightness.
+  const light = Math.sqrt(display.brightness / 100);
+  if (display.effect === "snowfall") drawSnowfall(display, light);
+  if ((text.length || display.effect === "icon-parade") && animation.passWait === null) drawEffect(text, display, light);
 }
 
 function animate(timestamp) {
