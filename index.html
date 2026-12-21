@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=548dc781737b">
+  <link rel="stylesheet" href="styles.css?v=285d8ea36532">
   <script defer src="font.js?v=81ff6526cd90"></script>
   <script defer src="device.js?v=e7542768f621"></script>
-  <script defer src="editor.js?v=a1992329cecc"></script>
+  <script defer src="editor.js?v=c1643c3a13f2"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -115,13 +115,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         <span class="brand-icon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
         <div class="brand-inner">
           <div class="brand-title-row">
-            <strong>LED BANNER</strong>
+            <button id="studio-family" class="studio-family" type="button" title="Edit studio name">
+              <strong>LED BANNER</strong>
+              <span id="studio-name">Untch Family Studio</span>
+            </button>
+            <input id="studio-family-input" class="studio-family-input" type="text" aria-label="Studio name" maxlength="40" autocomplete="off" enterkeyhint="done" hidden>
             <button id="main-connection-status" class="connection-indicator" data-state="preview" data-light="red" type="button" aria-haspopup="dialog" aria-controls="settings-dialog" aria-describedby="connection-status-help" aria-label="Preview only — no banner connected. Open Add banner" title="Preview only — no banner connected">
               <span class="connection-light" aria-hidden="true"></span>
             </button>
           </div>
-          <button id="studio-family" class="studio-family" type="button" title="Edit studio name">Untch Family Studio</button>
-          <input id="studio-family-input" class="studio-family-input" type="text" aria-label="Studio name" maxlength="40" autocomplete="off" enterkeyhint="done" hidden>
         </div>
       </div>
       <div class="top-actions">
@@ -152,7 +154,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         <aside id="newer-effect" role="status" hidden>
           <strong>This effect needs a newer app</strong>
           <p>Read-only. The editor shows your local draft.</p>
-          <a href="https://nsuntch-ui.github.io/banner-studio/open.html" target="_blank" rel="noopener noreferrer" data-latest-app>Open latest app</a> (internet required). Your draft stays in this tab.
+          <a href="https://nsuntch-ui.github.io/banner-studio/open.html" target="_blank" rel="noopener noreferrer" data-latest-app>Open latest app</a>
+          Internet required. Your draft stays in this tab.
         </aside>
         <figure class="preview" data-preview-mode="edit">
           <div class="preview-toolbar">
@@ -294,7 +297,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <label id="marquee-color-field" class="swatch">Text color<input data-setting="color" type="color" value="#aaff73"></label>
               <div id="marquee-rainbow-field" class="range-control" hidden>
                 <div class="control-label"><label for="marquee-color-speed">Rainbow speed</label><output for="marquee-color-speed">24 cycles/min</output></div>
-                <input id="marquee-color-speed" data-setting="colorSpeed" data-unit=" cycles/min" type="range" min="0" max="60" value="24">
+                <input id="marquee-color-speed" data-setting="colorSpeed" data-zero-label="Still" data-unit=" cycles/min" type="range" min="0" max="60" value="24">
               </div>
             </div>
 
@@ -324,7 +327,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 </div>
                 <div class="range-control">
                   <div class="control-label"><label for="breath-depth">Breath depth</label><output for="breath-depth">70%</output></div>
-                  <input id="breath-depth" data-setting="breathDepth" data-unit="%" type="range" min="0" max="100" step="1" value="70" aria-describedby="breath-hint">
+                  <input id="breath-depth" data-setting="breathDepth" data-zero-label="Off" data-unit="%" type="range" min="0" max="100" step="1" value="70" aria-describedby="breath-hint">
                   <p id="breath-hint" class="hint" hidden>Raise depth above 0% to see the breathing cycle.</p>
                 </div>
               </div>
@@ -366,7 +369,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               </div>
               <div class="range-control">
                 <div class="control-label"><label for="wave-speed">Wave speed</label><output for="wave-speed">24 cycles/min</output></div>
-                <input id="wave-speed" data-setting="waveSpeed" data-unit=" cycles/min" type="range" min="0" max="60" value="24">
+                <input id="wave-speed" data-setting="waveSpeed" data-zero-label="Still" data-unit=" cycles/min" type="range" min="0" max="60" value="24">
               </div>
               <div id="wave-offset-field" class="range-control">
                 <div class="control-label"><label for="wave-offset">Shift colors</label><output for="wave-offset">0°</output></div>
@@ -485,7 +488,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               </label>
               <div class="range-control">
                 <div class="control-label"><label for="sine-depth">Wave depth</label><output for="sine-depth">1 px</output></div>
-                <input id="sine-depth" data-setting="sineDepth" data-unit=" px" type="range" min="0" max="2" value="1">
+                <input id="sine-depth" data-setting="sineDepth" data-zero-label="Off" data-unit=" px" type="range" min="0" max="2" value="1">
               </div>
               <div class="range-control">
                 <div class="control-label"><label for="sine-width">Wave width</label><output for="sine-width">32 px</output></div>
@@ -493,7 +496,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               </div>
               <div class="range-control">
                 <div class="control-label"><label for="sine-speed">Wave speed</label><output for="sine-speed">24 cycles/min</output></div>
-                <input id="sine-speed" data-setting="sineSpeed" data-unit=" cycles/min" type="range" min="0" max="60" value="24">
+                <input id="sine-speed" data-setting="sineSpeed" data-zero-label="Still" data-unit=" cycles/min" type="range" min="0" max="60" value="24">
               </div>
               <div data-choice-label="Wave direction">
                 <select id="sine-direction" data-setting="sineDirection" hidden><option value="left">Left</option><option value="right">Right</option></select>
@@ -502,11 +505,11 @@ document.addEventListener("DOMContentLoaded", async () => {
               <div id="sine-counter-fields" class="effect-detail" hidden>
                 <div class="range-control">
                   <div class="control-label"><label for="counter-speed">Counter speed</label><output for="counter-speed">18 cycles/min</output></div>
-                  <input id="counter-speed" data-setting="counterSpeed" data-unit=" cycles/min" type="range" min="0" max="60" value="18">
+                  <input id="counter-speed" data-setting="counterSpeed" data-zero-label="Still" data-unit=" cycles/min" type="range" min="0" max="60" value="18">
                 </div>
                 <div class="range-control">
                   <div class="control-label"><label for="counter-strength">Highlight strength</label><output for="counter-strength">50%</output></div>
-                  <input id="counter-strength" data-setting="counterStrength" data-unit="%" type="range" min="0" max="100" value="50">
+                  <input id="counter-strength" data-setting="counterStrength" data-zero-label="Off" data-unit="%" type="range" min="0" max="100" value="50">
                 </div>
               </div>
             </div>
@@ -851,9 +854,10 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <div class="control-label"><label for="express-gap">Car spacing</label><output for="express-gap">2 px</output></div>
                 <input id="express-gap" aria-describedby="express-hint" type="range" min="1" max="4" step="1" value="2" data-setting="expressGap" data-unit=" px">
               </div>
-              <label class="toggle">Steam<input id="express-steam" data-setting="expressSteam" type="checkbox" aria-describedby="express-hint"></label>
+              <label class="toggle">Steam<input id="express-steam" data-setting="expressSteam" type="checkbox"></label>
               <p id="express-hint" class="hint" hidden></p>
             </div>
+            <p id="effect-tip" class="hint" hidden></p>
           </div>
         </section>
       </section>
@@ -873,7 +877,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       <p id="saved-looks-location-hint" class="hint"></p>
       <p id="saved-looks-status" class="hint" role="status"></p>
       <button id="saved-looks-refresh" class="ghost" type="button" hidden>Refresh saved looks</button>
-      <p id="newer-looks" hidden>Requires newer app. <a href="https://nsuntch-ui.github.io/banner-studio/open.html" target="_blank" rel="noopener noreferrer" data-latest-app>Open latest app</a> (internet required). Your draft stays in this tab.</p>
+      <p id="newer-looks" hidden>Requires newer app. <a href="https://nsuntch-ui.github.io/banner-studio/open.html" target="_blank" rel="noopener noreferrer" data-latest-app>Open latest app</a> Internet required. Your draft stays in this tab.</p>
       <ol id="saved-looks-list" class="saved-looks-list"></ol>
       <button id="saved-looks-add" class="ghost" type="button" hidden>Add a look</button>
       <p id="saved-looks-limit-note" class="hint" hidden>All 10 slots used — manage or delete a look to free one.</p>
@@ -1014,7 +1018,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           <div id="device-session" class="device-form" hidden>
             <button id="disconnect-device" class="ghost" type="button" aria-controls="disconnect-confirmation" aria-expanded="false">Forget banner</button>
             <div id="disconnect-confirmation" class="wifi-forget-confirmation" hidden>
-              <p class="hint" id="disconnect-description">Remove this banner from this browser? Your banner keeps its Wi-Fi, display settings, and Saved Looks.</p>
+              <p class="hint" id="disconnect-description">Remove this banner from this browser? Your banner keeps its Wi-Fi, display settings, and saved looks.</p>
               <button id="disconnect-cancel" class="ghost" type="button">Cancel</button>
               <button id="disconnect-confirm" class="ghost" type="button" aria-describedby="disconnect-description">Forget banner</button>
             </div>

@@ -315,15 +315,20 @@ function savePreference(name, value) {
 
 function bindStudioName(button, input) {
   if (!button || !input) return;
-  const defaultName = button.textContent;
+  const label = document.querySelector("#studio-name");
+  const defaultName = label.textContent;
+  function renderName(name) {
+    label.textContent = name;
+    button.setAttribute("aria-label", "LED Banner · " + name + " · Edit studio name");
+  }
   const normalize = value => (value ?? "").trim().slice(0, input.maxLength).trimEnd() || defaultName;
-  button.textContent = normalize(preference("studio-name"));
+  renderName(normalize(preference("studio-name")));
 
   function finishEditing(save, restoreFocus) {
     if (input.hidden) return;
     if (save) {
       const name = normalize(input.value);
-      button.textContent = name;
+      renderName(name);
       savePreference("studio-name", name === defaultName ? null : name);
     }
     input.hidden = true;
@@ -332,7 +337,7 @@ function bindStudioName(button, input) {
   }
 
   button.addEventListener("click", () => {
-    input.value = button.textContent;
+    input.value = label.textContent;
     button.hidden = true;
     input.hidden = false;
     input.focus({ preventScroll: true });
@@ -1305,16 +1310,15 @@ function bindSavedLooks() {
   function updateLocationControls(state) {
     if (locationButton) {
       locationButton.hidden = !state.source;
-      locationButton.textContent = state.banner ? "Browser looks" : "Banner looks";
-      locationButton.setAttribute?.("aria-label", state.banner ? "Switch to Browser looks" : "Switch to Banner looks");
+      locationButton.textContent = state.banner ? "Switch to browser looks" : "Switch to banner looks";
     }
     if (locationHint) {
       locationHint.textContent = state.source
         ? (state.banner
-          ? "Showing looks saved on this banner across devices. Open Browser looks to access looks saved only in this browser."
-          : "Showing looks saved only in this browser. Apply one, switch to Banner looks, and save it to copy it to the banner.")
+          ? "These looks are available to everyone connected to this banner."
+          : "To copy a look to the banner, apply it here, switch to banner looks, then save it.")
         : device
-          ? "Stored in this browser only (connected banner firmware doesn’t support banner looks)."
+          ? "Stored in this browser only. Update the banner firmware to save looks on the banner."
           : "Stored in this browser only. Connect a compatible banner to save looks on the banner.";
     }
   }
@@ -2361,6 +2365,22 @@ function buildDraftCompatibility(requestedDraft, nextDraft) {
   return { effect: nextDraft.effect, reason };
 }
 
+// Explain a setting only when it changes what the user can see.
+function effectTip({ effect, settings: s, motion }) {
+  if (effect === "multi-color" && s.colorSaturation === "low") return "Low saturation softens colors. Choose High for vivid letters.";
+  if (effect === "liquid-fill" && s.fillStyle === "swish" && s.color === s.fillColor) return "Choose different base and fill colors to see the moving waterline.";
+  if (effect === "radar" && s.radarLook === "classic" && s.radarTrail === "afterglow") return "The glow follows the last few letters behind the beam.";
+  if (effect === "tree-lights") {
+    if (s.treeGlow === 0) return "Raise Bulb glow to see the bulbs.";
+    if (s.treeSpeed === 0) return "The bulbs stay steady. Raise Twinkle speed to animate them.";
+  }
+  if (effect === "gingerbread-icing" && s.gingerSpeed === 0) return "Raise Icing speed to animate the icing.";
+  if (effect === "icon-parade" && s.paradeIcon === "rotate") return "The icon changes every three seconds.";
+  if (effect === "rainbow-wave" && s.waveSpeed === 0 && s.waveSaturation > 0 && s.waveAnchor === "display" && motion.speed > 0)
+    return "The rainbow stays fixed while the letters move through it.";
+  return "";
+}
+
 function updateEditor(checkDraftCompatibility = false, userInput = false, compatibilityTarget = null) {
   const requestedDraft = compatibilityTarget ?? (checkDraftCompatibility ? draft : null);
   const previous = previewState();
@@ -2468,9 +2488,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   count.value = `${message.value.length} / ${message.maxLength}`;
   document.querySelector("#brightness-value").value = `${draft.brightness}%`;
   brightness.setAttribute?.("aria-valuetext", `${draft.brightness}%`);
-  const blockedPower = device && online && (!valid || waitingForRetry || !supportsDraft(draft));
-  quickPower?.setAttribute("aria-pressed", String(blockedPower ? applied.enabled : draft.enabled));
-  if (quickPower) quickPower.disabled = Boolean(applyingPower || (blockedPower && (waitingForRetry || applying || reading)));
+  syncPowerControl(valid);
   if (quickCaps) {
     quickCaps.hidden = !canAllCaps;
     quickCaps.setAttribute("aria-pressed", String(draft.allCaps));
@@ -2513,6 +2531,11 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
             (showPaging && canPage ? " Choose Show in pages under More motion options." :
               scrollableEffect ? " Increase Scroll speed in Quick Settings to scroll." : "");
     }
+  }
+  const tip = document.querySelector("#effect-tip");
+  if (tip) {
+    tip.textContent = effectTip(draft);
+    tip.hidden = !tip.textContent;
   }
   const waveHint = document.querySelector("#wave-hint");
   if (waveHint) waveHint.hidden = draft.settings.waveSaturation !== 0;
@@ -2870,9 +2893,21 @@ async function applyDeviceDraft(retrySave = false, powerOnly = false) {
   }
 }
 
+function syncPowerControl(valid) {
+  const blockedPower = device && online && (!valid || waitingForRetry || !supportsDraft(draft));
+  quickPower?.setAttribute("aria-pressed", String(blockedPower ? applied.enabled : draft.enabled));
+  if (quickPower) quickPower.disabled = Boolean(applyingPower || (blockedPower && (waitingForRetry || applying || reading)));
+}
+
 function readDevice(userGesture = false) {
   if (!device || applying) return;
-  if (!reading) reading = readCurrentDevice(device);
+  if (!reading) {
+    reading = readCurrentDevice(device);
+    // An online poll skips the full status refresh. Mirror the write guards
+    // immediately, then readCurrentDevice's finally resyncs after either outcome.
+    syncPowerControl(validMessage(draft.message));
+    if (previewRetrySave) previewRetrySave.disabled = true;
+  }
   if (userGesture || !online) updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
   return reading;
 }
