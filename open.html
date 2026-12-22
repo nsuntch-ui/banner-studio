@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=4f38dd11d841">
-  <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=cb6da903eff1"></script>
-  <script defer src="editor.js?v=46aed202805d"></script>
+  <link rel="stylesheet" href="styles.css?v=b3483c5d993e">
+  <script defer src="font.js?v=b104076d5176"></script>
+  <script defer src="device.js?v=91fcc3565fe2"></script>
+  <script defer src="editor.js?v=39b474640032"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -171,7 +171,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             </button>
           </div>
           <p id="message-draft-note" hidden>Draft kept while this page is open. Reconnect to apply.</p>
-          <p id="message-error" class="error" aria-live="polite" hidden>Use letters A–Z, numbers, spaces, or . , ! ? * : -</p>
+          <p id="message-error" class="error" aria-live="polite" hidden>Use letters A–Z, numbers, spaces, or . , ! ? * : - &amp; ' / + # $ % ( ) @ = _ "</p>
           <p id="message-preview-note" class="hint" hidden></p>
           <div id="preview-recovery" class="preview-recovery" hidden>
             <p id="preview-recovery-text" class="preview-recovery-text"></p>
@@ -260,7 +260,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <label><input type="radio" name="effect" value="sine-wave"><span class="effect-card"><span class="effect-sample sample-sine-wave" aria-hidden="true"><span>W</span><span>A</span><span>V</span><span>E</span></span><strong>Sine Wave</strong><small>Rippling text</small></span></label>
               <label><input type="radio" name="effect" value="cipher"><span class="effect-card"><span class="effect-sample sample-cipher" aria-hidden="true">HE<span>*?0</span></span><strong>Cipher</strong><small>Decode text</small></span></label>
               <label><input type="radio" name="effect" value="liquid-fill"><span class="effect-card"><span class="effect-sample sample-liquid-fill" aria-hidden="true"><span>FILL</span></span><strong>Liquid Fill</strong><small>Rising color</small></span></label>
-              <label><input type="radio" name="effect" value="icon-parade"><span class="effect-card"><span class="effect-sample sample-icon-parade" aria-hidden="true"><span>♥</span> HI</span><strong>Icon Parade</strong><small>Pixel art with text</small></span></label>
+              <label data-retired-effect="icon-parade" hidden><input type="radio" name="effect" value="icon-parade"><span class="effect-card"><span class="effect-sample sample-icon-parade" aria-hidden="true"><span>♥</span> HI</span><strong>Icon Parade</strong><small>Pixel art with text</small></span></label>
               <label><input type="radio" name="effect" value="aurora"><span class="effect-card"><span class="effect-sample sample-aurora" aria-hidden="true">S<span>K</span>Y</span><strong>Aurora</strong><small>Northern lights</small></span></label>
               <label><input type="radio" name="effect" value="comet"><span class="effect-card"><span class="effect-sample sample-comet" aria-hidden="true"><span>··</span>TAIL</span><strong>Comet</strong><small>Sweeping glow</small></span></label>
             </div>
@@ -273,21 +273,22 @@ document.addEventListener("DOMContentLoaded", async () => {
               <label><input type="radio" name="effect" value="matrix-rain"><span class="effect-card"><span class="effect-sample sample-matrix-rain" aria-hidden="true"><span>R</span><span>A</span><span>I</span><span>N</span></span><strong>Matrix Rain</strong><small>Falling light trails</small></span></label>
             </div>
             <div class="effect-page" data-effect-page="Seasonal" hidden>
-              <label><input type="radio" name="effect" value="snowfall"><span class="effect-card"><span class="effect-sample sample-snowfall" aria-hidden="true">· SNOW ·</span><strong>Snowfall</strong><small>Falling flakes</small></span></label>
-              <label><input type="radio" name="effect" value="candy-cane"><span class="effect-card"><span class="effect-sample sample-candy-cane" aria-hidden="true"><span>C</span><span>A</span><span>N</span><span>D</span><span>Y</span></span><strong>Candy Cane</strong><small>Diagonal stripes</small></span></label>
-              <label><input type="radio" name="effect" value="tree-lights"><span class="effect-card"><span class="effect-sample sample-tree-lights" aria-hidden="true">TR<span>E</span><span>E</span><span>S</span></span><strong>Tree Lights</strong><small>Twinkling bulbs</small></span></label>
-              <label><input type="radio" name="effect" value="gingerbread-icing"><span class="effect-card"><span class="effect-sample sample-gingerbread-icing" aria-hidden="true"><span>IC</span>ING</span><strong>Gingerbread Icing</strong><small>Frosted lettering</small></span></label>
-              <label><input type="radio" name="effect" value="north-pole-express"><span class="effect-card"><span class="effect-sample sample-express" aria-hidden="true">CH<span>OO</span></span><strong>North Pole Express</strong><small>A train of words</small></span></label>
-              <label><input type="radio" name="effect" value="ribbon"><span class="effect-card"><span class="effect-sample sample-ribbon" aria-hidden="true">GI<span>FT</span></span><strong>Ribbon</strong><small>Woven bands</small></span></label>
-              <label><input type="radio" name="effect" value="pumpkin"><span class="effect-card"><span class="effect-sample sample-pumpkin" aria-hidden="true">BOO</span><strong>Pumpkin</strong><small>Candle flicker</small></span></label>
-              <label><input type="radio" name="effect" value="holiday-heartbeat"><span class="effect-card"><span class="effect-sample sample-holiday-heartbeat" aria-hidden="true">P<span>U</span>LSE</span><strong>Holiday Heartbeat</strong><small>Double beat</small></span></label>
-              <label><input type="radio" name="effect" value="christmas-parade"><span class="effect-card"><span class="effect-sample sample-christmas-parade" aria-hidden="true">NOEL</span><strong>Christmas Parade</strong><small>Holiday icons</small></span></label>
-              <label><input type="radio" name="effect" value="toxic-slime"><span class="effect-card"><span class="effect-sample sample-toxic-slime" aria-hidden="true">OOZE</span><strong>Toxic Slime</strong><small>Trailing drips</small></span></label>
-              <label><input type="radio" name="effect" value="lightning"><span class="effect-card"><span class="effect-sample sample-lightning" aria-hidden="true">ZAP</span><strong>Lightning</strong><small>Storm glow</small></span></label>
-              <label><input type="radio" name="effect" value="candy-corn"><span class="effect-card"><span class="effect-sample sample-candy-corn" aria-hidden="true">CO<span>RN</span></span><strong>Candy Corn</strong><small>Sweet stripes</small></span></label>
-              <label><input type="radio" name="effect" value="halloween-parade"><span class="effect-card"><span class="effect-sample sample-halloween-parade" aria-hidden="true">SPOOK</span><strong>Halloween Parade</strong><small>Holiday icons</small></span></label>
+              <label data-season="winter"><input type="radio" name="effect" value="snowfall"><span class="effect-card"><span class="effect-sample sample-snowfall" aria-hidden="true">· SNOW ·</span><strong>Snowfall</strong><small>Falling flakes</small></span></label>
+              <label data-season="winter"><input type="radio" name="effect" value="candy-cane"><span class="effect-card"><span class="effect-sample sample-candy-cane" aria-hidden="true"><span>C</span><span>A</span><span>N</span><span>D</span><span>Y</span></span><strong>Candy Cane</strong><small>Diagonal stripes</small></span></label>
+              <label data-season="winter"><input type="radio" name="effect" value="tree-lights"><span class="effect-card"><span class="effect-sample sample-tree-lights" aria-hidden="true">TR<span>E</span><span>E</span><span>S</span></span><strong>Tree Lights</strong><small>Twinkling bulbs</small></span></label>
+              <label data-season="winter"><input type="radio" name="effect" value="gingerbread-icing"><span class="effect-card"><span class="effect-sample sample-gingerbread-icing" aria-hidden="true"><span>IC</span>ING</span><strong>Gingerbread Icing</strong><small>Frosted lettering</small></span></label>
+              <label data-season="winter"><input type="radio" name="effect" value="north-pole-express"><span class="effect-card"><span class="effect-sample sample-express" aria-hidden="true">CH<span>OO</span></span><strong>North Pole Express</strong><small>A train of words</small></span></label>
+              <label data-season="winter"><input type="radio" name="effect" value="ribbon"><span class="effect-card"><span class="effect-sample sample-ribbon" aria-hidden="true">GI<span>FT</span></span><strong>Ribbon</strong><small>Woven bands</small></span></label>
+              <label data-season="halloween"><input type="radio" name="effect" value="pumpkin"><span class="effect-card"><span class="effect-sample sample-pumpkin" aria-hidden="true">BOO</span><strong>Pumpkin</strong><small>Candle flicker</small></span></label>
+              <label data-season="winter"><input type="radio" name="effect" value="holiday-heartbeat"><span class="effect-card"><span class="effect-sample sample-holiday-heartbeat" aria-hidden="true">P<span>U</span>LSE</span><strong>Holiday Heartbeat</strong><small>Double beat</small></span></label>
+              <label data-season="winter"><input type="radio" name="effect" value="christmas-parade"><span class="effect-card"><span class="effect-sample sample-christmas-parade" aria-hidden="true">NOEL</span><strong>Christmas Parade</strong><small>Holiday icons</small></span></label>
+              <label data-season="halloween"><input type="radio" name="effect" value="toxic-slime"><span class="effect-card"><span class="effect-sample sample-toxic-slime" aria-hidden="true">OOZE</span><strong>Toxic Slime</strong><small>Trailing drips</small></span></label>
+              <label data-season="halloween"><input type="radio" name="effect" value="lightning"><span class="effect-card"><span class="effect-sample sample-lightning" aria-hidden="true">ZAP</span><strong>Lightning</strong><small>Storm glow</small></span></label>
+              <label data-season="halloween"><input type="radio" name="effect" value="candy-corn"><span class="effect-card"><span class="effect-sample sample-candy-corn" aria-hidden="true">CO<span>RN</span></span><strong>Candy Corn</strong><small>Sweet stripes</small></span></label>
+              <label data-season="halloween"><input type="radio" name="effect" value="halloween-parade"><span class="effect-card"><span class="effect-sample sample-halloween-parade" aria-hidden="true">SPOOK</span><strong>Halloween Parade</strong><small>Holiday icons</small></span></label>
             </div>
           </fieldset>
+          <button id="seasonal-toggle" type="button" class="ghost seasonal-toggle" hidden>Show all seasonal</button>
           <p id="effect-capability-note" class="hint capability-note" hidden></p>
         </section>
       </section>
@@ -306,6 +307,24 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <div class="control-label"><label for="marquee-color-speed">Rainbow speed</label><output for="marquee-color-speed">24 cycles/min</output></div>
                 <input id="marquee-color-speed" data-setting="colorSpeed" data-zero-label="Still" data-unit=" cycles/min" type="range" min="0" max="60" value="24">
               </div>
+              <fieldset id="marquee-icon-tray-field" class="choices marquee-icon-tray-field">
+                <legend>Icon tray</legend>
+                <select id="marquee-icon" data-setting="marqueeIcon" aria-controls="marquee-icon-color-field" hidden>
+                  <option value="none" selected>None</option>
+                  <option value="heart">Heart</option>
+                  <option value="arrow">Arrow</option>
+                  <option value="snowflake">Snowflake</option>
+                  <option value="star">Star</option>
+                  <option value="tree">Tree</option>
+                  <option value="gift">Gift</option>
+                  <option value="bell">Bell</option>
+                  <option value="ghost">Ghost</option>
+                  <option value="bat">Bat</option>
+                  <option value="pumpkin">Pumpkin</option>
+                </select>
+                <div id="marquee-icon-tray" class="marquee-icon-tray" role="group" aria-label="Insert icon beside marquee text"></div>
+              </fieldset>
+              <label id="marquee-icon-color-field" class="swatch" hidden>Icon color<input id="marquee-icon-color" data-setting="marqueeIconColor" type="color" value="#ff778f"></label>
             </div>
 
             <div data-effect-panel="gradient" data-scroll-default="0" hidden>
@@ -796,8 +815,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div data-effect-panel="candy-cane" data-scroll-default="0" hidden>
               <div class="cane-palette" data-choice-label="Palette">
                 <select id="cane-palette" data-setting="canePalette" hidden>
-                  <option value="classic" data-swatch="#ff0000,#fff2e5" data-previous-swatch="#f33245,#fff2e5" selected>Classic</option>
-                  <option value="peppermint" data-swatch="#ff0000,#fff2e5,#00c900" data-previous-swatch="#f33245,#fff2e5,#34c98b">Peppermint</option>
+                  <option value="classic" data-swatch="#ff0000,#fffcf6" data-previous-swatch="#f33245,#fff2e5" selected>Classic</option>
+                  <option value="peppermint" data-swatch="#ff0000,#fffcf6,#00c900" data-previous-swatch="#f33245,#fff2e5,#34c98b">Peppermint</option>
                   <option value="frost-blue" data-swatch="#3698ea,#e6f7ff">Frost Blue</option>
                 </select>
               </div>
@@ -827,8 +846,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                 </select>
               </div>
               <div class="range-control">
-                <div class="control-label"><label for="tree-speed">Twinkle speed</label><output for="tree-speed">Gentle · 100%</output></div>
-                <input id="tree-speed" type="range" min="0" max="200" step="10" value="100" data-setting="treeSpeed" data-unit="%" data-zero-label="Still">
+                <div class="control-label"><label for="tree-speed">Twinkle speed</label><output for="tree-speed">Gentle · 50%</output></div>
+                <input id="tree-speed" type="range" min="0" max="100" step="5" value="50" data-setting="treeSpeed" data-unit="%" data-zero-label="Still">
+              </div>
+              <div id="tree-green-shade-field" class="range-control">
+                <div class="control-label"><label for="tree-green-shade">Tree green shade</label><output for="tree-green-shade">Classic · 50%</output></div>
+                <input id="tree-green-shade" type="range" min="0" max="100" step="5" value="50" data-setting="treeGreenShade" data-unit="%">
               </div>
               <div class="range-control">
                 <div class="control-label"><label for="tree-glow">Bulb glow</label><output for="tree-glow">75%</output></div>
@@ -838,11 +861,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div data-effect-panel="gingerbread-icing" data-scroll-default="0" hidden>
               <div class="ginger-palette" data-choice-label="Icing palette">
                 <select id="ginger-palette" data-setting="gingerPalette" hidden>
-                  <option value="vanilla" data-swatch="#fff2db,#d17a31" selected>Vanilla</option>
-                  <option value="mint" data-swatch="#a9ffd5,#d17a31">Mint</option>
-                  <option value="berry" data-swatch="#ff96c3,#d17a31">Berry</option>
+                  <option value="vanilla" data-swatch="#fff2db,#a84a10" selected>Vanilla</option>
+                  <option value="mint" data-swatch="#a9ffd5,#a84a10">Mint</option>
+                  <option value="berry" data-swatch="#ff96c3,#a84a10">Berry</option>
                 </select>
               </div>
+              <label id="ginger-cookie-color-field" class="swatch">Cookie color<input id="ginger-cookie-color" data-setting="gingerCookieColor" type="color" value="#a84a10"></label>
               <div class="range-control">
                 <div class="control-label"><label for="ginger-speed">Icing speed</label><output for="ginger-speed">12 cycles/min</output></div>
                 <input id="ginger-speed" type="range" min="0" max="30" step="1" value="12" data-setting="gingerSpeed" data-unit=" cycles/min" data-zero-label="Still">
@@ -867,8 +891,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             <div data-effect-panel="ribbon" data-scroll-default="0" hidden>
               <div data-choice-label="Ribbon palette">
                 <select id="ribbon-palette" data-setting="artPalette" hidden>
-                  <option value="festive" data-swatch="#f02030,#ffc319,#05c252">Festive</option>
+                  <option value="festive" data-swatch="#f02030,#ffc319,#05c252">Festive Pastel</option>
                   <option value="frost" data-swatch="#2470ff,#d7f6ff,#1bd2ba">Frost</option>
+                  <option value="christmas" data-swatch="#ff0000,#ffbe00,#00ff00">Christmas</option>
                 </select>
               </div>
               <div class="range-control">

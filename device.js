@@ -9,7 +9,7 @@ const bannerEffects = (() => {
   // Two numeric controls and one palette per painted text effect. The asset
   // builder exports the same field names, defaults and limits to firmware.
   const styles = [
-    {"ordinal":19,"id":"ribbon","symbol":"Ribbon","title":"Ribbon","palettes":["festive","frost"],"colors":[["#f02030","#ffc319","#05c252"],["#2470ff","#d7f6ff","#1bd2ba"]],"controls":[["bandWidth",4,24,11],["glint",0,30,12]]},
+    {"ordinal":19,"id":"ribbon","symbol":"Ribbon","title":"Ribbon","palettes":["festive","frost","christmas"],"colors":[["#f02030","#ffc319","#05c252"],["#2470ff","#d7f6ff","#1bd2ba"],["#ff0000","#ffbe00","#00ff00"]],"controls":[["bandWidth",4,24,11],["glint",0,30,12]]},
     {"ordinal":20,"id":"pumpkin","symbol":"Pumpkin","title":"Pumpkin","palettes":["candle","ember"],"colors":[["#e62a00","#ffca1d"],["#b40c20","#ff741e"]],"controls":[["flicker",0,100,65],["contrast",0,100,60]]},
     {"ordinal":21,"id":"aurora","symbol":"Aurora","title":"Aurora","palettes":["arctic","dusk"],"colors":[["#288ce7","#1cff9b","#c361ff"],["#6e62f8","#fb4a99","#ffbc53"]],"controls":[["drift",1,20,8],["curtainHeight",1,7,4]]},
     {"ordinal":22,"id":"comet","symbol":"Comet","title":"Comet","palettes":["ion","solar"],"colors":[["#4f7af7","#24f1ff","#e9ffff"],["#e1350e","#ff9b18","#fff9b9"]],"controls":[["travelSpeed",4,40,18],["tailLength",4,36,20]]},
@@ -126,6 +126,8 @@ const bannerDevice = (() => {
       data.set("colorMode", config.settings.colorMode ?? "solid");
       data.set("colorSpeed", config.settings.colorSpeed ?? 24);
       data.set("turnPauseMs", config.settings.turnPauseMs ?? 0);
+      data.set("marqueeIcon", config.settings.marqueeIcon ?? "none");
+      data.set("marqueeIconColor", config.settings.marqueeIconColor ?? "#ff778f");
     } else if (config.effect === "gradient") {
       data.set("pulseMs", config.settings.pulseMs ?? 2500);
       data.set("breathMs", config.settings.breathMs ?? 3250);
@@ -162,6 +164,10 @@ const bannerDevice = (() => {
       data.set("radarLook", config.settings.radarLook ?? "full");
     } else if (config.effect === "liquid-fill") {
       data.set("fillStyle", config.settings.fillStyle ?? "level");
+    } else if (config.effect === "tree-lights") {
+      data.set("treeGreenShade", config.settings.treeGreenShade ?? 50);
+    } else if (config.effect === "gingerbread-icing") {
+      data.set("gingerCookieColor", config.settings.gingerCookieColor ?? "#a84a10");
     }
     return data;
   }
@@ -208,14 +214,23 @@ const bannerDevice = (() => {
         bannerEffects.styleFor(effect)?.controls.some(([key, min, max]) => !range(settings[key], min, max)) ||
         (effect === "snowfall" && (!range(settings.snowSpeed, 1, 8) || !range(settings.snowLight, 20, 70))) ||
         (effect === "candy-cane" && (!range(settings.caneWidth, 1, 6) || !range(settings.caneSpeed, 0, 12))) ||
-        (effect === "tree-lights" && (!range(settings.treeSpeed, 0, 200) || settings.treeSpeed % 10 !== 0 ||
-          !range(settings.treeGlow, 0, 100) || settings.treeGlow % 5 !== 0)) ||
-        (effect === "gingerbread-icing" && !range(settings.gingerSpeed, 0, 30)) ||
+        (effect === "tree-lights" && (
+          (features.includes("tree-speed-100") || !features.length
+            ? (!range(settings.treeSpeed, 0, 100) || settings.treeSpeed % 5 !== 0)
+            : (!range(settings.treeSpeed, 0, 200) || settings.treeSpeed % 10 !== 0)) ||
+          !range(settings.treeGlow, 0, 100) || settings.treeGlow % 5 !== 0 ||
+          (checkOption("tree-green-shade", settings.treeGreenShade) &&
+            (!range(settings.treeGreenShade, 0, 100) || settings.treeGreenShade % 5 !== 0)))) ||
+        (effect === "gingerbread-icing" && (!range(settings.gingerSpeed, 0, 30) ||
+          (checkOption("ginger-cookie-color", settings.gingerCookieColor) && !validColor(settings.gingerCookieColor)))) ||
         (effect === "north-pole-express" && !range(settings.expressGap, 1, 4)) ||
         (effect === "marquee" && (
           (checkOption("marquee-rainbow", settings.colorMode) && !["solid", "rainbow"].includes(settings.colorMode)) ||
           (checkOption("marquee-rainbow", settings.colorSpeed) && !range(settings.colorSpeed, 0, 60)) ||
-          (checkOption("marquee-turn-pause", settings.turnPauseMs) && !interval(settings.turnPauseMs, 0, 3000)))) ||
+          (checkOption("marquee-turn-pause", settings.turnPauseMs) && !interval(settings.turnPauseMs, 0, 3000)) ||
+          (checkOption("marquee-icon-tray", settings.marqueeIcon) &&
+            !["none", "heart", "arrow", "snowflake", "star", "tree", "gift", "bell", "ghost", "bat", "pumpkin"].includes(settings.marqueeIcon)) ||
+          (checkOption("marquee-icon-tray", settings.marqueeIconColor) && !validColor(settings.marqueeIconColor)))) ||
         (effect === "gradient" && (typeof settings.pulse !== "boolean" ||
           (checkOption("gradient-color-pulse", settings.pulseMs) && !interval(settings.pulseMs, 500, 10000)) ||
           (checkOption("gradient-breathing", settings.breathMs) && !interval(settings.breathMs, 500, 10000)) ||
@@ -288,7 +303,10 @@ const bannerDevice = (() => {
         (listedEffects !== undefined && (!Array.isArray(listedEffects) ||
           !listedEffects.every(name => typeof name === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(name)) || !listedEffects.includes(config?.effect))) ||
         typeof config?.message !== "string" ||
-        config.message.length > 64 || !/^[A-Za-z0-9 .,!?*:\-]*$/.test(config.message) ||
+        config.message.length > 64 ||
+        !(features.includes("extended-characters")
+          ? /^[A-Za-z0-9 .,!?*:\-&'\/+#$%()@=_"]*$/
+          : /^[A-Za-z0-9 .,!?*:\-]*$/).test(config.message) ||
         typeof config.enabled !== "boolean" || !range(config.brightness, 0, 100) ||
         (config.allCaps !== undefined && typeof config.allCaps !== "boolean") ||
         invalidAppearance(config, features, false, newerEffect)) {
@@ -399,7 +417,10 @@ const bannerDevice = (() => {
     const entry = readLook(look);
     if (state?.features?.includes("look-tools")) {
       entry.favorite = look.favorite === true;
-      if (typeof look.message === "string" && /^[A-Za-z0-9 .,!?*:\-]{0,64}$/.test(look.message)) entry.message = look.message;
+      const pattern = state.features.includes("extended-characters")
+        ? /^[A-Za-z0-9 .,!?*:\-&'\/+#$%()@=_"]{0,64}$/
+        : /^[A-Za-z0-9 .,!?*:\-]{0,64}$/;
+      if (typeof look.message === "string" && pattern.test(look.message)) entry.message = look.message;
     }
     const config = { ...entry.appearance, message: "", brightness: 0, enabled: true, allCaps: true };
     const checked = checkState({ version: 1, width: 64, height: 8, instance: "", revision: 0, save: "saved",
@@ -488,6 +509,16 @@ const bannerDevice = (() => {
       body.delete("radarLook");
     }
     if (!features.includes("liquid-fill-style")) body.delete("fillStyle");
+    if (!features.includes("marquee-icon-tray")) {
+      body.delete("marqueeIcon");
+      body.delete("marqueeIconColor");
+    }
+    if (!features.includes("tree-green-shade")) body.delete("treeGreenShade");
+    if (!features.includes("ginger-cookie-color")) body.delete("gingerCookieColor");
+    if (config.effect === "tree-lights" && !features.includes("tree-speed-100")) {
+      const speed = Number(body.get("treeSpeed"));
+      if (Number.isFinite(speed)) body.set("treeSpeed", String(Math.min(200, Math.round(speed * 2 / 10) * 10)));
+    }
     if (isTransition(config.effect) && !features.includes("transition-exit-time")) body.delete("exitMs");
     body.set("instance", base.instance);
     body.set("revision", base.revision);
