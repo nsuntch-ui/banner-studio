@@ -301,68 +301,82 @@ function syncChoices() {
   }
 }
 
+function insertInlineIcon(icon) {
+  if (!message) return;
+  const current = message.value ?? "";
+  let start = current.length;
+  let end = current.length;
+  if (typeof document.activeElement !== "undefined" && document.activeElement === message &&
+      typeof message.selectionStart === "number" && typeof message.selectionEnd === "number") {
+    start = message.selectionStart;
+    end = message.selectionEnd;
+  } else if (savedMessageSelection && savedMessageSelection.value === current) {
+    start = savedMessageSelection.start;
+    end = savedMessageSelection.end;
+  }
+  const next = current.slice(0, start) + icon.symbol + current.slice(end);
+  if (encodeMessageInput(next).length > message.maxLength) return;
+  message.value = next;
+  const caret = start + icon.symbol.length;
+  savedMessageSelection = { value: next, start: caret, end: caret, direction: "none" };
+  if (isVisibleControl(message)) {
+    try { message.setSelectionRange?.(caret, caret); } catch {}
+  }
+  editor.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
 function bindMarqueeIconTray() {
   if (!marqueeIconTray || !marqueeIconSelect?.options?.length) return;
-  const glyphs = {
-    none: "Off",
-    heart: "♥",
-    arrow: "→",
-    snowflake: "❄",
-    star: "★",
-    tree: "▲",
-    gift: "▣",
-    bell: "▲",
-    ghost: "☺",
-    bat: "❦",
-    pumpkin: "●",
-  };
-  for (const option of marqueeIconSelect.options) {
+  marqueeIconTray.replaceChildren();
+  for (const icon of inlineIconList) {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "ghost marquee-icon-button";
-    button.dataset.icon = option.value;
-    button.setAttribute("aria-pressed", String(option.selected));
-    const glyph = marqueeIconBitmaps[option.value];
-    if (glyph && typeof document.createElementNS === "function") {
+    button.dataset.icon = icon.id;
+    button.setAttribute("aria-label", `Insert ${icon.label}`);
+    if (typeof document.createElementNS === "function") {
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       svg.setAttribute("viewBox", "0 0 7 7");
-      svg.setAttribute("width", "18");
-      svg.setAttribute("height", "18");
+      svg.setAttribute("width", "20");
+      svg.setAttribute("height", "20");
       svg.setAttribute("aria-hidden", "true");
       for (let y = 0; y < 7; y++) {
         for (let x = 0; x < 7; x++) {
-          if (!(glyph[y] & (1 << (6 - x)))) continue;
+          const code = icon.color[y][x];
+          if (code === ".") continue;
           const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
           rect.setAttribute("x", String(x));
           rect.setAttribute("y", String(y));
           rect.setAttribute("width", "1");
           rect.setAttribute("height", "1");
+          rect.dataset.colorCode = code;
           svg.append(rect);
         }
       }
       button.append(svg);
-    } else if (glyphs[option.value]) {
-      const mark = document.createElement("span");
-      mark.className = "marquee-icon-none";
-      mark.setAttribute("aria-hidden", "true");
-      mark.textContent = "∅";
-      button.append(mark);
     }
     const text = document.createElement("span");
-    text.textContent = option.text;
+    text.textContent = icon.label;
     button.append(text);
-    button.addEventListener("click", () => {
-      marqueeIconSelect.value = option.value;
-      editor.dispatchEvent(new Event("input", { bubbles: true }));
-    });
+    button.addEventListener("click", () => insertInlineIcon(icon));
     marqueeIconTray.append(button);
   }
+  marqueeClearLeading?.addEventListener("click", () => {
+    marqueeIconSelect.value = "none";
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+  });
 }
 
-function syncMarqueeIconTray(value) {
+function syncMarqueeIconTray(colorMode) {
   if (!marqueeIconTray?.querySelectorAll) return;
-  for (const button of marqueeIconTray.querySelectorAll("button[data-icon]")) {
-    button.setAttribute("aria-pressed", String(button.dataset.icon === value));
+  const fullColor = colorMode === "full";
+  for (const rect of marqueeIconTray.querySelectorAll("rect[data-color-code]")) {
+    if (fullColor) {
+      const rgbArr = inlineIconColorPalette[rect.dataset.colorCode];
+      rect.setAttribute("fill", `rgb(${rgbArr[0]}, ${rgbArr[1]}, ${rgbArr[2]})`);
+    } else {
+      rect.removeAttribute("fill");
+    }
   }
 }
 
@@ -545,12 +559,13 @@ function readEditor() {
     settings[input.dataset.setting] = value;
   }
   if (effect === "marquee") settings.turnPauseMs = turnPause?.valueAsNumber ?? 0;
-  return { message: message.value, effect, settings, motion, brightness: brightness.valueAsNumber,
+  const encodedMessage = typeof encodeMessageInput === "function" ? encodeMessageInput(message.value) : message.value;
+  return { message: encodedMessage, effect, settings, motion, brightness: brightness.valueAsNumber,
     enabled: enabled.checked, allCaps: allCaps?.checked ?? true };
 }
 
 function setControls(config, revealPage = true) {
-  message.value = config.message;
+  message.value = typeof decodeMessageWire === "function" ? decodeMessageWire(config.message) : config.message;
   brightness.value = config.brightness;
   enabled.checked = config.enabled;
   if (allCaps) allCaps.checked = config.allCaps ?? true;
@@ -575,7 +590,10 @@ function setControls(config, revealPage = true) {
   }
 }
 
-function effectTip({ effect, settings: s, motion }) {
+function effectTip({ effect, settings: s, motion, message: msg }) {
+  if (effect !== "marquee" && typeof messageHasInlineIcons === "function" && messageHasInlineIcons(msg)) {
+    return "Inline icons show in Marquee.";
+  }
   if (effect === "multi-color" && s.colorSaturation === "low") return "Low saturation softens colors. Choose High for vivid letters.";
   if (effect === "liquid-fill" && s.fillStyle === "swish" && s.color === s.fillColor) return "Choose different base and fill colors to see the moving waterline.";
   if (effect === "radar" && s.radarLook === "classic" && s.radarTrail === "afterglow") return "The glow follows the last few letters behind the beam.";
@@ -596,6 +614,9 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   const features = deviceState?.features ?? [];
   const canRepeat = !device || features.includes("repeat");
   const canMarqueeIcon = !device || features.includes("marquee-icon-tray");
+  const canInlineIcons = !device || features.includes("inline-marquee-icons");
+  const canMarqueeFullColor = !device || features.includes("marquee-icon-full-color");
+  const canExpressCouplers = !device || features.includes("express-couplers");
   const canTreeGreen = !device || features.includes("tree-green-shade");
   const canTreeSpeed100 = !device || features.includes("tree-speed-100");
   const canGingerCookie = !device || features.includes("ginger-cookie-color");
@@ -699,7 +720,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   const valid = validMessage(draft.message);
   message.setAttribute("aria-invalid", String(!valid));
   messageError.hidden = valid;
-  count.value = `${message.value.length} / ${message.maxLength}`;
+  count.value = `${draft.message.length} / ${message.maxLength}`;
   document.querySelector("#brightness-value").value = `${draft.brightness}%`;
   brightness.setAttribute?.("aria-valuetext", `${draft.brightness}%`);
   syncPowerControl(valid);
@@ -822,11 +843,24 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   if (clampToDevice && draft.effect === "marquee" && !canMarqueeIcon) {
     Object.assign(draft.settings, { marqueeIcon: "none", marqueeIconColor: "#ff778f" });
   }
+  if (clampToDevice && draft.effect === "marquee" && !canMarqueeFullColor) {
+    draft.settings.marqueeIconColorMode = "single";
+  }
+  if (clampToDevice && draft.effect === "north-pole-express" && !canExpressCouplers) {
+    draft.settings.expressCouplers = true;
+  }
   if (clampToDevice && draft.effect === "tree-lights" && !canTreeGreen) draft.settings.treeGreenShade = 50;
   if (clampToDevice && draft.effect === "gingerbread-icing" && !canGingerCookie) draft.settings.gingerCookieColor = "#a84a10";
-  if (marqueeIconTrayField) marqueeIconTrayField.hidden = !canMarqueeIcon;
-  if (marqueeIconColorField) marqueeIconColorField.hidden = !canMarqueeIcon || (draft.settings.marqueeIcon ?? "none") === "none";
-  syncMarqueeIconTray(draft.settings.marqueeIcon ?? "none");
+  if (marqueeIconTrayField) marqueeIconTrayField.hidden = !canInlineIcons;
+  if (marqueeIconColorModeField) marqueeIconColorModeField.hidden = !canMarqueeFullColor;
+  if (marqueeIconColorField) {
+    marqueeIconColorField.hidden = !canMarqueeIcon || (draft.settings.marqueeIconColorMode ?? "single") === "full";
+  }
+  if (marqueeClearLeading) {
+    marqueeClearLeading.hidden = !canMarqueeIcon || (draft.settings.marqueeIcon ?? "none") === "none";
+  }
+  if (expressCouplersField) expressCouplersField.hidden = !canExpressCouplers;
+  syncMarqueeIconTray(draft.settings.marqueeIconColorMode ?? "single");
   const rainbow = draft.effect === "marquee" && draft.settings.colorMode === "rainbow";
   if (marqueeColorModeField) marqueeColorModeField.hidden = !canRainbow;
   if (marqueeColorField) marqueeColorField.hidden = rainbow;
@@ -1267,12 +1301,13 @@ function createEffectLibrary(editor, previewEl) {
     for (const label of seasonalPage.querySelectorAll("label")) {
       const input = label.querySelector('input[name="effect"]');
       if (!input) continue;
+      const retired = label.dataset.retiredEffect !== undefined;
       const inSeason = label.dataset.season === upcomingSeason;
-      if (!input.disabled) {
+      if (!input.disabled && !retired) {
         totalCount++;
         if (inSeason) seasonCount++;
       }
-      const hidden = (input.disabled || (!showAllSeasonal && !inSeason)) && !input.checked;
+      const hidden = (input.disabled || retired || (!showAllSeasonal && !inSeason)) && !input.checked;
       if (label.hidden !== hidden) {
         label.hidden = hidden;
         changed = true;
@@ -2119,10 +2154,14 @@ function bindSavedLooks() {
 "use strict";
 
 function validMessage(value) {
+  const wire = typeof encodeMessageInput === "function" ? encodeMessageInput(value) : value;
+  const inline = !device || Boolean(deviceState?.features?.includes("inline-marquee-icons"));
   const extended = !device || Boolean(deviceState?.features?.includes("extended-characters"));
-  return value.length <= 64 && (extended
-    ? /^[A-Za-z0-9 .,!?*:\-&'\/+#$%()@=_"]*$/
-    : /^[A-Za-z0-9 .,!?*:\-]*$/).test(value);
+  return wire.length <= 64 && (inline
+    ? /^(?:[A-Za-z0-9 .,!?*:\-&'\/+#$%()@=_"]|~[hafstgbowp])*$/
+    : extended
+      ? /^[A-Za-z0-9 .,!?*:\-&'\/+#$%()@=_"]*$/
+      : /^[A-Za-z0-9 .,!?*:\-]*$/).test(wire);
 }
 
 function previewState() {
@@ -3412,15 +3451,133 @@ function drawText(text, start, getColor, light, shifts) {
   }
 }
 
+const inlineIconList = [
+  { id: "heart", code: "h", symbol: "♥", label: "Heart",
+    mono: [0b0110110, 0b1111111, 0b1111111, 0b0111110, 0b0011100, 0b0001000, 0],
+    color: [".RR.RR.", "RPRRRRR", "RRRRRRR", ".RRRRR.", "..RRR..", "...R...", "......."] },
+  { id: "arrow", code: "a", symbol: "→", label: "Arrow",
+    mono: [0b0001000, 0b0000100, 0b0000010, 0b1111111, 0b0000010, 0b0000100, 0b0001000],
+    color: ["...R...", "....R..", ".....R.", "RRRRRRR", ".....R.", "....R..", "...R..."] },
+  { id: "snowflake", code: "f", symbol: "❄", label: "Snowflake",
+    mono: [0b0010100, 0b0001000, 0b1001001, 0b0111110, 0b1001001, 0b0001000, 0b0010100],
+    color: ["..I.I..", "...I...", "I..W..I", ".IWWWI.", "I..W..I", "...I...", "..I.I.."] },
+  { id: "star", code: "s", symbol: "★", label: "Star",
+    mono: [0b0001000, 0b0011100, 0b1111111, 0b0111110, 0b0110110, 0b1000001, 0],
+    color: ["...Y...", "..YYY..", "YYYLYYY", ".YYLYY.", ".YY.YY.", "Y.....Y", "......."] },
+  { id: "tree", code: "t", symbol: "🎄", label: "Tree",
+    mono: [8, 28, 62, 28, 62, 127, 8],
+    color: ["...Y...", "..GGG..", ".GRGYG.", "..GGG..", ".GGGRG.", "GGYGGGG", "...N..."] },
+  { id: "gift", code: "g", symbol: "🎁", label: "Gift",
+    mono: [34, 20, 127, 8, 62, 42, 62],
+    color: [".Y...Y.", "..Y.Y..", "RRRYRRR", "...Y...", ".RRYRR.", ".R.Y.R.", ".RRYRR."] },
+  { id: "bell", code: "b", symbol: "🔔", label: "Bell",
+    mono: [8, 28, 34, 34, 34, 127, 8],
+    color: ["...R...", "..YYY..", ".Y...Y.", ".Y...Y.", ".Y...Y.", "DDDDDDD", "...R..."] },
+  { id: "ghost", code: "o", symbol: "👻", label: "Ghost",
+    mono: [28, 62, 107, 107, 127, 127, 85],
+    color: ["..SSS..", ".SSSSS.", "SS.S.SS", "SS.S.SS", "SSSSSSS", "SSSSSSS", "S.S.S.S"] },
+  { id: "bat", code: "w", symbol: "🦇", label: "Bat",
+    mono: [0, 34, 119, 127, 62, 20, 8],
+    color: [".......", ".V...V.", "VV.V.VV", "VVEVEVV", ".VVVVV.", "..V.V..", "...V..."] },
+  { id: "pumpkin", code: "p", symbol: "🎃", label: "Pumpkin",
+    mono: [12, 8, 62, 85, 127, 85, 62],
+    color: ["...GG..", "...G...", ".OOOOO.", "O.O.O.O", "OOOOOOO", "O.O.O.O", ".OOOOO."] },
+];
+const inlineIconById = Object.fromEntries(inlineIconList.map(icon => [icon.id, icon]));
+const inlineIconByCode = Object.fromEntries(inlineIconList.map(icon => [icon.code, icon]));
+const inlineIconBySymbol = Object.fromEntries(inlineIconList.map(icon => [icon.symbol, icon]));
+const inlineIconColorPalette = {
+  R: [255, 0, 0],
+  P: [255, 200, 216],
+  G: [0, 184, 32],
+  N: [140, 59, 13],
+  Y: [255, 208, 0],
+  L: [255, 246, 160],
+  D: [212, 138, 0],
+  I: [102, 200, 255],
+  W: [255, 255, 255],
+  S: [245, 248, 255],
+  V: [155, 77, 255],
+  O: [255, 104, 0],
+  E: [255, 224, 64],
+};
+
+function encodeMessageInput(displayText) {
+  let out = "";
+  for (const ch of String(displayText ?? "")) {
+    const icon = inlineIconBySymbol[ch];
+    out += icon ? `~${icon.code}` : ch;
+  }
+  return out;
+}
+
+function decodeMessageWire(wireText) {
+  return String(wireText ?? "").replace(/~([hafstgbowp])/g, (_, code) => inlineIconByCode[code]?.symbol ?? `~${code}`);
+}
+
+function stripInlineIconsWire(wireText) {
+  return String(wireText ?? "").replace(/~[hafstgbowp]/g, "");
+}
+
+function messageHasInlineIcons(wireText) {
+  return /~[hafstgbowp]/.test(String(wireText ?? ""));
+}
+
+function uppercaseWireMessage(wireText) {
+  const text = String(wireText ?? "");
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "~" && i + 1 < text.length && inlineIconByCode[text[i + 1]]) {
+      out += text[i] + text[i + 1];
+      i++;
+    } else {
+      out += text[i].toUpperCase();
+    }
+  }
+  return out;
+}
+
+function tokenizeWireMessage(wireText) {
+  const text = String(wireText ?? "");
+  const tokens = [];
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === "~" && i + 1 < text.length && inlineIconByCode[text[i + 1]]) {
+      tokens.push({ type: "icon", icon: inlineIconByCode[text[i + 1]] });
+      i++;
+    } else {
+      tokens.push({ type: "char", ch: text[i] });
+    }
+  }
+  return tokens;
+}
+
+function inlineMessageWidth(wireText, includeIcons = true) {
+  let total = 0;
+  let any = false;
+  for (const token of tokenizeWireMessage(wireText)) {
+    if (token.type === "icon") {
+      if (!includeIcons) continue;
+      if (any) total += 1;
+      total += paradeWidth;
+      any = true;
+    } else {
+      if (any) total += 1;
+      total += 5;
+      any = true;
+    }
+  }
+  return total;
+}
+
 function textWidth(text) {
-  return Math.max(0, text.length * 6 - 1);
+  return text ? inlineMessageWidth(text, false) : 0;
 }
 
 const expressEngineWidth = 7;
 const expressEngineOffset = expressEngineWidth + 2;
 
 function expressLayout(state, text = state.message) {
-  const words = text.match(/[^ ]+/g) ?? [];
+  const words = stripInlineIconsWire(text).match(/[^ ]+/g) ?? [];
   const gap = state.settings.expressGap ?? 2;
   const carriageWidth = words.reduce((sum, word) => sum + textWidth(word), 0) +
     Math.max(0, words.length - 1) * gap;
@@ -3440,7 +3597,14 @@ function hasLeadingIcon(state) {
 
 function displayTextWidth(state, text = state.message) {
   if (state.effect === "north-pole-express") return expressLayout(state, text).width;
-  if (hasLeadingIcon(state) && !text.trim()) return paradeWidth;
+  if (state.effect === "marquee") {
+    const pixels = inlineMessageWidth(text, true);
+    if ((state.settings?.marqueeIcon ?? "none") !== "none") {
+      return pixels ? pixels + paradeTextOffset : paradeWidth;
+    }
+    return pixels;
+  }
+  if (hasLeadingIcon(state) && !stripInlineIconsWire(text).trim()) return paradeWidth;
   const length = textWidth(text);
   if (hasLeadingIcon(state)) return length ? paradeTextOffset + length : paradeWidth;
   return length;
@@ -4948,14 +5112,16 @@ function drawExpress(text, state, left, light) {
         enginePixel(3, 1, steamTrail.map(v => v * 0.65));
       }
     }
-    const couplerStart = layout.engineRight ? engineLeft - 2 : engineLeft + expressEngineWidth;
-    for (let dx = 0; dx < 2; dx++) pixel(couplerStart + dx, 5, colors[2], light);
+    if (state.settings.expressCouplers ?? true) {
+      const couplerStart = layout.engineRight ? engineLeft - 2 : engineLeft + expressEngineWidth;
+      for (let dx = 0; dx < 2; dx++) pixel(couplerStart + dx, 5, colors[2], light);
+    }
   }
 
   let carLeft = left + layout.firstWordOffset;
   layout.words.forEach((word, index) => {
     const carWidth = textWidth(word);
-    if (index > 0) {
+    if (index > 0 && (state.settings.expressCouplers ?? true)) {
       for (let dx = 0; dx < layout.gap; dx++) pixel(carLeft - layout.gap + dx, 5, colors[2], light);
     }
     if (carLeft + carWidth > 0 && carLeft < width) {
@@ -4977,27 +5143,52 @@ function drawExpress(text, state, left, light) {
 ;
 "use strict";
 
-const marqueeIconBitmaps = {
-  heart: [0b0110110, 0b1111111, 0b1111111, 0b0111110, 0b0011100, 0b0001000, 0],
-  arrow: [0b0001000, 0b0000100, 0b0000010, 0b1111111, 0b0000010, 0b0000100, 0b0001000],
-  snowflake: [0b0010100, 0b0001000, 0b1001001, 0b0111110, 0b1001001, 0b0001000, 0b0010100],
-  star: [0b0001000, 0b0011100, 0b1111111, 0b0111110, 0b0011100, 0b0110110, 0b1100011],
-  tree: [8, 28, 62, 28, 62, 127, 8],
-  gift: [34, 20, 127, 8, 62, 42, 62],
-  bell: [8, 28, 34, 34, 34, 127, 8],
-  ghost: [28, 62, 107, 107, 127, 127, 85],
-  bat: [0, 34, 119, 127, 62, 20, 8],
-  pumpkin: [12, 8, 62, 85, 127, 85, 62],
-};
-
-function drawMarqueeIcon(left, state, light) {
-  const rows = marqueeIconBitmaps[state.settings?.marqueeIcon];
-  if (!rows) return;
+function drawMarqueeIconById(iconId, left, state, light) {
+  const icon = inlineIconById[iconId];
+  if (!icon) return;
+  if ((state.settings?.marqueeIconColorMode ?? "single") === "full") {
+    icon.color.forEach((row, y) => {
+      for (let x = 0; x < paradeWidth; x++) {
+        const code = row[x];
+        if (code !== ".") pixel(left + x, y, inlineIconColorPalette[code], light);
+      }
+    });
+    return;
+  }
   const color = rgb(state.settings?.marqueeIconColor ?? "#ff778f");
-  rows.forEach((row, y) => {
+  icon.mono.forEach((row, y) => {
     for (let x = 0; x < paradeWidth; x++) {
       if (row & (1 << (paradeWidth - 1 - x))) pixel(left + x, y, color, light);
     }
+  });
+}
+
+function drawMarqueeInline(wireText, left, state, light) {
+  const { settings } = state;
+  const leading = (settings.marqueeIcon ?? "none") !== "none";
+  if (leading) drawMarqueeIconById(settings.marqueeIcon, left, state, light);
+  let cursorX = leading ? left + paradeTextOffset : left;
+  const rainbow = settings.colorMode === "rainbow";
+  const solidColor = rgb(settings.color);
+  const tokens = tokenizeWireMessage(wireText);
+  tokens.forEach((token, itemIndex) => {
+    if (token.type === "icon") {
+      drawMarqueeIconById(token.icon.id, cursorX, state, light);
+      cursorX += paradeWidth + 1;
+      return;
+    }
+    if (cursorX + 5 > 0 && cursorX < width && token.ch !== " ") {
+      const color = rainbow ? rainbowColor(animation.rainbowPhase + itemIndex / 12) : solidColor;
+      const glyph = bannerFont[token.ch] ?? bannerFont["?"];
+      for (let col = 0; col < glyph.length; col++) {
+        const x = cursorX + col;
+        if (x < 0 || x >= width || !glyph[col]) continue;
+        for (let y = 0; y < height; y++) {
+          if (glyph[col] & (1 << y)) pixel(x, y, color, light);
+        }
+      }
+    }
+    cursorX += 6;
   });
 }
 
@@ -5014,17 +5205,7 @@ function drawEffect(text, state, light) {
     return;
   }
   if (effect === "marquee") {
-    const icon = (settings.marqueeIcon ?? "none") !== "none";
-    if (icon) drawMarqueeIcon(left, state, light);
-    const textLeft = icon ? left + paradeTextOffset : left;
-    if (!text.trim() && icon) return;
-    if (settings.colorMode === "rainbow") {
-      const colors = Array.from(text, (_, index) => rainbowColor(animation.rainbowPhase + index / 12));
-      drawText(text, textLeft, (_, __, index) => colors[index], light);
-    } else {
-      const color = rgb(settings.color);
-      drawText(text, textLeft, () => color, light);
-    }
+    drawMarqueeInline(text, left, state, light);
     return;
   }
   if (effect === "gradient") {
@@ -5168,12 +5349,14 @@ function paint(display = previewState()) {
     context.fillRect((display.settings.cipherGate ?? 32) * cell + cell / 2, 0, 1, canvas.height);
   }
   const page = animation.pages[animation.pageIndex] ?? display.message;
-  const text = display.allCaps ? page.toUpperCase() : page;
+  const rawText = display.effect === "marquee" ? page : stripInlineIconsWire(page);
+  const text = display.allCaps ? uppercaseWireMessage(rawText) : rawText;
   if (!display.enabled || display.brightness === 0) return;
   // Give dim pixels contrast on screen before applying fades and relative effect brightness.
   const light = Math.sqrt(display.brightness / 100);
   if (display.effect === "snowfall") drawSnowfall(display, light);
-  if ((text.length || hasLeadingIcon(display)) && animation.passWait === null) drawEffect(text, display, light);
+  const showContent = text.length || hasLeadingIcon(display) || (display.effect === "marquee" && messageHasInlineIcons(page));
+  if (showContent && animation.passWait === null) drawEffect(text, display, light);
 }
 
 function animate(timestamp) {
@@ -5304,6 +5487,9 @@ const marqueeIconTrayField = document.querySelector("#marquee-icon-tray-field");
 const marqueeIconSelect = document.querySelector("#marquee-icon");
 const marqueeIconTray = document.querySelector("#marquee-icon-tray");
 const marqueeIconColorField = document.querySelector("#marquee-icon-color-field");
+const marqueeIconColorModeField = document.querySelector("#marquee-icon-color-mode-field");
+const marqueeClearLeading = document.querySelector("#marquee-clear-leading");
+const expressCouplersField = document.querySelector("#express-couplers-field");
 const treeGreenShadeField = document.querySelector("#tree-green-shade-field");
 const treeSpeedInput = document.querySelector("#tree-speed");
 const gingerCookieColorField = document.querySelector("#ginger-cookie-color-field");
@@ -5394,6 +5580,7 @@ const motionByEffect = new Map(effectPanels.map(panel => [panel.dataset.effectPa
   repeat: "continuous", pauseMs: 1500,
 }]));
 const effectDefaults = { colorMode: "solid", colorSpeed: 24, marqueeIcon: "none", marqueeIconColor: "#ff778f",
+  marqueeIconColorMode: "single",
   pulseMs: 2500, waveAnchor: "text",
   waveOffset: 0, color4: "#b995ff", color5: "#76e3bf", colorSaturation: "high", sineWholeLetters: false, cipherGate: 32, cipherAccent: false,
   cipherLockColor: "#bc85ff", cipherLockMs: 220, dropSpread: "standard",
@@ -5405,7 +5592,7 @@ const effectDefaults = { colorMode: "solid", colorSpeed: 24, marqueeIcon: "none"
   canePalette: "classic", caneWidth: 2, caneSpeed: 4,
   treePalette: "multicolor", treeDensity: "balanced", treeSpeed: 50, treeGlow: 75, treeGreenShade: 50,
   gingerPalette: "vanilla", gingerSpeed: 12, gingerSprinkles: false, gingerCookieColor: "#a84a10",
-  expressPalette: "classic", expressGap: 2, expressSteam: false };
+  expressPalette: "classic", expressGap: 2, expressSteam: false, expressCouplers: true };
 const choiceBindings = [];
 const palettePresets = [];
 const expandedEffects = bannerEffects.advertised;

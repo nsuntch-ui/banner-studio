@@ -1636,6 +1636,12 @@ button.matrix-frame:hover, button.matrix-frame:focus-visible { border-color: var
   line-height: 1.1;
 }
 .marquee-icon-button svg { fill: currentColor; }
+.marquee-clear-leading {
+  margin-top: .35rem;
+  min-height: 44px;
+  font-size: .82rem;
+  width: fit-content;
+}
 .marquee-icon-none { font-size: 1rem; line-height: 18px; }
 .marquee-icon-button[aria-pressed="true"] {
   background: var(--selected);

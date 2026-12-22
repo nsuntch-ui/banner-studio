@@ -128,6 +128,7 @@ const bannerDevice = (() => {
       data.set("turnPauseMs", config.settings.turnPauseMs ?? 0);
       data.set("marqueeIcon", config.settings.marqueeIcon ?? "none");
       data.set("marqueeIconColor", config.settings.marqueeIconColor ?? "#ff778f");
+      data.set("marqueeIconColorMode", config.settings.marqueeIconColorMode ?? "single");
     } else if (config.effect === "gradient") {
       data.set("pulseMs", config.settings.pulseMs ?? 2500);
       data.set("breathMs", config.settings.breathMs ?? 3250);
@@ -168,6 +169,8 @@ const bannerDevice = (() => {
       data.set("treeGreenShade", config.settings.treeGreenShade ?? 50);
     } else if (config.effect === "gingerbread-icing") {
       data.set("gingerCookieColor", config.settings.gingerCookieColor ?? "#a84a10");
+    } else if (config.effect === "north-pole-express") {
+      data.set("expressCouplers", Number(config.settings.expressCouplers ?? true));
     }
     return data;
   }
@@ -223,14 +226,17 @@ const bannerDevice = (() => {
             (!range(settings.treeGreenShade, 0, 100) || settings.treeGreenShade % 5 !== 0)))) ||
         (effect === "gingerbread-icing" && (!range(settings.gingerSpeed, 0, 30) ||
           (checkOption("ginger-cookie-color", settings.gingerCookieColor) && !validColor(settings.gingerCookieColor)))) ||
-        (effect === "north-pole-express" && !range(settings.expressGap, 1, 4)) ||
+        (effect === "north-pole-express" && (!range(settings.expressGap, 1, 4) ||
+          (checkOption("express-couplers", settings.expressCouplers) && typeof settings.expressCouplers !== "boolean"))) ||
         (effect === "marquee" && (
           (checkOption("marquee-rainbow", settings.colorMode) && !["solid", "rainbow"].includes(settings.colorMode)) ||
           (checkOption("marquee-rainbow", settings.colorSpeed) && !range(settings.colorSpeed, 0, 60)) ||
           (checkOption("marquee-turn-pause", settings.turnPauseMs) && !interval(settings.turnPauseMs, 0, 3000)) ||
           (checkOption("marquee-icon-tray", settings.marqueeIcon) &&
             !["none", "heart", "arrow", "snowflake", "star", "tree", "gift", "bell", "ghost", "bat", "pumpkin"].includes(settings.marqueeIcon)) ||
-          (checkOption("marquee-icon-tray", settings.marqueeIconColor) && !validColor(settings.marqueeIconColor)))) ||
+          (checkOption("marquee-icon-tray", settings.marqueeIconColor) && !validColor(settings.marqueeIconColor)) ||
+          (checkOption("marquee-icon-full-color", settings.marqueeIconColorMode) &&
+            !["single", "full"].includes(settings.marqueeIconColorMode)))) ||
         (effect === "gradient" && (typeof settings.pulse !== "boolean" ||
           (checkOption("gradient-color-pulse", settings.pulseMs) && !interval(settings.pulseMs, 500, 10000)) ||
           (checkOption("gradient-breathing", settings.breathMs) && !interval(settings.breathMs, 500, 10000)) ||
@@ -304,9 +310,11 @@ const bannerDevice = (() => {
           !listedEffects.every(name => typeof name === "string" && /^[a-z][a-z0-9-]{0,63}$/.test(name)) || !listedEffects.includes(config?.effect))) ||
         typeof config?.message !== "string" ||
         config.message.length > 64 ||
-        !(features.includes("extended-characters")
-          ? /^[A-Za-z0-9 .,!?*:\-&'\/+#$%()@=_"]*$/
-          : /^[A-Za-z0-9 .,!?*:\-]*$/).test(config.message) ||
+        !(features.includes("inline-marquee-icons")
+          ? /^(?:[A-Za-z0-9 .,!?*:\-&'\/+#$%()@=_"]|~[hafstgbowp])*$/
+          : features.includes("extended-characters")
+            ? /^[A-Za-z0-9 .,!?*:\-&'\/+#$%()@=_"]*$/
+            : /^[A-Za-z0-9 .,!?*:\-]*$/).test(config.message) ||
         typeof config.enabled !== "boolean" || !range(config.brightness, 0, 100) ||
         (config.allCaps !== undefined && typeof config.allCaps !== "boolean") ||
         invalidAppearance(config, features, false, newerEffect)) {
@@ -417,9 +425,11 @@ const bannerDevice = (() => {
     const entry = readLook(look);
     if (state?.features?.includes("look-tools")) {
       entry.favorite = look.favorite === true;
-      const pattern = state.features.includes("extended-characters")
-        ? /^[A-Za-z0-9 .,!?*:\-&'\/+#$%()@=_"]{0,64}$/
-        : /^[A-Za-z0-9 .,!?*:\-]{0,64}$/;
+      const pattern = state.features.includes("inline-marquee-icons")
+        ? /^(?:[A-Za-z0-9 .,!?*:\-&'\/+#$%()@=_"]|~[hafstgbowp]){0,64}$/
+        : state.features.includes("extended-characters")
+          ? /^[A-Za-z0-9 .,!?*:\-&'\/+#$%()@=_"]{0,64}$/
+          : /^[A-Za-z0-9 .,!?*:\-]{0,64}$/;
       if (typeof look.message === "string" && pattern.test(look.message)) entry.message = look.message;
     }
     const config = { ...entry.appearance, message: "", brightness: 0, enabled: true, allCaps: true };
@@ -513,6 +523,8 @@ const bannerDevice = (() => {
       body.delete("marqueeIcon");
       body.delete("marqueeIconColor");
     }
+    if (!features.includes("marquee-icon-full-color")) body.delete("marqueeIconColorMode");
+    if (!features.includes("express-couplers")) body.delete("expressCouplers");
     if (!features.includes("tree-green-shade")) body.delete("treeGreenShade");
     if (!features.includes("ginger-cookie-color")) body.delete("gingerCookieColor");
     if (config.effect === "tree-lights" && !features.includes("tree-speed-100")) {

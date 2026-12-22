@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=b3483c5d993e">
+  <link rel="stylesheet" href="styles.css?v=1e5236e1b401">
   <script defer src="font.js?v=b104076d5176"></script>
-  <script defer src="device.js?v=91fcc3565fe2"></script>
-  <script defer src="editor.js?v=39b474640032"></script>
+  <script defer src="device.js?v=5255ea91db22"></script>
+  <script defer src="editor.js?v=28abb8605e52"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -280,7 +280,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               <label data-season="winter"><input type="radio" name="effect" value="north-pole-express"><span class="effect-card"><span class="effect-sample sample-express" aria-hidden="true">CH<span>OO</span></span><strong>North Pole Express</strong><small>A train of words</small></span></label>
               <label data-season="winter"><input type="radio" name="effect" value="ribbon"><span class="effect-card"><span class="effect-sample sample-ribbon" aria-hidden="true">GI<span>FT</span></span><strong>Ribbon</strong><small>Woven bands</small></span></label>
               <label data-season="halloween"><input type="radio" name="effect" value="pumpkin"><span class="effect-card"><span class="effect-sample sample-pumpkin" aria-hidden="true">BOO</span><strong>Pumpkin</strong><small>Candle flicker</small></span></label>
-              <label data-season="winter"><input type="radio" name="effect" value="holiday-heartbeat"><span class="effect-card"><span class="effect-sample sample-holiday-heartbeat" aria-hidden="true">P<span>U</span>LSE</span><strong>Holiday Heartbeat</strong><small>Double beat</small></span></label>
+              <label data-season="winter" data-retired-effect="holiday-heartbeat" hidden><input type="radio" name="effect" value="holiday-heartbeat"><span class="effect-card"><span class="effect-sample sample-holiday-heartbeat" aria-hidden="true">P<span>U</span>LSE</span><strong>Holiday Heartbeat</strong><small>Double beat</small></span></label>
               <label data-season="winter"><input type="radio" name="effect" value="christmas-parade"><span class="effect-card"><span class="effect-sample sample-christmas-parade" aria-hidden="true">NOEL</span><strong>Christmas Parade</strong><small>Holiday icons</small></span></label>
               <label data-season="halloween"><input type="radio" name="effect" value="toxic-slime"><span class="effect-card"><span class="effect-sample sample-toxic-slime" aria-hidden="true">OOZE</span><strong>Toxic Slime</strong><small>Trailing drips</small></span></label>
               <label data-season="halloween"><input type="radio" name="effect" value="lightning"><span class="effect-card"><span class="effect-sample sample-lightning" aria-hidden="true">ZAP</span><strong>Lightning</strong><small>Storm glow</small></span></label>
@@ -308,8 +308,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <input id="marquee-color-speed" data-setting="colorSpeed" data-zero-label="Still" data-unit=" cycles/min" type="range" min="0" max="60" value="24">
               </div>
               <fieldset id="marquee-icon-tray-field" class="choices marquee-icon-tray-field">
-                <legend>Icon tray</legend>
-                <select id="marquee-icon" data-setting="marqueeIcon" aria-controls="marquee-icon-color-field" hidden>
+                <legend>Insert icon at cursor</legend>
+                <select id="marquee-icon" data-setting="marqueeIcon" hidden>
                   <option value="none" selected>None</option>
                   <option value="heart">Heart</option>
                   <option value="arrow">Arrow</option>
@@ -322,9 +322,16 @@ document.addEventListener("DOMContentLoaded", async () => {
                   <option value="bat">Bat</option>
                   <option value="pumpkin">Pumpkin</option>
                 </select>
-                <div id="marquee-icon-tray" class="marquee-icon-tray" role="group" aria-label="Insert icon beside marquee text"></div>
+                <div id="marquee-icon-tray" class="marquee-icon-tray" role="group" aria-label="Insert icon into marquee message"></div>
+                <button id="marquee-clear-leading" class="ghost marquee-clear-leading" type="button" hidden>Clear leading icon</button>
               </fieldset>
-              <label id="marquee-icon-color-field" class="swatch" hidden>Icon color<input id="marquee-icon-color" data-setting="marqueeIconColor" type="color" value="#ff778f"></label>
+              <div id="marquee-icon-color-mode-field" data-choice-label="Icon color mode">
+                <select id="marquee-icon-color-mode" data-setting="marqueeIconColorMode" aria-controls="marquee-icon-color-field" hidden>
+                  <option value="single" selected>Single color</option>
+                  <option value="full">Full color</option>
+                </select>
+              </div>
+              <label id="marquee-icon-color-field" class="swatch">Icon color<input id="marquee-icon-color" data-setting="marqueeIconColor" type="color" value="#ff778f"></label>
             </div>
 
             <div data-effect-panel="gradient" data-scroll-default="0" hidden>
@@ -886,6 +893,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <input id="express-gap" aria-describedby="express-hint" type="range" min="1" max="4" step="1" value="2" data-setting="expressGap" data-unit=" px">
               </div>
               <label class="toggle">Steam<input id="express-steam" data-setting="expressSteam" type="checkbox"></label>
+              <label id="express-couplers-field" class="toggle">Car connectors<input id="express-couplers" data-setting="expressCouplers" type="checkbox" checked></label>
               <p id="express-hint" class="hint" hidden></p>
             </div>
             <div data-effect-panel="ribbon" data-scroll-default="0" hidden>
