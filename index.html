@@ -6,8 +6,8 @@
   <title>Banner Studio</title>
   <link rel="stylesheet" href="styles.css?v=1e5236e1b401">
   <script defer src="font.js?v=b104076d5176"></script>
-  <script defer src="device.js?v=5255ea91db22"></script>
-  <script defer src="editor.js?v=28abb8605e52"></script>
+  <script defer src="device.js?v=2da482098d93"></script>
+  <script defer src="editor.js?v=cdcd3066151a"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -128,7 +128,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       </div>
       <div class="top-actions">
         <button id="add-banner-open" class="icon-button" type="button" aria-label="Add banner" title="Add banner" aria-haspopup="dialog" aria-controls="settings-dialog" hidden><svg class="icon-glyph" aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg></button>
-        <button id="saved-looks-open" class="icon-button" type="button" aria-label="Saved looks" title="Saved looks" aria-haspopup="dialog" aria-controls="saved-looks-dialog"><svg class="icon-glyph" aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/></svg></button>
+        <button id="saved-looks-open" class="icon-button" type="button" aria-label="Saved presets" title="Saved presets" aria-haspopup="dialog" aria-controls="saved-looks-dialog"><svg class="icon-glyph" aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4z"/><path d="M8 4v5h7V4"/><path d="M8 20v-6h8v6"/></svg></button>
         <button id="settings-button" class="icon-button" type="button" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-controls="settings-dialog"><span aria-hidden="true">⚙</span></button>
       </div>
     </div>
@@ -1072,25 +1072,25 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   <dialog id="saved-looks-dialog" class="settings-dialog" aria-labelledby="saved-looks-title">
     <header class="settings-header">
-      <h2 id="saved-looks-title">Saved looks</h2>
+      <h2 id="saved-looks-title">Saved presets</h2>
       <button id="saved-looks-close" class="ghost" type="button" autofocus>Close</button>
     </header>
     <section class="settings-section saved-looks-body">
       <div class="saved-looks-location">
         <p id="saved-looks-source" class="hint"></p>
-        <button id="saved-looks-location" class="ghost" type="button" aria-describedby="saved-looks-location-hint" hidden>Browser looks</button>
+        <button id="saved-looks-location" class="ghost" type="button" aria-describedby="saved-looks-location-hint" hidden>Device presets</button>
       </div>
       <p id="saved-looks-location-hint" class="hint"></p>
       <p id="saved-looks-status" class="hint" role="status"></p>
       <button type="button" class="ghost" id="saved-looks-undo" hidden>Undo last change</button>
-      <button id="saved-looks-refresh" class="ghost" type="button" hidden>Refresh saved looks</button>
+      <button id="saved-looks-refresh" class="ghost" type="button" hidden>Refresh saved presets</button>
       <p id="newer-looks" hidden>Requires newer app. <a href="https://nsuntch-ui.github.io/banner-studio/open.html" target="_blank" rel="noopener noreferrer" data-latest-app>Open latest app</a> Internet required. Your draft stays in this tab.</p>
       <ol id="saved-looks-list" class="saved-looks-list"></ol>
-      <button id="saved-looks-add" class="ghost" type="button" hidden>Add a look</button>
-      <p id="saved-looks-limit-note" class="hint" hidden>All 10 slots used — manage or delete a look to free one.</p>
+      <button id="saved-looks-add" class="ghost" type="button" hidden>Add a preset</button>
+      <p id="saved-looks-limit-note" class="hint" hidden>All 10 slots used — manage or delete a preset to free one.</p>
       <form id="saved-looks-form" class="saved-looks-form" hidden>
         <p id="saved-looks-form-title"></p>
-        <label id="saved-looks-name-field" class="field" for="saved-looks-name">Look name
+        <label id="saved-looks-name-field" class="field" for="saved-looks-name">Preset name
           <input id="saved-looks-name" type="text" maxlength="32" autocomplete="off" aria-describedby="saved-looks-form-status">
         </label>
         <div id="saved-looks-options" hidden>
@@ -1102,7 +1102,7 @@ document.addEventListener("DOMContentLoaded", async () => {
           </div>
         </div>
         <div class="saved-looks-actions">
-          <button id="saved-looks-confirm" class="ghost" type="submit">Save look</button>
+          <button id="saved-looks-confirm" class="ghost" type="submit">Save preset</button>
           <button id="saved-looks-delete" class="ghost" type="button" hidden>Delete…</button>
           <button id="saved-looks-cancel" class="ghost" type="button">Cancel</button>
         </div>

@@ -407,7 +407,7 @@ const bannerDevice = (() => {
 
   function readLook(look) {
     if (!range(look?.slot, 1, 10) || !range(look.token, 1, 4294967295) || !validLookName(look.name)) {
-      throw new Error("A saved look has an invalid name or slot.");
+      throw new Error("A saved preset has an invalid name or slot.");
     }
     const { effect, motion, settings } = look.appearance ?? {};
     return { slot: look.slot, token: look.token, name: look.name, appearance: { effect, motion, settings } };
@@ -416,7 +416,7 @@ const bannerDevice = (() => {
   function checkBrowserLook(look) {
     const entry = readLook(look);
     if (invalidAppearance(entry.appearance, [], true)) {
-      throw new Error("This saved look uses unsupported appearance settings.");
+      throw new Error("This saved preset uses unsupported appearance settings.");
     }
     return entry;
   }
@@ -445,7 +445,7 @@ const bannerDevice = (() => {
     }, 5000);
     if (!Array.isArray(data?.looks) || data.looks.length > 10 ||
         new Set(data.looks.map(look => look?.slot)).size !== data.looks.length) {
-      throw new Error("The banner returned an invalid list of saved looks.");
+      throw new Error("The banner returned an invalid list of saved presets.");
     }
     const entries = data.looks.map(look => checkLook(look, state));
     if (range(data.undo, 1, 4294967295)) Object.defineProperty(entries, "undo", { value: data.undo });

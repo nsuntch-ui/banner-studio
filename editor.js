@@ -1623,16 +1623,16 @@ function bindSavedLooks() {
   function updateLocationControls(state) {
     if (locationButton) {
       locationButton.hidden = !state.source;
-      locationButton.textContent = state.banner ? "Switch to browser looks" : "Switch to banner looks";
+      locationButton.textContent = state.banner ? "Switch to device presets" : "Switch to banner presets";
     }
     if (locationHint) {
       locationHint.textContent = state.source
         ? (state.banner
-          ? "These looks are available to everyone connected to this banner."
-          : "To copy a look to the banner, apply it here, switch to banner looks, then save it.")
+          ? "These presets are available to everyone connected to this banner."
+          : "To copy a preset to the banner, apply it here, switch to banner presets, then save it.")
         : device
-          ? "Stored in this browser only. Update the banner firmware to save looks on the banner."
-          : "Stored in this browser only. Connect a compatible banner to save looks on the banner.";
+          ? "Stored on this device only. Update the banner firmware to save presets on the banner."
+          : "Stored on this device only. Connect a compatible banner to save presets on the banner.";
     }
   }
 
@@ -1750,11 +1750,11 @@ function bindSavedLooks() {
     if (limitNote) {
       limitNote.hidden = state.looks.length < limit;
       limitNote.textContent = unavailable === limit
-        ? "All 10 slots contain unavailable looks. Their data is preserved."
+        ? "All 10 slots contain unavailable presets. Their data is preserved."
         : defaultLimitNote;
     }
     const countLabel = unavailable > 0 ? `used · ${unavailable} unavailable` : "saved";
-    sourceLabel.textContent = `${state.banner ? "On this banner" : "In this browser"} · ${state.looks.length} of ${limit} ${countLabel}`;
+    sourceLabel.textContent = `${state.banner ? "Banner presets" : "Device presets"} · ${state.looks.length} of ${limit} ${countLabel}`;
     updateLocationControls(state);
   }
 
@@ -1775,10 +1775,10 @@ function bindSavedLooks() {
     formTitle.textContent = look
       ? (!enhanced(view) ? `Replace ${look.name} with the current effect and settings?` : `Manage ${look.name}`)
       : "Save the current effect and settings";
-    nameInput.value = look?.name ?? `Look ${slot}`;
+    nameInput.value = look?.name ?? `Preset ${slot}`;
     nameField.hidden = false;
     erase.hidden = !look;
-    confirm.textContent = look ? (!enhanced(view) ? "Replace look" : "Replace with current effect") : "Save look";
+    confirm.textContent = look ? (!enhanced(view) ? "Replace preset" : "Replace with current effect") : "Save preset";
     dialog.scrollTop = 0;
     clearNameValidity();
     setLookNotice(feedback, "", false);
@@ -1797,11 +1797,11 @@ function bindSavedLooks() {
 
   function ensureSource(state, requireOnline = true) {
     if (state.source !== bannerSource() || state.epoch !== sessionEpoch) {
-      const error = new Error("The connection changed. Close and reopen Saved looks.");
+      const error = new Error("The connection changed. Close and reopen Saved presets.");
       error.connectionChanged = true;
       throw error;
     }
-    if (requireOnline && state.banner && !online) throw new Error("Reconnect to the banner to manage its saved looks.");
+    if (requireOnline && state.banner && !online) throw new Error("Reconnect to the banner to manage its saved presets.");
   }
 
   function applyLook(look) {
@@ -1814,7 +1814,7 @@ function bindSavedLooks() {
     }
     const next = { ...draft, ...look.appearance, message: look.message ?? draft.message };
     if (!supportsDraft(next)) {
-      setLookNotice(status, "This look uses options that require newer banner firmware.", true);
+      setLookNotice(status, "This preset uses options that require newer banner firmware.", true);
       return;
     }
     if (!device && initialPreviewConfig) localDraftEdited = !sameConfig(next, initialPreviewConfig);
@@ -1853,11 +1853,11 @@ function bindSavedLooks() {
     add.hidden = true;
     if (limitNote) limitNote.hidden = true;
     list.replaceChildren();
-    sourceLabel.textContent = state.banner ? "On this banner" : "In this browser";
+    sourceLabel.textContent = state.banner ? "Banner presets" : "Device presets";
     updateLocationControls(state);
     locationButton.disabled = false;
     locationButton.setAttribute("aria-disabled", "true");
-    setLookNotice(status, "Loading looks…", false);
+    setLookNotice(status, "Loading presets…", false);
     try {
       ensureSource(state);
       state.looks = state.banner ? await bannerDevice.lookRequest(state.banner, deviceState) : browserLooks();
@@ -1868,15 +1868,15 @@ function bindSavedLooks() {
       const pendingDraft = invalidDraft || !sameConfig(draft, applied) || applying || waitingForRetry;
       if (state.banner && pendingDraft) {
         setLookNotice(status, invalidDraft
-          ? "Fix unsupported characters in Message before saving a banner look."
-          : "Wait for the current changes to finish reaching the banner before saving a look.", false);
+          ? "Fix unsupported characters in Message before saving a banner preset."
+          : "Wait for the current changes to finish reaching the banner before saving a preset.", false);
       } else {
         setLookNotice(status, "", false);
       }
     } catch (error) {
       if (isCurrent(state)) {
         requireLookRefresh(state, state.banner && online && !error.status
-          ? "Couldn’t load the banner’s looks. Check the connection and refresh."
+          ? "Couldn’t load the banner’s presets. Check the connection and refresh."
           : error.message);
       }
     } finally {
@@ -1898,7 +1898,7 @@ function bindSavedLooks() {
     if (!view || view.busy) return;
     if (view.source !== bannerSource() || view.epoch !== sessionEpoch) {
       refresh.disabled = true;
-      setLookNotice(status, "The connection changed. Close and reopen Saved looks.", true);
+      setLookNotice(status, "The connection changed. Close and reopen Saved presets.", true);
       return;
     }
     close.focus?.({ preventScroll: true });
@@ -1932,7 +1932,7 @@ function bindSavedLooks() {
     formTitle.textContent = `Delete ${view.edit.look.name}?`;
     nameField.hidden = true;
     erase.hidden = true;
-    confirm.textContent = "Delete look";
+    confirm.textContent = "Delete preset";
     clearNameValidity();
     setLookNotice(feedback, "", false);
     confirm.focus();
@@ -1976,10 +1976,10 @@ function bindSavedLooks() {
       rememberUndo(state, params.destination ?? params.slot);
       hideForm();
       renderLooks(state);
-      setLookNotice(status, params.action === "undo" ? "Last change undone." : "Banner looks updated.");
+      setLookNotice(status, params.action === "undo" ? "Last change undone." : "Banner presets updated.");
       (list.querySelector('[data-look-slot="' + (params.destination ?? params.slot) + '"]') ?? close).focus();
     } catch (error) {
-      if (isCurrent(state)) requireLookRefresh(state, error.message + " Refresh saved looks.");
+      if (isCurrent(state)) requireLookRefresh(state, error.message + " Refresh saved presets.");
     } finally {
       state.busy = false;
       if (isCurrent(state)) {
@@ -1997,7 +1997,7 @@ function bindSavedLooks() {
       if (state.banner) return changeSharedLook(state, state.undo);
       const { key, before, after } = state.undo;
       if (localStorage.getItem(key) !== after) {
-        requireLookRefresh(state, "This look changed in another tab. Refresh before continuing.");
+        requireLookRefresh(state, "This preset changed in another tab. Refresh before continuing.");
         return;
       }
       if (before === null) localStorage.removeItem(key);
@@ -2018,13 +2018,13 @@ function bindSavedLooks() {
     try {
       ensureSource(state, false);
       if (!state.banner && browserLook(look.slot)?.token !== look.token) {
-        requireLookRefresh(state, "This look changed in another tab. Refresh before continuing.");
+        requireLookRefresh(state, "This preset changed in another tab. Refresh before continuing.");
         return;
       }
       const record = { ...look, token: tokenExcept(look.token) };
       if (action === "rename") {
         record.name = nameInput.value.trim();
-        if (!bannerDevice.validLookName(record.name)) throw new Error("Enter a short name for this look.");
+        if (!bannerDevice.validLookName(record.name)) throw new Error("Enter a short name for this preset.");
       } else if (action === "duplicate") {
         let slot = 1;
         while (slot <= limit && (state.banner ? state.looks.some(item => item.slot === slot) : browserLook(slot))) slot++;
@@ -2041,7 +2041,7 @@ function bindSavedLooks() {
       storeBrowser(state, record.slot, record);
       hideForm();
       renderLooks(state);
-      setLookNotice(status, action === "duplicate" ? "Copy saved." : "Look updated.");
+      setLookNotice(status, action === "duplicate" ? "Copy saved." : "Preset updated.");
       list.querySelector('[data-look-slot="' + record.slot + '"]')?.focus();
     } catch (error) { setLookNotice(feedback, error.message, true); }
   }
@@ -2075,7 +2075,7 @@ function bindSavedLooks() {
       if (!remove && !bannerDevice.validLookName(name)) {
         nameInput.setAttribute?.("aria-invalid", "true");
         nameInput.setAttribute?.("aria-describedby", "saved-looks-form-status");
-        throw new Error("Enter a short name for this look.");
+        throw new Error("Enter a short name for this preset.");
       }
       if (state.banner) {
         if (!remove && (!sameConfig(draft, applied) || applying || waitingForRetry || !validMessage(draft.message))) {
@@ -2120,11 +2120,11 @@ function bindSavedLooks() {
           setLookNotice(status, error.message, true);
         } else if (error.status === 409) {
           setLookNotice(feedback, error.message, true);
-          requireLookRefresh(state, `${error.message} Refresh saved looks to see the current slots.`);
+          requireLookRefresh(state, `${error.message} Refresh saved presets to see the current slots.`);
         } else if (requestedBannerWrite && (!error.status || error.status >= 500)) {
           const msg = remove ? "Couldn’t confirm the deletion." : "Couldn’t confirm the save.";
           setLookNotice(feedback, msg, true);
-          requireLookRefresh(state, `${msg} Refresh saved looks to see what the banner kept.`);
+          requireLookRefresh(state, `${msg} Refresh saved presets to see what the banner kept.`);
         } else {
           setLookNotice(feedback, error.message, true);
           if (nameInput.getAttribute?.("aria-invalid") === "true") nameInput.focus?.();
