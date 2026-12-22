@@ -1124,6 +1124,21 @@ button.matrix-frame:hover, button.matrix-frame:focus-visible { border-color: var
   letter-spacing: .055em;
   white-space: nowrap;
 }
+.sample-ribbon { color: #ffcf4e; background: #361821; }
+.sample-ribbon span { color: #5df2ae; }
+.sample-pumpkin { color: #ffca1d; background: #372013; }
+.sample-aurora { color: #55ffc5; background: #11293b; }
+.sample-aurora span { color: #cea1ff; }
+.sample-comet { color: #72f8ff; background: #102042; }
+.sample-comet span { color: #b4bcff; }
+.sample-holiday-heartbeat { color: #66f998; background: #0f261f; }
+.sample-holiday-heartbeat span { color: #ff8891; }
+.sample-christmas-parade { color: #61eb91; background: #11231e; }
+.sample-toxic-slime { color: #a7ff4c; background: #163325; }
+.sample-lightning { color: #b3eaff; background: #1f293a; }
+.sample-candy-corn { color: #fff1c4; background: #291a12; }
+.sample-candy-corn span { color: #ff9947; }
+.sample-halloween-parade { color: #ffa75d; background: #29152d; }
 .sample-sine-wave { color: #82dcff; }
 .sample-sine-wave span { display: inline-block; }
 .sample-sine-wave span:nth-child(2) { transform: translateY(-.15em); }
@@ -1438,6 +1453,7 @@ button.matrix-frame:hover, button.matrix-frame:focus-visible { border-color: var
 #saved-looks-options label { display: flex; align-items: center; gap: .55rem; min-height: 44px; }
 #saved-looks-organize { margin-top: .4rem; }
 .saved-looks-list .effect-sample { max-width: 100%; width: fit-content; overflow: hidden; margin-top: .3rem; font-size: .75rem; padding: .2rem .45rem; }
+.look-thumbnail { display: block; margin-top: .35rem; width: min(100%, 14rem); height: auto; border-radius: .2rem; }
 .look-colors { display: flex; gap: .22rem; margin-top: .32rem; }
 .look-colors i { width: 1rem; height: .55rem; border-radius: .2rem; border: 1px solid var(--input-border); }
 .saved-looks-form { display: grid; gap: .65rem; padding-top: .65rem; border-top: 1px solid var(--line); }
@@ -1562,8 +1578,14 @@ button.matrix-frame:hover, button.matrix-frame:focus-visible { border-color: var
   [data-layout="compact"] .workspace { max-width: 48rem; margin-block: 1rem 2.25rem; }
 }
 
+@media (min-width: 1200px) {
+  .effect-page[data-effect-page="Scrolling"] {
+    --effect-column-width: calc((100% - 4 * var(--effect-gap)) / 5);
+  }
+}
+
 @media (min-width: 960px) {
-  .effect-page:is([data-effect-page="Stationary"], [data-effect-page="Seasonal"]) {
+  .effect-page[data-effect-page="Stationary"] {
     --effect-column-width: calc((100% - 2 * var(--effect-gap)) / 3);
   }
   .top-inner { width: min(100% - 3rem, 72rem); }

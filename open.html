@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=d536ba3a96b4">
+  <link rel="stylesheet" href="styles.css?v=4f38dd11d841">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=98f7c6f3bd12"></script>
-  <script defer src="editor.js?v=b9c7f1041a1b"></script>
+  <script defer src="device.js?v=cb6da903eff1"></script>
+  <script defer src="editor.js?v=46aed202805d"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -261,6 +261,8 @@ document.addEventListener("DOMContentLoaded", async () => {
               <label><input type="radio" name="effect" value="cipher"><span class="effect-card"><span class="effect-sample sample-cipher" aria-hidden="true">HE<span>*?0</span></span><strong>Cipher</strong><small>Decode text</small></span></label>
               <label><input type="radio" name="effect" value="liquid-fill"><span class="effect-card"><span class="effect-sample sample-liquid-fill" aria-hidden="true"><span>FILL</span></span><strong>Liquid Fill</strong><small>Rising color</small></span></label>
               <label><input type="radio" name="effect" value="icon-parade"><span class="effect-card"><span class="effect-sample sample-icon-parade" aria-hidden="true"><span>♥</span> HI</span><strong>Icon Parade</strong><small>Pixel art with text</small></span></label>
+              <label><input type="radio" name="effect" value="aurora"><span class="effect-card"><span class="effect-sample sample-aurora" aria-hidden="true">S<span>K</span>Y</span><strong>Aurora</strong><small>Northern lights</small></span></label>
+              <label><input type="radio" name="effect" value="comet"><span class="effect-card"><span class="effect-sample sample-comet" aria-hidden="true"><span>··</span>TAIL</span><strong>Comet</strong><small>Sweeping glow</small></span></label>
             </div>
             <div class="effect-page" data-effect-page="Stationary" hidden>
               <label><input type="radio" name="effect" value="typewriter"><span class="effect-card"><span class="effect-sample sample-typewriter" aria-hidden="true">HI<span> ▮</span></span><strong>Typewriter</strong><small>Letter by letter</small></span></label>
@@ -276,6 +278,14 @@ document.addEventListener("DOMContentLoaded", async () => {
               <label><input type="radio" name="effect" value="tree-lights"><span class="effect-card"><span class="effect-sample sample-tree-lights" aria-hidden="true">TR<span>E</span><span>E</span><span>S</span></span><strong>Tree Lights</strong><small>Twinkling bulbs</small></span></label>
               <label><input type="radio" name="effect" value="gingerbread-icing"><span class="effect-card"><span class="effect-sample sample-gingerbread-icing" aria-hidden="true"><span>IC</span>ING</span><strong>Gingerbread Icing</strong><small>Frosted lettering</small></span></label>
               <label><input type="radio" name="effect" value="north-pole-express"><span class="effect-card"><span class="effect-sample sample-express" aria-hidden="true">CH<span>OO</span></span><strong>North Pole Express</strong><small>A train of words</small></span></label>
+              <label><input type="radio" name="effect" value="ribbon"><span class="effect-card"><span class="effect-sample sample-ribbon" aria-hidden="true">GI<span>FT</span></span><strong>Ribbon</strong><small>Woven bands</small></span></label>
+              <label><input type="radio" name="effect" value="pumpkin"><span class="effect-card"><span class="effect-sample sample-pumpkin" aria-hidden="true">BOO</span><strong>Pumpkin</strong><small>Candle flicker</small></span></label>
+              <label><input type="radio" name="effect" value="holiday-heartbeat"><span class="effect-card"><span class="effect-sample sample-holiday-heartbeat" aria-hidden="true">P<span>U</span>LSE</span><strong>Holiday Heartbeat</strong><small>Double beat</small></span></label>
+              <label><input type="radio" name="effect" value="christmas-parade"><span class="effect-card"><span class="effect-sample sample-christmas-parade" aria-hidden="true">NOEL</span><strong>Christmas Parade</strong><small>Holiday icons</small></span></label>
+              <label><input type="radio" name="effect" value="toxic-slime"><span class="effect-card"><span class="effect-sample sample-toxic-slime" aria-hidden="true">OOZE</span><strong>Toxic Slime</strong><small>Trailing drips</small></span></label>
+              <label><input type="radio" name="effect" value="lightning"><span class="effect-card"><span class="effect-sample sample-lightning" aria-hidden="true">ZAP</span><strong>Lightning</strong><small>Storm glow</small></span></label>
+              <label><input type="radio" name="effect" value="candy-corn"><span class="effect-card"><span class="effect-sample sample-candy-corn" aria-hidden="true">CO<span>RN</span></span><strong>Candy Corn</strong><small>Sweet stripes</small></span></label>
+              <label><input type="radio" name="effect" value="halloween-parade"><span class="effect-card"><span class="effect-sample sample-halloween-parade" aria-hidden="true">SPOOK</span><strong>Halloween Parade</strong><small>Holiday icons</small></span></label>
             </div>
           </fieldset>
           <p id="effect-capability-note" class="hint capability-note" hidden></p>
@@ -853,6 +863,160 @@ document.addEventListener("DOMContentLoaded", async () => {
               </div>
               <label class="toggle">Steam<input id="express-steam" data-setting="expressSteam" type="checkbox"></label>
               <p id="express-hint" class="hint" hidden></p>
+            </div>
+            <div data-effect-panel="ribbon" data-scroll-default="0" hidden>
+              <div data-choice-label="Ribbon palette">
+                <select id="ribbon-palette" data-setting="artPalette" hidden>
+                  <option value="festive" data-swatch="#f02030,#ffc319,#05c252">Festive</option>
+                  <option value="frost" data-swatch="#2470ff,#d7f6ff,#1bd2ba">Frost</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="ribbon-bandWidth">Band width</label><output for="ribbon-bandWidth">11 px</output></div>
+                <input id="ribbon-bandWidth" data-setting="bandWidth" data-unit=" px" type="range" min="4" max="24" value="11">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="ribbon-glint">Shimmer</label><output for="ribbon-glint">12%</output></div>
+                <input id="ribbon-glint" data-setting="glint" data-unit="%" type="range" min="0" max="30" value="12">
+              </div>
+            </div>
+            <div data-effect-panel="pumpkin" data-scroll-default="0" hidden>
+              <div data-choice-label="Pumpkin palette">
+                <select id="pumpkin-palette" data-setting="artPalette" hidden>
+                  <option value="candle" data-swatch="#e62a00,#ffca1d">Candle</option>
+                  <option value="ember" data-swatch="#b40c20,#ff741e">Ember</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="pumpkin-flicker">Flicker</label><output for="pumpkin-flicker">65%</output></div>
+                <input id="pumpkin-flicker" data-setting="flicker" data-unit="%" type="range" min="0" max="100" value="65">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="pumpkin-contrast">Contrast</label><output for="pumpkin-contrast">60%</output></div>
+                <input id="pumpkin-contrast" data-setting="contrast" data-unit="%" type="range" min="0" max="100" value="60">
+              </div>
+            </div>
+            <div data-effect-panel="aurora" data-scroll-default="0" hidden>
+              <div data-choice-label="Aurora palette">
+                <select id="aurora-palette" data-setting="artPalette" hidden>
+                  <option value="arctic" data-swatch="#288ce7,#1cff9b,#c361ff">Arctic</option>
+                  <option value="dusk" data-swatch="#6e62f8,#fb4a99,#ffbc53">Dusk</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="aurora-drift">Drift</label><output for="aurora-drift">8 px/s</output></div>
+                <input id="aurora-drift" data-setting="drift" data-unit=" px/s" type="range" min="1" max="20" value="8">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="aurora-curtainHeight">Curtain height</label><output for="aurora-curtainHeight">4 px</output></div>
+                <input id="aurora-curtainHeight" data-setting="curtainHeight" data-unit=" px" type="range" min="1" max="7" value="4">
+              </div>
+            </div>
+            <div data-effect-panel="comet" data-scroll-default="0" hidden>
+              <div data-choice-label="Comet palette">
+                <select id="comet-palette" data-setting="artPalette" hidden>
+                  <option value="ion" data-swatch="#4f7af7,#24f1ff,#e9ffff">Ion</option>
+                  <option value="solar" data-swatch="#e1350e,#ff9b18,#fff9b9">Solar</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="comet-travelSpeed">Travel speed</label><output for="comet-travelSpeed">18 px/s</output></div>
+                <input id="comet-travelSpeed" data-setting="travelSpeed" data-unit=" px/s" type="range" min="4" max="40" value="18">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="comet-tailLength">Tail length</label><output for="comet-tailLength">20 px</output></div>
+                <input id="comet-tailLength" data-setting="tailLength" data-unit=" px" type="range" min="4" max="36" value="20">
+              </div>
+            </div>
+            <div data-effect-panel="holiday-heartbeat" data-scroll-default="0" hidden>
+              <div data-choice-label="Holiday Heartbeat palette">
+                <select id="holiday-heartbeat-palette" data-setting="artPalette" hidden>
+                  <option value="ruby" data-swatch="#00ef4a,#ff1519">Ruby</option>
+                  <option value="gold" data-swatch="#00ef4a,#ffc300">Gold</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="holiday-heartbeat-pulseRate">Pulse rate</label><output for="holiday-heartbeat-pulseRate">54 bpm</output></div>
+                <input id="holiday-heartbeat-pulseRate" data-setting="pulseRate" data-unit=" bpm" type="range" min="30" max="90" value="54">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="holiday-heartbeat-borderSpeed">Border speed</label><output for="holiday-heartbeat-borderSpeed">12 px/s</output></div>
+                <input id="holiday-heartbeat-borderSpeed" data-setting="borderSpeed" data-unit=" px/s" type="range" min="0" max="30" value="12">
+              </div>
+            </div>
+            <div data-effect-panel="christmas-parade" data-scroll-default="12" hidden>
+              <div class="pair">
+                <label class="swatch">Text color<input type="color" data-setting="color" value="#fff1ca"></label>
+                <label class="swatch">Icon color<input type="color" data-setting="iconColor" value="#36e977"></label>
+              </div>
+              <div data-choice-label="Icon">
+                <select id="christmas-parade-icon" data-setting="paradeIcon" hidden><option value="rotate">Rotate</option><option value="tree">Tree</option><option value="gift">Gift</option><option value="bell">Bell</option></select>
+              </div>
+              <div class="range-control" data-rotation>
+                <div class="control-label"><label for="christmas-parade-interval">Time per icon</label><output for="christmas-parade-interval">3 s</output></div>
+                <input id="christmas-parade-interval" data-setting="rotationSeconds" data-unit=" s" type="range" min="1" max="10" value="3">
+              </div>
+            </div>
+            <div data-effect-panel="toxic-slime" data-scroll-default="0" hidden>
+              <div data-choice-label="Toxic Slime palette">
+                <select id="toxic-slime-palette" data-setting="artPalette" hidden>
+                  <option value="lime" data-swatch="#22890f,#8bff12">Lime</option>
+                  <option value="purple" data-swatch="#6429ae,#ff70fc">Purple</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="toxic-slime-dripSpeed">Drip speed</label><output for="toxic-slime-dripSpeed">3 px/s</output></div>
+                <input id="toxic-slime-dripSpeed" data-setting="dripSpeed" data-unit=" px/s" type="range" min="1" max="8" value="3">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="toxic-slime-dripSize">Drip size</label><output for="toxic-slime-dripSize">2 px</output></div>
+                <input id="toxic-slime-dripSize" data-setting="dripSize" data-unit=" px" type="range" min="1" max="4" value="2">
+              </div>
+            </div>
+            <div data-effect-panel="lightning" data-scroll-default="0" hidden>
+              <div data-choice-label="Lightning palette">
+                <select id="lightning-palette" data-setting="artPalette" hidden>
+                  <option value="storm" data-swatch="#466d99,#b3eaff">Storm</option>
+                  <option value="violet" data-swatch="#7352a0,#f9dfff">Violet</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="lightning-strikeRate">Strike frequency</label><output for="lightning-strikeRate">8 per min</output></div>
+                <input id="lightning-strikeRate" data-setting="strikeRate" data-unit=" per min" type="range" min="4" max="12" value="8">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="lightning-intensity">Strike intensity</label><output for="lightning-intensity">60%</output></div>
+                <input id="lightning-intensity" data-setting="intensity" data-unit="%" type="range" min="0" max="80" value="60">
+              </div>
+            </div>
+            <div data-effect-panel="candy-corn" data-scroll-default="0" hidden>
+              <div data-choice-label="Candy Corn palette">
+                <select id="candy-corn-palette" data-setting="artPalette" hidden>
+                  <option value="classic" data-swatch="#fff8e2,#ff6200,#ffd819">Classic</option>
+                  <option value="sunset" data-swatch="#ffd987,#e73b19,#ff8b13">Sunset</option>
+                </select>
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="candy-corn-stripeWidth">Band width</label><output for="candy-corn-stripeWidth">3 px</output></div>
+                <input id="candy-corn-stripeWidth" data-setting="stripeWidth" data-unit=" px" type="range" min="1" max="6" value="3">
+              </div>
+              <div class="range-control">
+                <div class="control-label"><label for="candy-corn-flowSpeed">Band speed</label><output for="candy-corn-flowSpeed">1 px/s</output></div>
+                <input id="candy-corn-flowSpeed" data-setting="flowSpeed" data-unit=" px/s" type="range" min="0" max="8" value="1">
+              </div>
+            </div>
+            <div data-effect-panel="halloween-parade" data-scroll-default="12" hidden>
+              <div class="pair">
+                <label class="swatch">Text color<input type="color" data-setting="color" value="#fff1ca"></label>
+                <label class="swatch">Icon color<input type="color" data-setting="iconColor" value="#ff8729"></label>
+              </div>
+              <div data-choice-label="Icon">
+                <select id="halloween-parade-icon" data-setting="paradeIcon" hidden><option value="rotate">Rotate</option><option value="ghost">Ghost</option><option value="bat">Bat</option><option value="pumpkin">Pumpkin</option></select>
+              </div>
+              <div class="range-control" data-rotation>
+                <div class="control-label"><label for="halloween-parade-interval">Time per icon</label><output for="halloween-parade-interval">3 s</output></div>
+                <input id="halloween-parade-interval" data-setting="rotationSeconds" data-unit=" s" type="range" min="1" max="10" value="3">
+              </div>
             </div>
             <p id="effect-tip" class="hint" hidden></p>
           </div>

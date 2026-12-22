@@ -465,6 +465,8 @@ function readEditor() {
   motionByEffect.set(effect, motion);
   scrollOptions.hidden = !scrollable;
   const settings = {};
+  const interval = panel.querySelector?.("[data-rotation]");
+  if (interval) interval.hidden = panel.querySelector('[data-setting="paradeIcon"]').value !== "rotate";
   for (const input of panel.querySelectorAll("[data-setting]")) {
     let value = input.value;
     if (input.type === "checkbox") value = input.checked;
@@ -1172,7 +1174,13 @@ function createEffectLibrary(editor, previewEl) {
     const left = viewport.left + parseFloat(style.scrollPaddingLeft);
     const right = viewport.left + page.clientWidth - parseFloat(style.scrollPaddingRight);
     if (card.left < left) page.scrollLeft -= left - card.left;
-    else if (card.right > right) page.scrollLeft += card.right - right;
+    else if (card.right > right) {
+      // Chromium can round the programmatic end one pixel past the touch
+      // scroll limit. The next vertical swipe then only corrects that pixel.
+      // Keep one pixel of trailing padding, within the fade tolerance above.
+      const end = Math.max(0, page.scrollWidth - page.clientWidth - 1);
+      page.scrollLeft = Math.min(end, page.scrollLeft + card.right - right);
+    }
     updateEffectLibraryOverflow();
   }
 
@@ -1408,6 +1416,7 @@ function bindSavedLooks() {
   let view = null;
 
   const bannerSource = () => deviceState?.features?.includes("saved-looks") ? device : null;
+  const enhanced = state => !state.banner || deviceState?.features?.includes("look-tools");
   const isCurrent = state => view === state && dialog.open;
   const storageKey = slot => `banner-studio.look.v1.${slot}`;
 
@@ -1506,6 +1515,9 @@ function bindSavedLooks() {
       if (look?.message !== undefined) detail.textContent += " · Includes message";
       summary.append(label, detail);
       if (look && !look.unavailable) {
+        let preview;
+        try { preview = lookThumbnail(look); } catch { /* Keep a legacy look usable. */ }
+        if (preview) summary.append(preview);
         const colors = [...new Set(Object.values(look.appearance.settings)
           .filter(value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)))];
         if (colors.length) {
@@ -1518,7 +1530,7 @@ function bindSavedLooks() {
             swatches.append(chip);
           }
           summary.append(swatches);
-        } else {
+        } else if (!preview) {
           const sample = editor.querySelector(`input[name=effect][value="${look.appearance.effect}"]`)
             ?.parentElement?.querySelector?.(".effect-sample");
           if (sample) summary.append(sample.cloneNode(true));
@@ -1564,19 +1576,19 @@ function bindSavedLooks() {
     if (!view.banner) setLookNotice(status, "", false);
     form.hidden = false;
     if (options) {
-      options.hidden = Boolean(view.banner);
+      options.hidden = !enhanced(view);
       includeMessage.checked = look?.message !== undefined;
       organize.hidden = !look;
       duplicate.disabled = view.looks.length >= limit;
       favorite.textContent = look?.favorite ? "Unfavorite" : "Favorite";
     }
     formTitle.textContent = look
-      ? (view.banner ? `Replace ${look.name} with the current effect and settings?` : `Manage ${look.name}`)
+      ? (!enhanced(view) ? `Replace ${look.name} with the current effect and settings?` : `Manage ${look.name}`)
       : "Save the current effect and settings";
     nameInput.value = look?.name ?? `Look ${slot}`;
     nameField.hidden = false;
     erase.hidden = !look;
-    confirm.textContent = look ? (view.banner ? "Replace look" : "Replace with current effect") : "Save look";
+    confirm.textContent = look ? (!enhanced(view) ? "Replace look" : "Replace with current effect") : "Save look";
     dialog.scrollTop = 0;
     clearNameValidity();
     setLookNotice(feedback, "", false);
@@ -1711,7 +1723,7 @@ function bindSavedLooks() {
   });
   cancel.addEventListener("click", hideForm);
   nameInput.addEventListener("keydown", event => {
-    if (event.key !== "Enter" || event.isComposing || !view?.edit?.look || view.banner) return;
+    if (event.key !== "Enter" || event.isComposing || !view?.edit?.look || !enhanced(view)) return;
     event.preventDefault();
     organizeLook("rename");
   });
@@ -1754,11 +1766,45 @@ function bindSavedLooks() {
     return value;
   }
 
+  function rememberUndo(state, slot) {
+    state.undo = state.looks.undo ? {
+      action: "undo", undo: state.looks.undo, slot,
+      token: state.looks.find(item => item.slot === slot)?.token ?? 0
+    } : null;
+  }
+
+  async function changeSharedLook(state, params) {
+    try {
+      ensureSource(state);
+      state.busy = true;
+      close.disabled = cancel.disabled = locationButton.disabled = true;
+      for (const control of form.querySelectorAll("button,input")) control.disabled = true;
+      const result = await bannerDevice.lookRequest(state.banner, deviceState, "PUT", params);
+      if (!isCurrent(state)) return;
+      ensureSource(state);
+      state.looks = result;
+      rememberUndo(state, params.destination ?? params.slot);
+      hideForm();
+      renderLooks(state);
+      setLookNotice(status, params.action === "undo" ? "Last change undone." : "Banner looks updated.");
+      (list.querySelector('[data-look-slot="' + (params.destination ?? params.slot) + '"]') ?? close).focus();
+    } catch (error) {
+      if (isCurrent(state)) requireLookRefresh(state, error.message + " Refresh saved looks.");
+    } finally {
+      state.busy = false;
+      if (isCurrent(state)) {
+        close.disabled = cancel.disabled = locationButton.disabled = false;
+        for (const control of form.querySelectorAll("button,input")) control.disabled = false;
+      }
+    }
+  }
+
   undo?.addEventListener("click", () => {
     const state = view;
-    if (!state?.undo || state.busy || state.banner || state.needsRefresh || newerEffectActive()) return;
+    if (!state?.undo || state.busy || !enhanced(state) || state.needsRefresh || newerEffectActive()) return;
     try {
       ensureSource(state, false);
+      if (state.banner) return changeSharedLook(state, state.undo);
       const { key, before, after } = state.undo;
       if (localStorage.getItem(key) !== after) {
         requireLookRefresh(state, "This look changed in another tab. Refresh before continuing.");
@@ -1778,10 +1824,10 @@ function bindSavedLooks() {
   function organizeLook(action) {
     const state = view;
     const look = state?.edit?.look;
-    if (!look || state.banner || state.busy || state.needsRefresh || state.edit.remove || newerEffectActive()) return;
+    if (!look || !enhanced(state) || state.busy || state.needsRefresh || state.edit.remove || newerEffectActive()) return;
     try {
       ensureSource(state, false);
-      if (browserLook(look.slot)?.token !== look.token) {
+      if (!state.banner && browserLook(look.slot)?.token !== look.token) {
         requireLookRefresh(state, "This look changed in another tab. Refresh before continuing.");
         return;
       }
@@ -1791,12 +1837,16 @@ function bindSavedLooks() {
         if (!bannerDevice.validLookName(record.name)) throw new Error("Enter a short name for this look.");
       } else if (action === "duplicate") {
         let slot = 1;
-        while (slot <= limit && browserLook(slot)) slot++;
+        while (slot <= limit && (state.banner ? state.looks.some(item => item.slot === slot) : browserLook(slot))) slot++;
         if (slot > limit) throw new Error("All 10 slots are in use.");
         record.slot = slot;
         record.favorite = false;
         record.name = bannerDevice.validLookName(look.name + " copy") ? look.name + " copy" : "Copy " + slot;
       } else record.favorite = !look.favorite;
+      if (state.banner) return changeSharedLook(state, {
+        slot: look.slot, token: look.token, destination: record.slot, name: record.name,
+        action: action === "star" ? "favorite" : action
+      });
       bannerDevice.checkBrowserLook(record);
       storeBrowser(state, record.slot, record);
       hideForm();
@@ -1842,8 +1892,10 @@ function bindSavedLooks() {
           throw new Error("Wait for the current effect to reach the banner, then try again.");
         }
         const params = remove ? { slot, token } : { slot, token, name, instance, revision };
+        if (!remove && enhanced(state) && includeMessage?.checked) params.includeMessage = "1";
         requestedBannerWrite = true;
         state.looks = await bannerDevice.lookRequest(state.banner, deviceState, remove ? "POST" : "PUT", params);
+        rememberUndo(state, slot);
       } else {
         const current = browserLook(slot);
         if (current?.unavailable || (current?.token ?? 0) !== token) {
@@ -3225,9 +3277,9 @@ function expressLayout(state, text = state.message) {
 
 function displayTextWidth(state, text = state.message) {
   if (state.effect === "north-pole-express") return expressLayout(state, text).width;
-  if (state.effect === "icon-parade" && !text.trim()) return paradeWidth;
+  if (bannerEffects.isParade(state.effect) && !text.trim()) return paradeWidth;
   const length = textWidth(text);
-  if (state.effect === "icon-parade") return length ? paradeTextOffset + length : paradeWidth;
+  if (bannerEffects.isParade(state.effect)) return length ? paradeTextOffset + length : paradeWidth;
   return length;
 }
 
@@ -3273,6 +3325,8 @@ function alignedTextX(state, text = state.message) {
 function startAnimation(state) {
   return {
     time: 0,
+    artTime: 0,
+    artTravel: 0,
     textX: initialTextX(state),
     pages: [],
     pageIndex: 0,
@@ -3495,6 +3549,15 @@ function advanceRepeatedScroll(state, elapsed) {
 
 function advanceAnimation(state, elapsed) {
   animation.time += elapsed;
+  if (state.effect === "holiday-heartbeat") {
+    animation.artTime = (animation.artTime + elapsed * state.settings.pulseRate / 60) % 1;
+    animation.artTravel = (animation.artTravel + elapsed * state.settings.borderSpeed) % 22;
+  } else animation.artTime = (animation.artTime + elapsed) % 3600;
+  if (state.effect === "toxic-slime") animation.artTravel = (animation.artTravel + elapsed * state.settings.dripSpeed) % 12;
+  if (state.effect === "lightning") animation.artTravel = (animation.artTravel + elapsed * state.settings.strikeRate / 60) % 64;
+  if (state.effect === "candy-corn") animation.artTravel = (animation.artTravel + elapsed * state.settings.flowSpeed) % (3 * state.settings.stripeWidth);
+  if (state.effect === "aurora") animation.artTravel = (animation.artTravel + elapsed * state.settings.drift) % (1600 * Math.PI);
+  if (state.effect === "comet") animation.artTravel = (animation.artTravel + elapsed * state.settings.travelSpeed) % (68 + state.settings.tailLength);
   if (animation.pages.length > 1 && !usesRevealStages(state.effect)) {
     animation.pagePhase += elapsed * 1000 / state.motion.pageMs;
     if (animation.pagePhase >= 1) {
@@ -3547,8 +3610,8 @@ function advanceAnimation(state, elapsed) {
     advanceLiquidFill(state.settings, elapsed);
   } else if (state.effect === "snowfall") {
     animation.snowPhase = (animation.snowPhase + elapsed * state.settings.snowSpeed) % 10;
-  } else if (state.effect === "icon-parade" && state.settings.paradeIcon === "rotate") {
-    animation.paradePhase = (animation.paradePhase + elapsed / 3) % paradeIcons.length;
+  } else if (bannerEffects.isParade(state.effect) && state.settings.paradeIcon === "rotate") {
+    animation.paradePhase = (animation.paradePhase + elapsed / (state.settings.rotationSeconds ?? 3)) % paradeIcons.length;
   } else if (state.effect === "candy-cane") {
     animation.canePhase = (animation.canePhase + elapsed * state.settings.caneSpeed) % 240;
   } else if (state.effect === "tree-lights") {
@@ -4370,10 +4433,13 @@ function drawSnowfall(state, light) {
 
 function drawParadeIcon(left, state, light) {
   const { paradeIcon, iconColor } = state.settings;
+  const pack = bannerEffects.packFor(state.effect);
+  const names = pack ? Object.keys(pack.icons) : ["heart", "arrow", "snowflake"];
   const index = paradeIcon === "rotate" ? Math.floor(animation.paradePhase)
-    : ["heart", "arrow", "snowflake"].indexOf(paradeIcon);
+    : names.indexOf(paradeIcon);
   const color = rgb(iconColor);
-  paradeIcons[index].forEach((row, y) => {
+  const rows = pack ? pack.icons[names[index]] : paradeIcons[index];
+  rows.forEach((row, y) => {
     for (let x = 0; x < paradeWidth; x++) {
       if (row & (1 << (paradeWidth - 1 - x))) pixel(left + x, y, color, light);
     }
@@ -4382,6 +4448,76 @@ function drawParadeIcon(left, state, light) {
 
 ;
 "use strict";
+
+function artColor(effect, x, y, t, colors, a, b) {
+  const mix = (first, second, ratio) => first.map((value, i) => value + (second[i] - value) * ratio);
+  const wave = phase => 0.5 + 0.5 * Math.sin(phase);
+  const wrap = (value, period) => value - period * Math.floor(value / period);
+  if (effect === "ribbon") {
+    const u = wrap((x + 2 * Math.sin(y * .55 + t) - 6 * t) / a, 3);
+    const index = Math.floor(u);
+    const edge = Math.max(0, (u - index - .6) / .4);
+    const base = mix(colors[index], colors[(index + 1) % 3], edge * edge * (3 - 2 * edge));
+    const vivid = base.map(value => value / Math.max(...base) * 245);
+    return mix(vivid, [255, 250, 225], b / 100 * wave(x * .4 + y * .8 - t * 3) ** 6);
+  }
+  if (effect === "pumpkin") {
+    const flame = .62 * wave(t * 4.3 + x * .34) + .38 * wave(t * 7.1 - x * .19 + y * .5);
+    const warmth = .48 + (y - 3) * b / 1000 + (flame - .5) * a / 125;
+    return mix(colors[0], colors[1], Math.min(1, Math.max(0, warmth)));
+  }
+  if (effect === "aurora") {
+    const u = (x + animation.artTravel) / 8;
+    const ridge = 3.5 + b * (.31 * Math.sin(u) + .19 * Math.sin(u * 1.6 - .7 * t));
+    const sky = mix(colors[0], colors[2], wave(u * .63 - .44 * t + y * .52));
+    const glow = Math.exp(-((y - ridge) ** 2) * .48);
+    return mix(sky, colors[1], glow).map(value => value * (.62 + .38 * glow));
+  }
+  if (effect === "comet") {
+    const behind = wrap(animation.artTravel + 22, 68 + b) - x - (y - 3) * .6;
+    const tail = Math.max(0, 1 - Math.abs(behind) / (behind < 0 ? 2 : b));
+    return mix(mix(colors[0], colors[1], tail * tail), colors[2], Math.max(0, 1 - Math.abs(behind) / 2));
+  }
+  if (effect === "holiday-heartbeat") {
+    const beat = Math.max(0, 1 - Math.abs(t - .15) * 8, .65 - Math.abs(t - .39) * 7);
+    const edge = Math.max(0, 1 - Math.abs(wrap(x + y * .6 - animation.artTravel + 11, 22) - 11) / 2.5);
+    return mix(colors[0].map(channel => channel * (.52 + .48 * beat)), colors[1], edge);
+  }
+  if (effect === "toxic-slime") {
+    const gap = Math.abs(wrap(y - animation.artTravel + (x * 7 % 12) + 6, 12) - 6);
+    return mix(colors[0], colors[1], .24 + .76 * Math.max(0, 1 - gap / (b + 1)));
+  }
+  if (effect === "lightning") {
+    const strike = Math.floor(animation.artTravel);
+    const phase = (animation.artTravel - strike) * 60 / a;
+    const column = (30 + strike * 23) % 64 + (y * 3 % 5 - 2) * .6;
+    const envelope = Math.max(0, 1 - Math.abs(phase - .32) / .32);
+    const bolt = Math.max(0, 1 - Math.abs(x - column) / 4);
+    return mix(colors[0], colors[1], bolt * envelope * b / 100);
+  }
+  if (effect === "candy-corn") {
+    const stripe = wrap((y - animation.artTravel) / a, 3);
+    const band = Math.floor(stripe);
+    return mix(colors[band], colors[(band + 1) % 3], Math.max(0, (stripe - band - .75) * 4));
+  }
+  return colors[0];
+}
+
+// Extend only the bottom of each glyph column so the drips preserve counters.
+function drawDrips(text, left, colors, size, light) {
+  for (let index = 0; index < text.length; index++) {
+    const columns = bannerFont[text[index]] ?? bannerFont["?"];
+    for (let i = 0; i < 5; i++) {
+      const x = left + index * 6 + i;
+      if (!columns[i] || x < 0 || x >= width) continue;
+      const bottom = 31 - Math.clz32(columns[i]);
+      const length = Math.floor((animation.artTravel + x * 5) % 12);
+      if (length > size) continue;
+      for (let j = 1; j <= length && bottom + j < height; j++)
+        pixel(x, bottom + j, colors[Number(j === length)], light);
+    }
+  }
+}
 
 function supportsSeasonalPrimaries(effect) {
   return !device || !deviceState?.effects?.includes(effect) ||
@@ -4659,6 +4795,14 @@ function drawEffect(text, state, light) {
   const { settings, effect } = state;
   const left = Math.floor(animation.textX);
 
+  const style = bannerEffects.styleFor(effect);
+  if (style) {
+    const colors = style.colors[style.palettes.indexOf(settings.artPalette)].map(rgb);
+    const [a, b] = style.controls.map(([key]) => settings[key]);
+    if (effect === "toxic-slime") drawDrips(text, left, colors, b, light);
+    drawText(text, left, (x, y) => artColor(effect, x, y, animation.artTime, colors, a, b), light);
+    return;
+  }
   if (effect === "marquee") {
     if (settings.colorMode === "rainbow") {
       const colors = Array.from(text, (_, index) => rainbowColor(animation.rainbowPhase + index / 12));
@@ -4739,11 +4883,11 @@ function drawEffect(text, state, light) {
     drawLiquidFill(text, left, light, settings);
     return;
   }
-  if (effect === "snowfall" || effect === "icon-parade") {
-    if (effect === "icon-parade") drawParadeIcon(left, state, light);
-    if (effect !== "icon-parade" || text.trim()) {
+  if (effect === "snowfall" || bannerEffects.isParade(effect)) {
+    if (bannerEffects.isParade(effect)) drawParadeIcon(left, state, light);
+    if (!bannerEffects.isParade(effect) || text.trim()) {
       const color = rgb(settings.color);
-      drawText(text, effect === "icon-parade" ? left + paradeTextOffset : left, () => color, light);
+      drawText(text, bannerEffects.isParade(effect) ? left + paradeTextOffset : left, () => color, light);
     }
     return;
   }
@@ -4767,7 +4911,34 @@ function drawEffect(text, state, light) {
   drawTypewriter(text, left, light, settings);
 }
 
-function paint() {
+// A synchronous snapshot uses the same drawing code, with its own clock and surface.
+function lookThumbnail(look) {
+  const sample = document.createElement("canvas");
+  sample.width = canvas.width;
+  sample.height = canvas.height;
+  sample.className = "look-thumbnail";
+  sample.setAttribute("aria-hidden", "true");
+  const surface = sample.getContext?.("2d");
+  if (!surface) return null;
+  const live = { context, animation };
+  try {
+    const state = { ...look.appearance, enabled: true, brightness: 100, allCaps: false,
+      message: look.message?.trim() ? look.message : "Banner" };
+    context = surface;
+    animation = startAnimation(state);
+    for (let i = 0; i < 18; i++) advanceAnimation(state, 0.05);
+    if (state.motion?.speed > 0) {
+      animation.textX = Math.max(0, Math.floor((width - textWidth(state.message)) / 2));
+      animation.passWait = null;
+    }
+    paint(state);
+    return sample;
+  } finally {
+    ({ context, animation } = live);
+  }
+}
+
+function paint(display = previewState()) {
   if (!context) return;
   context.fillStyle = "#080c09";
   context.fillRect(0, 0, canvas.width, canvas.height);
@@ -4778,7 +4949,6 @@ function paint() {
     }
   }
 
-  const display = previewState();
   if (display.effect === "cipher" && usesCipherGate(display) && display.enabled && display.brightness > 0) {
     context.fillStyle = "#667486";
     context.fillRect((display.settings.cipherGate ?? 32) * cell + cell / 2, 0, 1, canvas.height);
@@ -4789,7 +4959,7 @@ function paint() {
   // Give dim pixels contrast on screen before applying fades and relative effect brightness.
   const light = Math.sqrt(display.brightness / 100);
   if (display.effect === "snowfall") drawSnowfall(display, light);
-  if ((text.length || display.effect === "icon-parade") && animation.passWait === null) drawEffect(text, display, light);
+  if ((text.length || bannerEffects.isParade(display.effect)) && animation.passWait === null) drawEffect(text, display, light);
 }
 
 function animate(timestamp) {
@@ -4820,7 +4990,7 @@ const brightness = document.querySelector("#brightness");
 const allCaps = document.querySelector("#all-caps");
 const enabled = document.querySelector("#enabled");
 const canvas = document.querySelector("#matrix");
-const context = canvas.getContext("2d");
+let context = canvas.getContext("2d");
 const previewEl = document.querySelector(".preview");
 const previewHeading = document.querySelector("#preview-heading");
 const previewDimensions = document.querySelector("#preview-dimensions");

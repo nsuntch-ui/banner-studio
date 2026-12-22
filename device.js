@@ -6,6 +6,25 @@ const bannerEffects = (() => {
   const color = /^#[0-9a-f]{6}$/i;
   const transitionFields = { color, enterMs: /^\d+$/, holdMs: /^\d+$/, animatedExit: /^(true|false)$/ };
   // Ordinal, wire ID, firmware enum, title, motion family, required settings.
+  // Two numeric controls and one palette per painted text effect. The asset
+  // builder exports the same field names, defaults and limits to firmware.
+  const styles = [
+    {"ordinal":19,"id":"ribbon","symbol":"Ribbon","title":"Ribbon","palettes":["festive","frost"],"colors":[["#f02030","#ffc319","#05c252"],["#2470ff","#d7f6ff","#1bd2ba"]],"controls":[["bandWidth",4,24,11],["glint",0,30,12]]},
+    {"ordinal":20,"id":"pumpkin","symbol":"Pumpkin","title":"Pumpkin","palettes":["candle","ember"],"colors":[["#e62a00","#ffca1d"],["#b40c20","#ff741e"]],"controls":[["flicker",0,100,65],["contrast",0,100,60]]},
+    {"ordinal":21,"id":"aurora","symbol":"Aurora","title":"Aurora","palettes":["arctic","dusk"],"colors":[["#288ce7","#1cff9b","#c361ff"],["#6e62f8","#fb4a99","#ffbc53"]],"controls":[["drift",1,20,8],["curtainHeight",1,7,4]]},
+    {"ordinal":22,"id":"comet","symbol":"Comet","title":"Comet","palettes":["ion","solar"],"colors":[["#4f7af7","#24f1ff","#e9ffff"],["#e1350e","#ff9b18","#fff9b9"]],"controls":[["travelSpeed",4,40,18],["tailLength",4,36,20]]},
+    {"ordinal":23,"id":"holiday-heartbeat","symbol":"HolidayHeartbeat","title":"Holiday Heartbeat","palettes":["ruby","gold"],"colors":[["#00ef4a","#ff1519"],["#00ef4a","#ffc300"]],"controls":[["pulseRate",30,90,54],["borderSpeed",0,30,12]]},
+    {"ordinal":25,"id":"toxic-slime","symbol":"ToxicSlime","title":"Toxic Slime","palettes":["lime","purple"],"colors":[["#22890f","#8bff12"],["#6429ae","#ff70fc"]],"controls":[["dripSpeed",1,8,3],["dripSize",1,4,2]]},
+    {"ordinal":26,"id":"lightning","symbol":"Lightning","title":"Lightning","palettes":["storm","violet"],"colors":[["#466d99","#b3eaff"],["#7352a0","#f9dfff"]],"controls":[["strikeRate",4,12,8],["intensity",0,80,60]]},
+    {"ordinal":27,"id":"candy-corn","symbol":"CandyCorn","title":"Candy Corn","palettes":["classic","sunset"],"colors":[["#fff8e2","#ff6200","#ffd819"],["#ffd987","#e73b19","#ff8b13"]],"controls":[["stripeWidth",1,6,3],["flowSpeed",0,8,1]]},
+  ];
+  const packs = [
+    {"ordinal":24,"id":"christmas-parade","symbol":"ChristmasParade","title":"Christmas Parade","icons":{"tree":[8,28,62,28,62,127,8],"gift":[34,20,127,8,62,42,62],"bell":[8,28,34,34,34,127,8]}},
+    {"ordinal":28,"id":"halloween-parade","symbol":"HalloweenParade","title":"Halloween Parade","icons":{"ghost":[28,62,107,107,127,127,85],"bat":[0,34,119,127,62,20,8],"pumpkin":[12,8,62,85,127,85,62]}},
+  ];
+  const packFor = id => packs.find(pack => pack.id === id);
+  const isParade = id => id === "icon-parade" || !!packFor(id);
+  const styleFor = id => styles.find(row => row.id === id);
   const rows = [
     [0, "marquee", "Marquee", "Marquee", "scroll", { color }],
     [1, "gradient", "Gradient", "Gradient", "scroll", { start: color, end: color,
@@ -40,6 +59,16 @@ const bannerEffects = (() => {
     [18, "north-pole-express", "NorthPoleExpress", "North Pole Express", "scroll", { expressPalette: /^(classic|frost|candy)$/, expressGap: /^\d+$/,
       expressSteam: /^(true|false)$/ }],
   ];
+  for (const { ordinal, id, symbol, title, palettes, controls } of styles) {
+    const fields = { artPalette: new RegExp("^(" + palettes.join("|") + ")$") };
+    for (const [key] of controls) fields[key] = /^\d+$/;
+    rows.push([ordinal, id, symbol, title, "scroll", fields]);
+  }
+  for (const { ordinal, id, symbol, title, icons } of packs) {
+    const paradeIcon = new RegExp("^(" + [...Object.keys(icons), "rotate"].join("|") + ")$");
+    rows.push([ordinal, id, symbol, title, "scroll", { color, iconColor: color, paradeIcon, rotationSeconds: /^\d+$/ }]);
+  }
+  rows.sort((a, b) => a[0] - b[0]);
   const catalog = rows.map(([ordinal, id, symbol, title, family, fields]) =>
     Object.freeze({ ordinal, id, symbol, title, family, fields: Object.freeze(fields) }));
   const byId = new Map(catalog.map(item => [item.id, item]));
@@ -50,7 +79,7 @@ const bannerEffects = (() => {
   const title = id => byId.get(id)?.title ?? id;
   // The initial three effects predate feature discovery.
   const advertised = catalog.filter(item => item.ordinal >= 3).map(item => item.id);
-  return Object.freeze({ catalog: Object.freeze(catalog), fields, color, title,
+  return Object.freeze({ styles, styleFor, packs, packFor, isParade, catalog: Object.freeze(catalog), fields, color, title,
     advertised: Object.freeze(advertised), isTransition, isStageEffect, isStationaryEffect });
 })();
 
@@ -175,6 +204,8 @@ const bannerDevice = (() => {
           (!["clip", "pages"].includes(motion.longText) || !interval(motion.pageMs, 1000, 10000))) ||
         (browserLook && motion.pageMs !== undefined && !interval(motion.pageMs, 1000, 10000)) ||
         !Object.entries(spec ?? {}).every(([name, pattern]) => validSetting(pattern, settings[name])) ||
+        (bannerEffects.packFor(effect) && !range(settings.rotationSeconds, 1, 10)) ||
+        bannerEffects.styleFor(effect)?.controls.some(([key, min, max]) => !range(settings[key], min, max)) ||
         (effect === "snowfall" && (!range(settings.snowSpeed, 1, 8) || !range(settings.snowLight, 20, 70))) ||
         (effect === "candy-cane" && (!range(settings.caneWidth, 1, 6) || !range(settings.caneSpeed, 0, 12))) ||
         (effect === "tree-lights" && (!range(settings.treeSpeed, 0, 200) || settings.treeSpeed % 10 !== 0 ||
@@ -366,6 +397,10 @@ const bannerDevice = (() => {
 
   function checkLook(look, state) {
     const entry = readLook(look);
+    if (state?.features?.includes("look-tools")) {
+      entry.favorite = look.favorite === true;
+      if (typeof look.message === "string" && /^[A-Za-z0-9 .,!?*:\-]{0,64}$/.test(look.message)) entry.message = look.message;
+    }
     const config = { ...entry.appearance, message: "", brightness: 0, enabled: true, allCaps: true };
     const checked = checkState({ version: 1, width: 64, height: 8, instance: "", revision: 0, save: "saved",
       effects: state?.effects, features: state?.features, config });
@@ -381,7 +416,9 @@ const bannerDevice = (() => {
         new Set(data.looks.map(look => look?.slot)).size !== data.looks.length) {
       throw new Error("The banner returned an invalid list of saved looks.");
     }
-    return data.looks.map(look => checkLook(look, state));
+    const entries = data.looks.map(look => checkLook(look, state));
+    if (range(data.undo, 1, 4294967295)) Object.defineProperty(entries, "undo", { value: data.undo });
+    return entries;
   }
 
   function wifiRecovery(device, onHotspot) {
