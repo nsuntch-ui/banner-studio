@@ -194,6 +194,14 @@ function syncRememberedConnection() {
     return;
   }
   if (pendingHandoff) return;
+  clearTimeout(sending);
+  sending = null;
+  writeError = "";
+  draftDecisionReason = "";
+  draftCompatibility = null;
+  explicitDraftSubmission = false;
+  pendingSaveAnnouncement = false;
+  deferredStatusAnnouncement = null;
   if (device) {
     sessionEpoch++;
     invalidateDisplayWrite();
@@ -836,19 +844,23 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
 
   if (!device && online && !waitingForRetry && valid) applied = draft;
   const dirty = !sameConfig(applied, draft);
-  if (!dirty && !draftCompatibility && !newerEffectActive()) {
+  if (!dirty && !draftCompatibility && !newerEffectActive() && (!writeError || userInput)) {
     waitingForRetry = false;
     draftDecisionReason = "";
     explicitDraftSubmission = false;
   }
-  if (device && online && dirty) pendingSaveAnnouncement = true;
+  if (dirty || !online || waitingForRetry) {
+    pendingSaveAnnouncement = false;
+    if (deferredStatusAnnouncement?.key === "saved") deferredStatusAnnouncement = null;
+  }
   if (connectionAnnouncer && typeof document.documentElement !== "undefined") {
     if (device && online && !dirty && !applying && !waitingForRetry && deviceState?.save === "saved") {
       if (pendingSaveAnnouncement && saveAnnounceTimer === null) {
         saveAnnounceTimer = setTimeout(() => {
           saveAnnounceTimer = null;
           pendingSaveAnnouncement = false;
-          announceConnection("Changes saved to banner");
+          const text = "Changes saved to banner";
+          if (!announceConnection(text)) deferredStatusAnnouncement = { key: "saved", message: text };
         }, 1200);
       }
     } else if (saveAnnounceTimer !== null) {
@@ -870,7 +882,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
     document.dispatchEvent(new Event("effect-compatibility"));
   }
   const canSend = !newerEffectActive() && device && online && valid && supportsDraft(draft) &&
-    dirty && !waitingForRetry && !applying && !reading;
+    dirty && !waitingForRetry && !applying && !reading && !connectButton.disabled;
   if (!canSend && sending !== null) {
     clearTimeout(sending);
     sending = null;
@@ -1029,7 +1041,7 @@ function updateStickyPreviewClearance() {
 
 function announceConnection(text) {
   if (!connectionAnnouncer || !text) return false;
-  if (settingsDialog?.open || offlineDialog?.open || document.querySelector("#saved-looks-dialog")?.open) return false;
+  if (settingsDialog?.open || offlineDialog?.open || document.querySelector("#effect-finder")?.open || document.querySelector("#saved-looks-dialog")?.open) return false;
   const output = text === lastConnectionAnnouncement ? `${text}\u00a0` : text;
   connectionAnnouncer.textContent = output;
   lastConnectionAnnouncement = output;
@@ -1280,7 +1292,76 @@ function createEffectLibrary(editor, previewEl) {
 
   function refresh(visibilityChanged) {
     syncEffectLibraryTabStops();
-    if (visibilityChanged) updateEffectLibraryOverflow();
+    if (visibilityChanged) {
+      updateEffectLibraryOverflow();
+      if (finder?.open) queryRefresh?.();
+    }
+  }
+
+  // Use the real cards so selection, live capability checks and keyboard
+  // behavior stay identical to selecting a card on the category page.
+  const finder = document.querySelector("#effect-finder");
+  let queryRefresh;
+  if (finder?.showModal) {
+    const query = finder.querySelector("#finder-query");
+    const results = finder.querySelector("#finder-results");
+    const count = finder.querySelector("#finder-count");
+    function search() {
+      const terms = query.value.toLowerCase().trim().split(/\s+/);
+      results.replaceChildren();
+      let matches = 0;
+      for (const [index, page] of effectLibraryPages.entries()) {
+        const category = page.dataset.effectPage;
+        let heading = null;
+        for (const label of visibleEffectLabels(page)) {
+          const radio = label.querySelector("input");
+          const name = label.querySelector("strong").textContent;
+          const description = label.querySelector("small")?.textContent ?? "";
+          const keywords = [category, name, description, radio.value.replaceAll("-", " ")].join(" ").toLowerCase();
+          if (!terms.every(term => keywords.includes(term))) continue;
+          if (!heading) {
+            heading = document.createElement("h3");
+            heading.textContent = category;
+            results.append(heading);
+          }
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "ghost";
+          button.textContent = name;
+          if (radio.checked) button.setAttribute("aria-current", "true");
+          button.addEventListener("click", () => {
+            if (radio.disabled || label.hidden) return search();
+            finder.close();
+            showEffectLibraryPage(index);
+            if (!radio.checked) radio.click();
+            radio.focus({ preventScroll: true });
+            revealEffectCard(page, label);
+          });
+          results.append(button);
+          matches++;
+        }
+      }
+      count.textContent = matches ? matches + (matches === 1 ? " effect" : " effects") : "No matches. Try another name.";
+      results.scrollTop = 0;
+    }
+    queryRefresh = () => { search(); query.focus(); };
+    effectPageLabel.addEventListener("click", () => {
+      query.value = "";
+      search();
+      finder.showModal();
+    });
+    finder.querySelector("#finder-close").addEventListener("click", () => finder.close());
+    finder.addEventListener("close", flushDeferredStatusAnnouncement);
+    query.addEventListener("input", search);
+    query.addEventListener("keydown", event => {
+      if (event.key === "ArrowDown" && !event.isComposing) {
+        event.preventDefault();
+        results.querySelector("button")?.focus();
+      }
+    });
+    document.addEventListener("effect-compatibility", () => {
+      if (finder.open && newerEffectActive()) finder.close();
+    });
   }
 
   bindEffectLibraryKeyboard();
@@ -1316,6 +1397,12 @@ function bindSavedLooks() {
   const erase = find("delete");
   const cancel = find("cancel");
   const feedback = find("form-status");
+  const options = find("options");
+  const includeMessage = find("message");
+  const organize = find("organize");
+  const duplicate = find("duplicate");
+  const favorite = find("star");
+  const undo = find("undo");
   const limit = 10;
   const initialSlots = 3;
   let view = null;
@@ -1360,7 +1447,12 @@ function bindSavedLooks() {
     const raw = localStorage.getItem(storageKey(slot));
     if (raw === null) return null;
     try {
-      const look = bannerDevice.checkBrowserLook(JSON.parse(raw));
+      const record = JSON.parse(raw);
+      const look = bannerDevice.checkBrowserLook(record);
+      look.favorite = record.favorite === true;
+      if (typeof record.message === "string" && record.message.length <= 64 && validMessage(record.message)) {
+        look.message = record.message;
+      }
       if (look.slot === slot) return look;
     } catch {
       // Preserve unreadable records so they cannot be mistaken for empty slots.
@@ -1395,7 +1487,11 @@ function bindSavedLooks() {
     if (notice) notice.hidden = !newerEffectActive() && !state.looks.some(entry => entry.newerEffect);
     list.replaceChildren();
     const count = Math.max(initialSlots, ...state.looks.map(look => look.slot));
-    for (let slot = 1; slot <= count; slot++) {
+    const slots = Array.from({ length: count }, (_, index) => index + 1);
+    const pinned = new Set(state.looks.filter(entry => entry.favorite).map(entry => entry.slot));
+    slots.sort((a, b) => Number(pinned.has(b)) - Number(pinned.has(a)));
+    if (undo) undo.hidden = !state.undo || newerEffectActive() || state.needsRefresh;
+    for (const slot of slots) {
       const look = state.looks.find(entry => entry.slot === slot);
       const item = document.createElement("li");
       const summary = document.createElement("div");
@@ -1406,7 +1502,28 @@ function bindSavedLooks() {
       if (look?.newerEffect) detail.textContent = "Requires newer app";
       else if (look?.unavailable) detail.textContent = "Unavailable";
       else if (look) detail.textContent = effectTitle(look.appearance.effect);
+      if (look?.favorite) detail.textContent = "★ Favorite · " + detail.textContent;
+      if (look?.message !== undefined) detail.textContent += " · Includes message";
       summary.append(label, detail);
+      if (look && !look.unavailable) {
+        const colors = [...new Set(Object.values(look.appearance.settings)
+          .filter(value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)))];
+        if (colors.length) {
+          const swatches = document.createElement("span");
+          swatches.className = "look-colors";
+          swatches.setAttribute("aria-label", "Colors " + colors.join(", "));
+          for (const color of colors) {
+            const chip = document.createElement("i");
+            chip.style.backgroundColor = color;
+            swatches.append(chip);
+          }
+          summary.append(swatches);
+        } else {
+          const sample = editor.querySelector(`input[name=effect][value="${look.appearance.effect}"]`)
+            ?.parentElement?.querySelector?.(".effect-sample");
+          if (sample) summary.append(sample.cloneNode(true));
+        }
+      }
       item.append(summary);
       list.append(item);
       if (look?.unavailable || newerEffectActive()) continue;
@@ -1444,12 +1561,23 @@ function bindSavedLooks() {
     if (!view || view.busy || view.needsRefresh) return;
     view.edit = { slot, look, trigger, remove: false, snapshot: cloneConfig(draft),
       instance: deviceState?.instance, revision: deviceState?.revision };
+    if (!view.banner) setLookNotice(status, "", false);
     form.hidden = false;
-    formTitle.textContent = look ? `Replace ${look.name} with the current effect and settings?` : "Save the current effect and settings";
+    if (options) {
+      options.hidden = Boolean(view.banner);
+      includeMessage.checked = look?.message !== undefined;
+      organize.hidden = !look;
+      duplicate.disabled = view.looks.length >= limit;
+      favorite.textContent = look?.favorite ? "Unfavorite" : "Favorite";
+    }
+    formTitle.textContent = look
+      ? (view.banner ? `Replace ${look.name} with the current effect and settings?` : `Manage ${look.name}`)
+      : "Save the current effect and settings";
     nameInput.value = look?.name ?? `Look ${slot}`;
     nameField.hidden = false;
     erase.hidden = !look;
-    confirm.textContent = look ? "Replace look" : "Save look";
+    confirm.textContent = look ? (view.banner ? "Replace look" : "Replace with current effect") : "Save look";
+    dialog.scrollTop = 0;
     clearNameValidity();
     setLookNotice(feedback, "", false);
     nameInput.focus();
@@ -1482,7 +1610,7 @@ function bindSavedLooks() {
       setLookNotice(status, error.message, true);
       return;
     }
-    const next = { ...draft, ...look.appearance };
+    const next = { ...draft, ...look.appearance, message: look.message ?? draft.message };
     if (!supportsDraft(next)) {
       setLookNotice(status, "This look uses options that require newer banner firmware.", true);
       return;
@@ -1496,6 +1624,7 @@ function bindSavedLooks() {
 
   function requireLookRefresh(state, message) {
     state.needsRefresh = true;
+    if (undo) undo.hidden = true;
     state.edit = null;
     form.hidden = true;
     refresh.hidden = false;
@@ -1510,12 +1639,14 @@ function bindSavedLooks() {
     const source = bannerSource();
     const state = { source, banner: browserOnly ? null : source, epoch: sessionEpoch, looks: [], busy: true, loading: true, edit: null };
     view = state;
+    if (undo) undo.hidden = true;
     form.hidden = true;
     clearNameValidity();
     setLookNotice(feedback, "", false);
     confirm.disabled = false;
     erase.disabled = false;
     cancel.disabled = false;
+    refresh.disabled = false;
     refresh.hidden = true;
     add.hidden = true;
     if (limitNote) limitNote.hidden = true;
@@ -1579,6 +1710,11 @@ function bindSavedLooks() {
     else closeLooks();
   });
   cancel.addEventListener("click", hideForm);
+  nameInput.addEventListener("keydown", event => {
+    if (event.key !== "Enter" || event.isComposing || !view?.edit?.look || view.banner) return;
+    event.preventDefault();
+    organizeLook("rename");
+  });
   nameInput.addEventListener("input", () => {
     clearNameValidity();
     if (feedback.classList?.contains("error")) setLookNotice(feedback, "", false);
@@ -1590,6 +1726,7 @@ function bindSavedLooks() {
   erase.addEventListener("click", () => {
     if (newerEffectActive() || view?.needsRefresh || !view?.edit?.look || view.busy) return;
     view.edit.remove = true;
+    if (options) options.hidden = true;
     formTitle.textContent = `Delete ${view.edit.look.name}?`;
     nameField.hidden = true;
     erase.hidden = true;
@@ -1598,6 +1735,79 @@ function bindSavedLooks() {
     setLookNotice(feedback, "", false);
     confirm.focus();
   });
+
+  // Browser operations retain the original appearance, even if the editor
+  // has changed since this look was saved. Never send these fields to a device.
+  function storeBrowser(state, slot, record) {
+    const key = storageKey(slot);
+    const before = localStorage.getItem(key);
+    const after = record ? JSON.stringify(record) : null;
+    if (after === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, after);
+    state.undo = { key, before, after };
+    state.looks = browserLooks();
+  }
+
+  function tokenExcept(old) {
+    let value;
+    do { value = crypto.getRandomValues(new Uint32Array(1))[0]; } while (!value || value === old);
+    return value;
+  }
+
+  undo?.addEventListener("click", () => {
+    const state = view;
+    if (!state?.undo || state.busy || state.banner || state.needsRefresh || newerEffectActive()) return;
+    try {
+      ensureSource(state, false);
+      const { key, before, after } = state.undo;
+      if (localStorage.getItem(key) !== after) {
+        requireLookRefresh(state, "This look changed in another tab. Refresh before continuing.");
+        return;
+      }
+      if (before === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, before);
+      state.undo = null;
+      state.looks = browserLooks();
+      hideForm();
+      renderLooks(state);
+      setLookNotice(status, "Last change undone.");
+      close.focus();
+    } catch (error) { setLookNotice(status, error.message, true); }
+  });
+
+  function organizeLook(action) {
+    const state = view;
+    const look = state?.edit?.look;
+    if (!look || state.banner || state.busy || state.needsRefresh || state.edit.remove || newerEffectActive()) return;
+    try {
+      ensureSource(state, false);
+      if (browserLook(look.slot)?.token !== look.token) {
+        requireLookRefresh(state, "This look changed in another tab. Refresh before continuing.");
+        return;
+      }
+      const record = { ...look, token: tokenExcept(look.token) };
+      if (action === "rename") {
+        record.name = nameInput.value.trim();
+        if (!bannerDevice.validLookName(record.name)) throw new Error("Enter a short name for this look.");
+      } else if (action === "duplicate") {
+        let slot = 1;
+        while (slot <= limit && browserLook(slot)) slot++;
+        if (slot > limit) throw new Error("All 10 slots are in use.");
+        record.slot = slot;
+        record.favorite = false;
+        record.name = bannerDevice.validLookName(look.name + " copy") ? look.name + " copy" : "Copy " + slot;
+      } else record.favorite = !look.favorite;
+      bannerDevice.checkBrowserLook(record);
+      storeBrowser(state, record.slot, record);
+      hideForm();
+      renderLooks(state);
+      setLookNotice(status, action === "duplicate" ? "Copy saved." : "Look updated.");
+      list.querySelector('[data-look-slot="' + record.slot + '"]')?.focus();
+    } catch (error) { setLookNotice(feedback, error.message, true); }
+  }
+  find("rename")?.addEventListener("click", () => organizeLook("rename"));
+  duplicate?.addEventListener("click", () => organizeLook("duplicate"));
+  favorite?.addEventListener("click", () => organizeLook("star"));
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
@@ -1641,16 +1851,18 @@ function bindSavedLooks() {
           conflict.status = 409;
           throw conflict;
         }
-        if (remove) localStorage.removeItem(storageKey(slot));
+        if (remove) storeBrowser(state, slot, null);
         else {
           const { effect, motion, settings } = snapshot;
-          let next;
-          do { next = crypto.getRandomValues(new Uint32Array(1))[0]; } while (!next || next === token);
-          const record = { slot, token: next, name, appearance: { effect, motion, settings } };
+          const record = { slot, token: tokenExcept(token), name, appearance: { effect, motion, settings } };
+          if (look?.favorite) record.favorite = true;
+          if (includeMessage?.checked) {
+            if (!validMessage(snapshot.message)) throw new Error("Fix unsupported characters before saving the message.");
+            record.message = snapshot.message;
+          }
           bannerDevice.checkBrowserLook(record);
-          localStorage.setItem(storageKey(slot), JSON.stringify(record));
+          storeBrowser(state, slot, record);
         }
-        state.looks = browserLooks();
       }
       if (!isCurrent(state)) return;
       ensureSource(state);
@@ -2297,6 +2509,10 @@ function updateStatus(valid, dirty) {
     announceMessage = "Could not save settings to banner. " + recoveryText;
   }
 
+  if (device && online && deviceState?.save === "failed" && !announceKey.startsWith("save-failed-")) {
+    announceKey += "-save-failed-" + deviceState.saveRecovery;
+    announceMessage = (announceMessage ? announceMessage + ". " : "") + "Could not save settings to banner.";
+  }
   if (previewLivePill) {
     previewLivePill.dataset.state = badgeState;
     previewLivePill.hidden = !pillText;
@@ -2335,7 +2551,7 @@ function updateStatus(valid, dirty) {
     } else {
       deferredStatusAnnouncement = { key: announceKey, message: announceMessage };
     }
-  } else if (!announceKey) {
+  } else if (!announceKey && deferredStatusAnnouncement?.key !== "saved") {
     lastStatusAnnounceKey = "";
     deferredStatusAnnouncement = null;
   }
@@ -2515,7 +2731,7 @@ async function applyDeviceDraft(retrySave = false, powerOnly = false) {
   if (newerEffectActive() || !current || !online || applying || reading) return;
   if (retrySave) {
     if (deviceState.save !== "failed" || deviceState.saveRecovery !== "exhausted") return;
-    pendingSaveAnnouncement = true;
+    pendingSaveAnnouncement = false;
   } else {
     if (waitingForRetry) return;
     if (!powerOnly && (!supportsDraft(draft) || !validMessage(draft.message) || sameConfig(draft, applied))) return;
@@ -2541,6 +2757,7 @@ async function applyDeviceDraft(retrySave = false, powerOnly = false) {
     }
     applied = result.config;
     if (powerOnly && enabled.checked === startEnabled) enabled.checked = applied.enabled;
+    pendingSaveAnnouncement = !result.message && sameConfig(draft, applied);
     if (result.message) {
       waitingForRetry = true;
       writeError = result.message;
@@ -2552,7 +2769,8 @@ async function applyDeviceDraft(retrySave = false, powerOnly = false) {
     }
   } catch (error) {
     if (device !== current || epoch !== writeEpoch) return;
-    online = error.status === 400;
+    online = error.status === 400 || error.status === 503;
+    pendingSaveAnnouncement = false;
     waitingForRetry = true;
     writeError = online ? error.message : "";
     if (error.status === 401) {
@@ -2585,7 +2803,9 @@ function readDevice(userGesture = false) {
     // An online poll skips the full status refresh. Mirror the write guards
     // immediately, then readCurrentDevice's finally resyncs after either outcome.
     syncPowerControl(validMessage(draft.message));
-    if (previewRetrySave) previewRetrySave.disabled = true;
+    for (const button of [previewRetrySave, previewApplyDraft, previewUseBanner, retry, settingsUseBanner]) {
+      if (button) button.disabled = true;
+    }
   }
   if (userGesture || !online) updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
   return reading;
@@ -2597,13 +2817,22 @@ async function readCurrentDevice(current) {
   try {
     const [target, result] = await readTarget(current, !online, undefined, epoch);
     if (device !== current || epoch !== sessionEpoch) return;
+    if (rememberedPersisted && !localOrigin && readRememberedDevice()?.key !== current.key) {
+      syncRememberedConnection();
+      return;
+    }
     Object.assign(current, target);
     if (!rememberedPersisted || (readRememberedDevice()?.key ?? null) === current.key) {
       rememberDevice(current, result);
     }
     const dirty = (previous.newerEffect && waitingForRetry) || !sameConfig(draft, applied);
     const changed = previous.newerEffect !== result.newerEffect || result.revision !== previous.revision || result.instance !== previous.instance;
-    if (dirty && (changed || !online)) {
+    if (dirty && !result.newerEffect && sameConfig(draft, result.config)) {
+      // An apparently lost write may have committed before the connection dropped.
+      waitingForRetry = false;
+      writeError = "";
+      draftDecisionReason = "";
+    } else if (dirty && (changed || !online)) {
       waitingForRetry = true;
       writeError = changed ? "Banner settings changed · draft ready to apply" : "";
       draftDecisionReason = changed ? "conflict" : "offline";
@@ -2611,7 +2840,7 @@ async function readCurrentDevice(current) {
       setControls(result.config, result.config.effect !== previous.config.effect);
       draftCompatibility = null;
       draftDecisionReason = "";
-    } else if (!dirty) {
+    } else if (!dirty && !writeError) {
       draftDecisionReason = "";
     }
     deviceState = result;
@@ -2657,7 +2886,7 @@ async function readTarget(target, preferHostname = false, permissionTimeout, exp
       return [second, result];
     } catch (fallbackError) {
       if (expectedEpoch !== sessionEpoch) throw fallbackError;
-      if (error.status === 401 && !fallbackError.status) throw error;
+      if (error.status === 401) throw error;
       throw fallbackError;
     }
   }
@@ -2665,6 +2894,8 @@ async function readTarget(target, preferHostname = false, permissionTimeout, exp
 
 async function connectDevice(origin, key, options = {}) {
   if (connectButton.disabled) return;
+  clearTimeout(sending);
+  sending = null;
   const epoch = ++sessionEpoch;
   invalidateDisplayWrite();
   reading = null;
@@ -2718,7 +2949,7 @@ async function connectDevice(origin, key, options = {}) {
           return;
         }
         rememberDevice({ origin, key, ...(options.fallback ? { fallback: options.fallback } : {}) }, {});
-        expectedSavedKey = key;
+        expectedSavedKey = rememberedPersisted ? key : null;
         clearHandoff();
       }
       permissionState = "granted";
@@ -2732,7 +2963,7 @@ async function connectDevice(origin, key, options = {}) {
       ...(options.fallback ? { fallback: options.fallback } : {}),
     }, preferHostname, timeout, epoch);
     if (epoch !== sessionEpoch) return;
-    if (!options.replaceRemembered && (switching || rememberedPersisted || expectedSavedKey !== null) &&
+    if (!localOrigin && !options.replaceRemembered &&
         (readRememberedDevice()?.key ?? null) !== expectedSavedKey) {
       clearHandoff();
       nextRetry = 0;
@@ -2810,6 +3041,7 @@ async function connectDevice(origin, key, options = {}) {
   } finally {
     if (epoch === sessionEpoch) {
       connectButton.disabled = false;
+      if (deviceFeedback.textContent === "Connecting to banner…") deviceFeedback.textContent = "";
       updateEditor(checkDraftCompatibility);
     }
   }

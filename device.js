@@ -277,6 +277,9 @@ const bannerDevice = (() => {
       error.status = response.status;
       throw error;
     }
+    if (allowConflict && response.status === 409 && !data.message) {
+      return { ...data, message: "Banner settings changed. Review your draft." };
+    }
     return data;
   }
 

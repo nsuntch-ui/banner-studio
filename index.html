@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=285d8ea36532">
+  <link rel="stylesheet" href="styles.css?v=d536ba3a96b4">
   <script defer src="font.js?v=81ff6526cd90"></script>
-  <script defer src="device.js?v=9205451f4e1f"></script>
-  <script defer src="editor.js?v=5b608131c3bc"></script>
+  <script defer src="device.js?v=98f7c6f3bd12"></script>
+  <script defer src="editor.js?v=b9c7f1041a1b"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -244,7 +244,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             <h2 id="library-title">Effect library</h2>
             <div class="library-pagination" role="group" aria-label="Effect library pages">
               <button id="effect-page-previous" type="button" aria-label="Previous effect page" aria-controls="effect-picker">&lt;</button>
-              <span id="effect-page-label">Scrolling</span>
+              <button id="effect-page-label" type="button" aria-haspopup="dialog" aria-controls="effect-finder" aria-describedby="finder-help">Scrolling</button>
+              <span id="finder-help" class="sr-only">Find an effect across all categories</span>
               <span id="effect-page-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true">Page 1 of 3 — Scrolling</span>
               <button id="effect-page-next" type="button" aria-label="Next effect page" aria-controls="effect-picker">&gt;</button>
             </div>
@@ -860,6 +861,18 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     </form>
   </main>
+  <dialog id="effect-finder" class="settings-dialog" aria-labelledby="finder-title">
+    <div class="settings-header">
+      <h2 id="finder-title">Find an effect</h2>
+      <button type="button" class="ghost" id="finder-close">Close</button>
+    </div>
+    <div class="finder-body">
+      <input type="search" id="finder-query" aria-label="Search effects" placeholder="Name or category" autocomplete="off" autofocus>
+      <p class="hint" id="finder-count" role="status"></p>
+      <div id="finder-results"></div>
+    </div>
+  </dialog>
+
   <dialog id="saved-looks-dialog" class="settings-dialog" aria-labelledby="saved-looks-title">
     <header class="settings-header">
       <h2 id="saved-looks-title">Saved looks</h2>
@@ -872,6 +885,7 @@ document.addEventListener("DOMContentLoaded", async () => {
       </div>
       <p id="saved-looks-location-hint" class="hint"></p>
       <p id="saved-looks-status" class="hint" role="status"></p>
+      <button type="button" class="ghost" id="saved-looks-undo" hidden>Undo last change</button>
       <button id="saved-looks-refresh" class="ghost" type="button" hidden>Refresh saved looks</button>
       <p id="newer-looks" hidden>Requires newer app. <a href="https://nsuntch-ui.github.io/banner-studio/open.html" target="_blank" rel="noopener noreferrer" data-latest-app>Open latest app</a> Internet required. Your draft stays in this tab.</p>
       <ol id="saved-looks-list" class="saved-looks-list"></ol>
@@ -882,6 +896,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         <label id="saved-looks-name-field" class="field" for="saved-looks-name">Look name
           <input id="saved-looks-name" type="text" maxlength="32" autocomplete="off" aria-describedby="saved-looks-form-status">
         </label>
+        <div id="saved-looks-options" hidden>
+          <label><input type="checkbox" id="saved-looks-message"> Include current message</label>
+          <div class="saved-looks-actions" id="saved-looks-organize">
+            <button class="ghost" type="button" id="saved-looks-rename">Rename only</button>
+            <button class="ghost" type="button" id="saved-looks-duplicate">Duplicate</button>
+            <button class="ghost" type="button" id="saved-looks-star">Favorite</button>
+          </div>
+        </div>
         <div class="saved-looks-actions">
           <button id="saved-looks-confirm" class="ghost" type="submit">Save look</button>
           <button id="saved-looks-delete" class="ghost" type="button" hidden>Delete…</button>
