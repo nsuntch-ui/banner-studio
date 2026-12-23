@@ -727,7 +727,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
     quickCaps.hidden = !canAllCaps;
     quickCaps.setAttribute("aria-pressed", String(draft.allCaps));
   }
-  if (activeEffectHeading) activeEffectHeading.textContent = `${effectTitle(draft.effect)} settings`;
+  if (previewHeading) previewHeading.textContent = effectTitle(draft.effect);
   const scrollableEffect = effectPanels.find(section => section.dataset.effectPanel === draft.effect)?.dataset.scrollDefault !== undefined;
   const stationary = draft.motion.speed === 0;
   scrollSpeedValue.value = `${draft.motion.speed} px/s`;
@@ -817,12 +817,10 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   }
   if (moreMotionOptions) {
     moreMotionOptions.hidden = !showRepeat && turnPauseField?.hidden !== false && longTextField?.hidden !== false;
-    if (moreMotionOptions.hidden) moreMotionOptions.open = false;
     if (focusedMotionOption?.closest?.("[hidden]")) {
-      const fallbackControl = [message, previewCanvasPanel, previewModeToggle, pause].find(isVisibleControl);
-      const next = !moreMotionOptions.hidden ? moreMotionSummary
-        : scrollableEffect ? scrollSpeed
-        : fallbackControl;
+      const choices = [...moreMotionOptions.querySelectorAll("input[type=radio], input[type=range], button")];
+      const next = [...choices.filter(control => control.tabIndex >= 0), scrollSpeed, message, previewCanvasPanel]
+        .find(isVisibleControl);
       next?.focus?.({ preventScroll: true });
     }
   }
@@ -1128,14 +1126,21 @@ function syncPreviewMode() {
   previewEditPanel.hidden = previewEditPanel.inert = showingPreview;
   previewCanvasPanel.hidden = previewCanvasPanel.inert = !showingPreview;
   if (pause) pause.hidden = pause.inert = !showingPreview;
-  if (previewHeading) previewHeading.textContent = showingPreview ? "Banner preview" : "Message";
   if (previewDimensions) previewDimensions.hidden = !showingPreview;
-  previewModeToggle.hidden = previewModeToggle.inert = showingPreview;
+}
+
+function finishMessageEdit({ focusMatrix = false } = {}) {
+  if (!hasCombinedPreview || previewMode !== "edit" || !validMessage(draft.message)) return;
+  rememberMessageSelection();
+  previewMode = "preview";
+  syncPreviewMode();
+  paint();
+  updateStickyPreviewClearance();
+  if (focusMatrix) previewCanvasPanel.focus({ preventScroll: true });
 }
 
 function focusPreviewControl() {
   const target = isVisibleControl(pause) ? pause
-    : isVisibleControl(previewModeToggle) ? previewModeToggle
     : isVisibleControl(message) ? message
     : null;
   target?.focus?.({ preventScroll: true });
@@ -1555,6 +1560,8 @@ function createEffectLibrary(editor, previewEl) {
     applySeasonalFilter();
     syncEffectLibraryTabStops();
     updateEffectLibraryOverflow();
+    finder?.close();
+    effectPageLabel?.focus({ preventScroll: true });
   });
   effectPagePrevious?.addEventListener("click", () => stepEffectLibrary(-1));
   effectPageNext?.addEventListener("click", () => stepEffectLibrary(1));
@@ -1585,14 +1592,10 @@ function bindSavedLooks() {
   const nameField = find("name-field");
   const nameInput = find("name");
   const confirm = find("confirm");
-  const erase = find("delete");
   const cancel = find("cancel");
   const feedback = find("form-status");
   const options = find("options");
   const includeMessage = find("message");
-  const organize = find("organize");
-  const duplicate = find("duplicate");
-  const favorite = find("star");
   const undo = find("undo");
   const limit = 10;
   const initialSlots = 3;
@@ -1687,6 +1690,8 @@ function bindSavedLooks() {
       const look = state.looks.find(entry => entry.slot === slot);
       const item = document.createElement("li");
       const summary = document.createElement("div");
+      const nameRow = document.createElement("div");
+      nameRow.className = "preset-name-row";
       const label = document.createElement("strong");
       const detail = document.createElement("small");
       label.textContent = look?.name ?? `Slot ${slot}`;
@@ -1694,9 +1699,22 @@ function bindSavedLooks() {
       if (look?.newerEffect) detail.textContent = "Requires newer app";
       else if (look?.unavailable) detail.textContent = "Unavailable";
       else if (look) detail.textContent = effectTitle(look.appearance.effect);
-      if (look?.favorite) detail.textContent = "★ Favorite · " + detail.textContent;
       if (look?.message !== undefined) detail.textContent += " · Includes message";
-      summary.append(label, detail);
+      nameRow.append(label);
+      if (look && !look.unavailable && !newerEffectActive() && enhanced(state)) {
+        const heart = document.createElement("button");
+        heart.type = "button";
+        heart.className = "ghost preset-heart";
+        heart.textContent = look.favorite ? "♥" : "♡";
+        heart.dataset.lookSlot = slot;
+        heart.dataset.lookAction = "favorite";
+        heart.setAttribute("aria-label", `Favorite ${look.name}`);
+        heart.setAttribute("aria-pressed", String(Boolean(look.favorite)));
+        heart.disabled = state.needsRefresh ?? false;
+        heart.addEventListener("click", () => editMetadata(state, look, "favorite"));
+        nameRow.append(heart);
+      }
+      summary.append(nameRow, detail);
       if (look && !look.unavailable) {
         let preview;
         try { preview = lookThumbnail(look); } catch { /* Keep a legacy look usable. */ }
@@ -1724,18 +1742,25 @@ function bindSavedLooks() {
       if (look?.unavailable || newerEffectActive()) continue;
       const actions = document.createElement("div");
       actions.className = "saved-looks-actions";
-      const button = (text, action) => {
+      const button = (text, action, kind = text.toLowerCase()) => {
         const element = document.createElement("button");
         element.type = "button";
         element.className = "ghost";
         element.textContent = text;
+        element.dataset.lookSlot = slot;
+        element.dataset.lookAction = kind;
+        element.disabled = state.needsRefresh ?? false;
         element.setAttribute("aria-label", `${text} ${label.textContent}`);
         element.addEventListener("click", () => { if (!state.busy) action(element); });
         actions.append(element);
-        return element;
       };
-      if (look) button("Apply", () => applyLook(look)).dataset.lookSlot = slot;
-      button(look ? "Manage" : "Save", trigger => editLook(slot, look, trigger)).dataset.lookSlot = slot;
+      if (look) {
+        button("Apply", () => applyLook(look));
+        if (enhanced(state)) button("Edit", trigger => showPresetForm(slot, look, trigger, "rename"), "rename");
+        button("Delete", trigger => showPresetForm(slot, look, trigger, "delete"));
+      } else {
+        button("Save", trigger => showPresetForm(slot, null, trigger, "save"));
+      }
       item.append(actions);
     }
     add.hidden = newerEffectActive() || count >= limit || state.looks.length < count;
@@ -1751,32 +1776,38 @@ function bindSavedLooks() {
     updateLocationControls(state);
   }
 
-  function editLook(slot, look, trigger) {
+  function focusPresetAction(slot, action) {
+    (list.querySelector(`[data-look-slot="${slot}"][data-look-action="${action}"]`)
+      ?? (isVisibleControl(add) ? add : close))?.focus?.({ preventScroll: true });
+  }
+
+  function showPresetForm(slot, look, trigger, action) {
     if (newerEffectActive() || look?.unavailable) return;
     if (!view || view.busy || view.needsRefresh) return;
-    view.edit = { slot, look, trigger, remove: false, snapshot: cloneConfig(draft),
-      instance: deviceState?.instance, revision: deviceState?.revision };
+    const saving = action === "save";
+    const removing = action === "delete";
+    view.edit = { slot, look, trigger, action };
+    if (saving) Object.assign(view.edit, { snapshot: cloneConfig(draft),
+      instance: deviceState?.instance, revision: deviceState?.revision });
     if (!view.banner) setLookNotice(status, "", false);
     form.hidden = false;
     if (options) {
-      options.hidden = !enhanced(view);
-      includeMessage.checked = look?.message !== undefined;
-      organize.hidden = !look;
-      duplicate.disabled = view.looks.length >= limit;
-      favorite.textContent = look?.favorite ? "Unfavorite" : "Favorite";
+      options.hidden = !saving || !enhanced(view);
+      includeMessage.checked = false;
     }
-    formTitle.textContent = look
-      ? (!enhanced(view) ? `Replace ${look.name} with the current effect and settings?` : `Manage ${look.name}`)
-      : "Save the current effect and settings";
+    formTitle.textContent = saving ? "Save the current effect and settings"
+      : removing ? `Delete ${look.name}?` : `Edit ${look.name}`;
     nameInput.value = look?.name ?? `Preset ${slot}`;
-    nameField.hidden = false;
-    erase.hidden = !look;
-    confirm.textContent = look ? (!enhanced(view) ? "Replace preset" : "Replace with current effect") : "Save preset";
+    nameField.hidden = removing;
+    confirm.textContent = removing ? "Delete preset" : saving ? "Save preset" : "Save";
     dialog.scrollTop = 0;
     clearNameValidity();
     setLookNotice(feedback, "", false);
-    nameInput.focus();
-    nameInput.select();
+    if (removing) cancel.focus();
+    else {
+      nameInput.focus();
+      nameInput.select();
+    }
   }
 
   function hideForm() {
@@ -1839,7 +1870,6 @@ function bindSavedLooks() {
     clearNameValidity();
     setLookNotice(feedback, "", false);
     confirm.disabled = false;
-    erase.disabled = false;
     cancel.disabled = false;
     refresh.disabled = false;
     refresh.hidden = true;
@@ -1905,30 +1935,13 @@ function bindSavedLooks() {
     else closeLooks();
   });
   cancel.addEventListener("click", hideForm);
-  nameInput.addEventListener("keydown", event => {
-    if (event.key !== "Enter" || event.isComposing || !view?.edit?.look || !enhanced(view)) return;
-    event.preventDefault();
-    organizeLook("rename");
-  });
   nameInput.addEventListener("input", () => {
     clearNameValidity();
     if (feedback.classList?.contains("error")) setLookNotice(feedback, "", false);
   });
   add.addEventListener("click", () => {
     if (!view || add.hidden) return;
-    editLook(Math.max(initialSlots, ...view.looks.map(look => look.slot)) + 1, null, add);
-  });
-  erase.addEventListener("click", () => {
-    if (newerEffectActive() || view?.needsRefresh || !view?.edit?.look || view.busy) return;
-    view.edit.remove = true;
-    if (options) options.hidden = true;
-    formTitle.textContent = `Delete ${view.edit.look.name}?`;
-    nameField.hidden = true;
-    erase.hidden = true;
-    confirm.textContent = "Delete preset";
-    clearNameValidity();
-    setLookNotice(feedback, "", false);
-    confirm.focus();
+    showPresetForm(Math.max(initialSlots, ...view.looks.map(look => look.slot)) + 1, null, add, "save");
   });
 
   // Browser operations retain the original appearance, even if the editor
@@ -1970,7 +1983,7 @@ function bindSavedLooks() {
       hideForm();
       renderLooks(state);
       setLookNotice(status, params.action === "undo" ? "Last change undone." : "Banner presets updated.");
-      (list.querySelector('[data-look-slot="' + (params.destination ?? params.slot) + '"]') ?? close).focus();
+      focusPresetAction(params.destination ?? params.slot, params.action);
     } catch (error) {
       if (isCurrent(state)) requireLookRefresh(state, error.message + " Refresh saved presets.");
     } finally {
@@ -2004,49 +2017,44 @@ function bindSavedLooks() {
     } catch (error) { setLookNotice(status, error.message, true); }
   });
 
-  function organizeLook(action) {
-    const state = view;
-    const look = state?.edit?.look;
-    if (!look || !enhanced(state) || state.busy || state.needsRefresh || state.edit.remove || newerEffectActive()) return;
+  function editMetadata(state, look, action) {
+    if (!isCurrent(state) || !enhanced(state) || state.busy || state.needsRefresh || newerEffectActive()) return;
+    const name = action === "rename" ? nameInput.value.trim() : look.name;
+    const notice = action === "rename" ? feedback : status;
     try {
       ensureSource(state, false);
-      if (!state.banner && browserLook(look.slot)?.token !== look.token) {
+      if (!bannerDevice.validLookName(name)) {
+        nameInput.setAttribute("aria-invalid", "true");
+        nameInput.focus();
+        throw new Error("Enter a short name for this preset.");
+      }
+      if (state.banner) return changeSharedLook(state, {
+        slot: look.slot, token: look.token, destination: look.slot, name, action,
+      });
+      const raw = localStorage.getItem(storageKey(look.slot));
+      const stored = JSON.parse(raw);
+      if (stored?.token !== look.token) {
         requireLookRefresh(state, "This preset changed in another tab. Refresh before continuing.");
         return;
       }
-      const record = { ...look, token: tokenExcept(look.token) };
-      if (action === "rename") {
-        record.name = nameInput.value.trim();
-        if (!bannerDevice.validLookName(record.name)) throw new Error("Enter a short name for this preset.");
-      } else if (action === "duplicate") {
-        let slot = 1;
-        while (slot <= limit && (state.banner ? state.looks.some(item => item.slot === slot) : browserLook(slot))) slot++;
-        if (slot > limit) throw new Error("All 10 slots are in use.");
-        record.slot = slot;
-        record.favorite = false;
-        record.name = bannerDevice.validLookName(look.name + " copy") ? look.name + " copy" : "Copy " + slot;
-      } else record.favorite = !look.favorite;
-      if (state.banner) return changeSharedLook(state, {
-        slot: look.slot, token: look.token, destination: record.slot, name: record.name,
-        action: action === "star" ? "favorite" : action
-      });
-      bannerDevice.checkBrowserLook(record);
-      storeBrowser(state, record.slot, record);
+      const record = { ...stored, token: tokenExcept(look.token) };
+      if (action === "rename") record.name = name;
+      else record.favorite = !stored.favorite;
+      storeBrowser(state, look.slot, record);
       hideForm();
       renderLooks(state);
-      setLookNotice(status, action === "duplicate" ? "Copy saved." : "Preset updated.");
-      list.querySelector('[data-look-slot="' + record.slot + '"]')?.focus();
-    } catch (error) { setLookNotice(feedback, error.message, true); }
+      setLookNotice(status, "Preset updated.");
+      focusPresetAction(look.slot, action);
+    } catch (error) { setLookNotice(notice, error.message, true); }
   }
-  find("rename")?.addEventListener("click", () => organizeLook("rename"));
-  duplicate?.addEventListener("click", () => organizeLook("duplicate"));
-  favorite?.addEventListener("click", () => organizeLook("star"));
 
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const state = view;
     if (newerEffectActive() || !state?.edit || state.busy || state.needsRefresh) return;
-    const { slot, look, remove, snapshot, instance, revision } = state.edit;
+    const { slot, look, action, snapshot, instance, revision } = state.edit;
+    if (action === "rename") return editMetadata(state, look, action);
+    const remove = action === "delete";
     const token = look?.token ?? 0;
     const name = nameInput.value.trim();
     let requestedBannerWrite = false;
@@ -2054,7 +2062,6 @@ function bindSavedLooks() {
     close.disabled = true;
     locationButton.disabled = true;
     confirm.disabled = true;
-    erase.disabled = true;
     cancel.disabled = true;
     clearNameValidity();
     setLookNotice(feedback, remove ? "Deleting…" : "Saving…", false);
@@ -2090,7 +2097,6 @@ function bindSavedLooks() {
         else {
           const { effect, motion, settings } = snapshot;
           const record = { slot, token: tokenExcept(token), name, appearance: { effect, motion, settings } };
-          if (look?.favorite) record.favorite = true;
           if (includeMessage?.checked) {
             if (!validMessage(snapshot.message)) throw new Error("Fix unsupported characters before saving the message.");
             record.message = snapshot.message;
@@ -2104,7 +2110,7 @@ function bindSavedLooks() {
       hideForm();
       renderLooks(state);
       setLookNotice(status, remove ? `Deleted ${look.name}.` : `Saved ${name}.`, false);
-      (list.querySelector(`[data-look-slot="${slot}"]`) ?? close).focus?.({ preventScroll: true });
+      focusPresetAction(slot, remove ? "save" : "apply");
     } catch (error) {
       if (isCurrent(state)) {
         if (error.connectionChanged) {
@@ -2135,7 +2141,6 @@ function bindSavedLooks() {
           renderLooks(state);
         }
         confirm.disabled = Boolean(state.needsRefresh);
-        erase.disabled = Boolean(state.needsRefresh);
         cancel.disabled = false;
         locationButton.disabled = false;
       }
@@ -5384,7 +5389,6 @@ let context = canvas.getContext("2d");
 const previewEl = document.querySelector(".preview");
 const previewHeading = document.querySelector("#preview-heading");
 const previewDimensions = document.querySelector("#preview-dimensions");
-const previewModeToggle = document.querySelector("#preview-mode-toggle");
 const previewEditPanel = document.querySelector("#preview-edit-panel");
 const previewCanvasPanel = document.querySelector("#preview-canvas-panel");
 const studioFamily = document.querySelector("#studio-family");
@@ -5419,7 +5423,6 @@ const quickCaps = document.querySelector("#quick-caps");
 const messagePreviewNote = document.querySelector("#message-preview-note");
 const messageDraftNote = document.querySelector("#message-draft-note");
 const effectCapabilityNote = document.querySelector("#effect-capability-note");
-const activeEffectHeading = document.querySelector("#active-effect-heading");
 const firstConnection = document.querySelector("#first-connection");
 const firstConnectionError = document.querySelector("#first-connection-error");
 const connectPathHome = document.querySelector("#connect-path-home");
@@ -5530,7 +5533,6 @@ const scrollDirectionField = document.querySelector("#scroll-direction-field");
 const alignmentField = document.querySelector("#alignment-field");
 const quickPlacementControls = document.querySelector("#quick-placement-controls");
 const moreMotionOptions = document.querySelector("#more-motion-options");
-const moreMotionSummary = moreMotionOptions?.querySelector?.("summary");
 const longTextField = document.querySelector("#long-text-field");
 const mode = document.querySelector("#mode");
 const devicePanel = document.querySelector("#device-panel");
@@ -5602,10 +5604,10 @@ const layoutDescriptions = {
 };
 
 let activeEffect;
-let previewMode = "edit";
+let previewMode = "preview";
 let savedMessageSelection = null;
 let settingsOpener = null;
-const hasCombinedPreview = Boolean(previewEditPanel && previewCanvasPanel && previewModeToggle);
+const hasCombinedPreview = Boolean(previewEditPanel && previewCanvasPanel);
 let draft = readEditor();
 let initialPreviewConfig = null;
 let applied = draft;
@@ -5688,22 +5690,37 @@ for (const eventName of ["input", "keyup", "mouseup", "select"]) {
 document.addEventListener?.("selectionchange", () => {
   if (document.activeElement === message) rememberMessageSelection();
 });
-previewModeToggle?.addEventListener("click", () => {
-  if (!hasCombinedPreview || previewMode !== "edit") return;
-  if (!validMessage(draft.message)) {
-    updateEditor();
-    message?.focus?.({ preventScroll: true });
-    return;
-  }
+let pointerLeavingMessage = false;
+document.addEventListener?.("pointerdown", event => {
+  pointerLeavingMessage = previewMode === "edit" && event.target !== message;
+}, true);
+document.addEventListener?.("pointercancel", () => {
+  pointerLeavingMessage = false;
+}, true);
+document.addEventListener?.("keydown", () => {
+  pointerLeavingMessage = false;
+}, true);
+message?.addEventListener("focusout", () => {
   rememberMessageSelection();
-  previewMode = "preview";
-  syncPreviewMode();
-  paint();
-  updateStickyPreviewClearance();
-  previewCanvasPanel.focus({ preventScroll: true });
+  // Let an outside click complete before resizing the sticky preview.
+  if (!pointerLeavingMessage) finishMessageEdit();
+});
+document.addEventListener?.("click", event => {
+  if (pointerLeavingMessage && event.target !== message) {
+    pointerLeavingMessage = false;
+    setTimeout(() => {
+      if (document.activeElement !== message) finishMessageEdit();
+    }, 0);
+  }
+}, true);
+message?.addEventListener("keydown", event => {
+  if (event.key !== "Enter" || event.isComposing) return;
+  event.preventDefault();
+  finishMessageEdit({ focusMatrix: true });
 });
 previewCanvasPanel?.addEventListener("click", () => {
   if (!hasCombinedPreview || previewMode !== "preview") return;
+  pointerLeavingMessage = false;
   previewMode = "edit";
   syncPreviewMode();
   updateStickyPreviewClearance();

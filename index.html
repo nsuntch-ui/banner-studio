@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1e5236e1b401">
+  <link rel="stylesheet" href="styles.css?v=93bd818f8d2b">
   <script defer src="font.js?v=b104076d5176"></script>
   <script defer src="device.js?v=e6de34958848"></script>
-  <script defer src="editor.js?v=9abb128964f8"></script>
+  <script defer src="editor.js?v=10cc896b8b4d"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -153,20 +153,19 @@ document.addEventListener("DOMContentLoaded", async () => {
           <a href="https://nsuntch-ui.github.io/banner-studio/open.html" target="_blank" rel="noopener noreferrer" data-latest-app>Open latest app</a>
           Internet required. Your draft stays in this tab.
         </aside>
-        <figure class="preview" data-preview-mode="edit">
+        <figure class="preview" data-preview-mode="preview">
           <div class="preview-toolbar">
-            <figcaption><b id="preview-heading">Message</b><span id="preview-dimensions" hidden>64 × 8</span></figcaption>
+            <figcaption><b id="preview-heading">Marquee</b><span id="preview-dimensions">64 × 8</span></figcaption>
             <span id="preview-live-pill" class="preview-sync-pill" hidden></span>
-            <button id="pause" type="button" hidden inert>Pause preview</button>
-            <button id="preview-mode-toggle" class="preview-mode-toggle" type="button" aria-controls="preview-canvas-panel">Preview</button>
+            <button id="pause" type="button">Pause preview</button>
           </div>
           <div class="preview-stage">
-            <div id="preview-edit-panel" class="preview-edit-panel">
+            <div id="preview-edit-panel" class="preview-edit-panel" hidden inert>
               <label for="message" class="sr-only">Message</label>
-              <input id="message" type="text" maxlength="64" value="WELCOME!" autocomplete="off" spellcheck="false" aria-describedby="message-error message-preview-note">
+              <input id="message" type="text" maxlength="64" value="WELCOME!" autocomplete="off" spellcheck="false" enterkeyhint="done" aria-describedby="message-error message-preview-note">
               <output id="count" for="message">8 / 64</output>
             </div>
-            <button id="preview-canvas-panel" class="matrix-frame" type="button" aria-label="Edit message" aria-controls="preview-edit-panel" title="Edit message" hidden inert>
+            <button id="preview-canvas-panel" class="matrix-frame" type="button" aria-label="Edit message" aria-controls="preview-edit-panel" title="Edit message">
               <canvas id="matrix" width="768" height="96" aria-hidden="true"></canvas>
             </button>
           </div>
@@ -213,8 +212,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               </div>
             </div>
           </div>
-          <details id="more-motion-options" class="more-motion-options" hidden>
-            <summary>More motion options</summary>
+          <div id="more-motion-options" class="more-motion-options" hidden>
             <div id="motion-controls" class="more-motion-fields">
               <div id="repeat-options" data-choice-label="Repeat">
                 <select id="repeat-mode" aria-controls="repeat-pause-field" hidden><option value="continuous">Continuous</option><option value="pause">With pause</option></select>
@@ -236,7 +234,7 @@ document.addEventListener("DOMContentLoaded", async () => {
               </div>
               <p id="page-hold-note" class="hint" hidden>Each page uses the effect’s hold time.</p>
             </div>
-          </details>
+          </div>
         </div>
 
         <section class="library" aria-labelledby="library-title">
@@ -288,16 +286,14 @@ document.addEventListener("DOMContentLoaded", async () => {
               <label data-season="halloween"><input type="radio" name="effect" value="halloween-parade"><span class="effect-card"><span class="effect-sample sample-halloween-parade" aria-hidden="true">SPOOK</span><strong>Halloween Parade</strong><small>Holiday icons</small></span></label>
             </div>
           </fieldset>
-          <button id="seasonal-toggle" type="button" class="ghost seasonal-toggle" hidden>Show all seasonal</button>
           <p id="effect-capability-note" class="hint capability-note" hidden></p>
         </section>
       </section>
 
       <section class="tuning" aria-labelledby="tuning-title">
         <h2 id="tuning-title">Controls</h2>
-        <section aria-labelledby="active-effect-heading">
+        <div>
           <div id="style-controls" class="control-content">
-            <h3 id="active-effect-heading" class="active-effect-heading" tabindex="-1">Marquee settings</h3>
             <div data-effect-panel="marquee" data-scroll-default="18">
               <div id="marquee-color-mode-field" data-choice-label="Color style">
                 <select id="marquee-color-mode" data-setting="colorMode" aria-controls="marquee-color-field marquee-rainbow-field" hidden><option value="solid">Solid</option><option value="rainbow">Rainbow</option></select>
@@ -307,8 +303,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 <div class="control-label"><label for="marquee-color-speed">Rainbow speed</label><output for="marquee-color-speed">24 cycles/min</output></div>
                 <input id="marquee-color-speed" data-setting="colorSpeed" data-zero-label="Still" data-unit=" cycles/min" type="range" min="0" max="60" value="24">
               </div>
-              <fieldset id="marquee-icon-tray-field" class="choices marquee-icon-tray-field">
-                <legend>Insert icon at cursor</legend>
+              <details id="marquee-icon-tray-field" class="choices marquee-icon-tray-field">
+                <summary>Insert icon</summary>
                 <select id="marquee-icon" data-setting="marqueeIcon" hidden>
                   <option value="none" selected>None</option>
                   <option value="heart">Heart</option>
@@ -324,7 +320,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 </select>
                 <div id="marquee-icon-tray" class="marquee-icon-tray" role="group" aria-label="Insert icon into marquee message"></div>
                 <button id="marquee-clear-leading" class="ghost marquee-clear-leading" type="button" hidden>Clear leading icon</button>
-              </fieldset>
+              </details>
               <div id="marquee-icon-color-mode-field" data-choice-label="Icon color mode">
                 <select id="marquee-icon-color-mode" data-setting="marqueeIconColorMode" aria-controls="marquee-icon-color-field" hidden>
                   <option value="single" selected>Single color</option>
@@ -1053,7 +1049,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             </div>
             <p id="effect-tip" class="hint" hidden></p>
           </div>
-        </section>
+        </div>
       </section>
 
     </form>
@@ -1065,6 +1061,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     </div>
     <div class="finder-body">
       <input type="search" id="finder-query" aria-label="Search effects" placeholder="Name or category" autocomplete="off" autofocus>
+      <button id="seasonal-toggle" type="button" class="ghost seasonal-toggle" hidden>Show all seasonal</button>
       <p class="hint" id="finder-count" role="status"></p>
       <div id="finder-results"></div>
     </div>
@@ -1095,15 +1092,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         </label>
         <div id="saved-looks-options" hidden>
           <label><input type="checkbox" id="saved-looks-message"> Include current message</label>
-          <div class="saved-looks-actions" id="saved-looks-organize">
-            <button class="ghost" type="button" id="saved-looks-rename">Rename only</button>
-            <button class="ghost" type="button" id="saved-looks-duplicate">Duplicate</button>
-            <button class="ghost" type="button" id="saved-looks-star">Favorite</button>
-          </div>
         </div>
         <div class="saved-looks-actions">
           <button id="saved-looks-confirm" class="ghost" type="submit">Save preset</button>
-          <button id="saved-looks-delete" class="ghost" type="button" hidden>Delete…</button>
           <button id="saved-looks-cancel" class="ghost" type="button">Cancel</button>
         </div>
         <p id="saved-looks-form-status" class="hint" role="status"></p>
