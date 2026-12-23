@@ -1,6 +1,6 @@
 const cachePrefix = "banner-studio-shell-";
-const cacheName = cachePrefix + "ab307d744834";
-const assetPaths = ["./","./font.js?v=b104076d5176","./device.js?v=e6de34958848","./editor.js?v=10cc896b8b4d","./styles.css?v=93bd818f8d2b","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
+const cacheName = cachePrefix + "2ac27bb14387";
+const assetPaths = ["./","./font.js?v=b104076d5176","./device.js?v=e6de34958848","./editor.js?v=10cc896b8b4d","./styles.css?v=5f008e9d69a4","./manifest.webmanifest","./icon-192.png","./icon-512.png"];
 const scope = self.registration.scope;
 const appUrl = new URL("./", scope).href;
 const indexUrl = new URL("index.html", scope).href;

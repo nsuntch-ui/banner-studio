@@ -1528,14 +1528,6 @@ button.matrix-frame:hover, button.matrix-frame:focus-visible { border-color: var
   .top-inner { width: calc(100% - .75rem); gap: .2rem; }
   .top-actions { gap: .25rem; }
   .top-bar .brand { gap: .3rem; }
-  .top-bar .brand-icon {
-    flex-basis: 24px;
-    height: 24px;
-    grid-template-columns: repeat(3, 3px);
-    gap: 2px;
-    border-radius: 6px;
-  }
-  .top-bar .brand-icon i { height: 3px; }
 }
 
 @media (max-width: 380px) {
@@ -1546,8 +1538,13 @@ button.matrix-frame:hover, button.matrix-frame:focus-visible { border-color: var
   .top-inner { width: calc(100% - 6px); gap: 2px; }
   .top-actions { gap: 2px; }
   .top-bar .brand { gap: 3px; }
-  .top-bar .brand-icon { flex-basis: 18px; height: 18px; border-radius: 5px; }
-  .studio-family { font-size: .71rem; }
+  #studio-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 }
 
 @media (max-width: 390px) {
