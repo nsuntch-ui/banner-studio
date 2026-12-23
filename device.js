@@ -218,7 +218,7 @@ const bannerDevice = (() => {
         (effect === "snowfall" && (!range(settings.snowSpeed, 1, 8) || !range(settings.snowLight, 20, 70))) ||
         (effect === "candy-cane" && (!range(settings.caneWidth, 1, 6) || !range(settings.caneSpeed, 0, 12))) ||
         (effect === "tree-lights" && (
-          (features.includes("tree-speed-100") || !features.length
+          (features.includes("tree-speed-100") || browserLook
             ? (!range(settings.treeSpeed, 0, 100) || settings.treeSpeed % 5 !== 0)
             : (!range(settings.treeSpeed, 0, 200) || settings.treeSpeed % 10 !== 0)) ||
           !range(settings.treeGlow, 0, 100) || settings.treeGlow % 5 !== 0 ||
@@ -320,7 +320,13 @@ const bannerDevice = (() => {
         invalidAppearance(config, features, false, newerEffect)) {
       throw new Error("This banner returned an unsupported display state.");
     }
-    return { ...state, newerEffect };
+    const normalized = config.effect === "tree-lights" && !features.includes("tree-speed-100")
+      ? withTreeSpeed(config, config.settings.treeSpeed / 2) : config;
+    return { ...state, config: normalized, newerEffect };
+  }
+
+  function withTreeSpeed(appearance, treeSpeed) {
+    return { ...appearance, settings: { ...appearance.settings, treeSpeed } };
   }
 
   async function request(origin, path, options, timeout = 3500, allowConflict = false) {
@@ -415,6 +421,11 @@ const bannerDevice = (() => {
 
   function checkBrowserLook(look) {
     const entry = readLook(look);
+    // Older records didn't tag the scale. Values valid on the current scale retain their meaning.
+    const speed = entry.appearance.settings?.treeSpeed;
+    if (entry.appearance.effect === "tree-lights" && range(speed, 110, 200) && speed % 10 === 0) {
+      entry.appearance = withTreeSpeed(entry.appearance, speed / 2);
+    }
     if (invalidAppearance(entry.appearance, [], true)) {
       throw new Error("This saved preset uses unsupported appearance settings.");
     }
@@ -435,6 +446,7 @@ const bannerDevice = (() => {
     const config = { ...entry.appearance, message: "", brightness: 0, enabled: true, allCaps: true };
     const checked = checkState({ version: 1, width: 64, height: 8, instance: "", revision: 0, save: "saved",
       effects: state?.effects, features: state?.features, config });
+    entry.appearance.settings = checked.config.settings;
     return checked.newerEffect ? { ...entry, unavailable: true, newerEffect: true } : entry;
   }
 
@@ -529,7 +541,7 @@ const bannerDevice = (() => {
     if (!features.includes("ginger-cookie-color")) body.delete("gingerCookieColor");
     if (config.effect === "tree-lights" && !features.includes("tree-speed-100")) {
       const speed = Number(body.get("treeSpeed"));
-      if (Number.isFinite(speed)) body.set("treeSpeed", String(Math.min(200, Math.round(speed * 2 / 10) * 10)));
+      body.set("treeSpeed", String(speed * 2));
     }
     if (isTransition(config.effect) && !features.includes("transition-exit-time")) body.delete("exitMs");
     body.set("instance", base.instance);

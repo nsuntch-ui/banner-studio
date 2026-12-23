@@ -618,7 +618,6 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
   const canMarqueeFullColor = !device || features.includes("marquee-icon-full-color");
   const canExpressCouplers = !device || features.includes("express-couplers");
   const canTreeGreen = !device || features.includes("tree-green-shade");
-  const canTreeSpeed100 = !device || features.includes("tree-speed-100");
   const canGingerCookie = !device || features.includes("ginger-cookie-color");
   const canRibbonChristmas = !device || features.includes("ribbon-christmas");
   const canRainbow = !device || features.includes("marquee-rainbow");
@@ -827,10 +826,6 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
       next?.focus?.({ preventScroll: true });
     }
   }
-  if (treeSpeedInput) {
-    treeSpeedInput.max = canTreeSpeed100 ? "100" : "200";
-    treeSpeedInput.step = canTreeSpeed100 ? "5" : "10";
-  }
   if (treeGreenShadeField) treeGreenShadeField.hidden = !canTreeGreen;
   if (gingerCookieColorField) gingerCookieColorField.hidden = !canGingerCookie;
   if (ribbonChristmasOption) {
@@ -901,9 +896,7 @@ function updateEditor(checkDraftCompatibility = false, userInput = false, compat
     for (const range of panel.querySelectorAll("input[type=range]")) {
       const output = panel.querySelector(`output[for="${range.id}"]`);
       if (range.dataset.setting === "treeSpeed" && range.valueAsNumber > 0) {
-        const pace = canTreeSpeed100
-          ? (range.valueAsNumber < 35 ? "Slow" : range.valueAsNumber < 70 ? "Gentle" : "Lively")
-          : (range.valueAsNumber < 70 ? "Slow" : range.valueAsNumber < 140 ? "Gentle" : "Lively");
+        const pace = range.valueAsNumber < 35 ? "Slow" : range.valueAsNumber < 70 ? "Gentle" : "Lively";
         output.value = `${pace} · ${range.value}%`;
         range.setAttribute("aria-valuetext", `${pace}, ${range.value} percent`);
         continue;
@@ -5491,7 +5484,6 @@ const marqueeIconColorModeField = document.querySelector("#marquee-icon-color-mo
 const marqueeClearLeading = document.querySelector("#marquee-clear-leading");
 const expressCouplersField = document.querySelector("#express-couplers-field");
 const treeGreenShadeField = document.querySelector("#tree-green-shade-field");
-const treeSpeedInput = document.querySelector("#tree-speed");
 const gingerCookieColorField = document.querySelector("#ginger-cookie-color-field");
 const ribbonChristmasOption = document.querySelector('#ribbon-palette option[value="christmas"]');
 const gradientPulseField = document.querySelector("#gradient-pulse-field");
