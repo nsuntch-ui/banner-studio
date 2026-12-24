@@ -1013,14 +1013,17 @@ button.matrix-frame:hover, button.matrix-frame:focus-visible { border-color: var
 .toggle input { width: 20px; height: 20px; flex: 0 0 auto; cursor: pointer; }
 
 .effect-picker { position: relative; min-width: 0; padding: 0; border: 0; }
-.effect-picker[data-more-effects]::after {
+.effect-picker::after {
   content: "";
   position: absolute;
   inset: .375rem 0 .85rem auto;
   width: 1.25rem;
   background: linear-gradient(to right, transparent, var(--panel));
   pointer-events: none;
+  opacity: 0;
 }
+/* Keep the fade in place so crossing the edge does not interrupt a touch swipe. */
+.effect-picker[data-more-effects]::after { opacity: 1; }
 .effect-page {
   --effect-gap: .65rem;
   --effect-column-width: calc((100% - 3 * var(--effect-gap)) / 4);
