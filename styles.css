@@ -1246,6 +1246,48 @@ button.matrix-frame:hover, button.matrix-frame:focus-visible { border-color: var
 .connect-step { display: grid; justify-items: start; gap: .55rem; width: 100%; }
 .connect-step h4 { margin: 0; font-size: 1rem; font-weight: 600; }
 .connect-step h4 strong { color: var(--accent); overflow-wrap: anywhere; }
+#setup-invite {
+  display: flex; align-items: center; flex-wrap: wrap; gap: .4rem;
+  border: 1px solid var(--border); border-radius: .85rem;
+  background: var(--panel); padding: .35rem .45rem .35rem .8rem;
+  color: var(--muted); font-size: .88rem;
+}
+#setup-start-guide { margin-left: auto; }
+@media (min-width: 681px) { #setup-invite { margin-bottom: .9rem; } }
+#setup-dismiss { color: var(--muted); background: none; border: none; font-size: 1.35rem; min-width: 44px; min-height: 44px; }
+#setup-recover { display: block; margin-top: .75rem; }
+.setup-progress { color: var(--accent); font-weight: 650; font-size: .88rem; }
+#setup-finish-step { margin-top: .7rem; }
+#connect-hotspot-name {
+  padding: .65rem .9rem; background: var(--input-bg); border: 1px solid var(--border);
+  border-radius: .65rem; font-family: var(--mono); width: 100%; overflow-wrap: anywhere;
+}
+#setup-check-status { font-size: .94rem; color: var(--accent-text); }
+#setup-check-status[data-error] { color: var(--warning); }
+#setup-check, #first-setup-link, #setup-done { width: 100%; }
+#first-setup-link, #setup-manual { display: grid; place-items: center; }
+#setup-manual { margin-top: .65rem; }
+#connect-setup-step .hint { margin: 0; line-height: 1.45; }
+#connect-setup-step .missing-hotspot-help { margin: 0; }
+#settings-dialog[data-guiding] :is(#connection-title, #connection-state-label, #banner-details, #settings-direct-action, #banner-name-form, #settings-wifi),
+#settings-dialog[data-finishing] :is(#settings-wifi, #settings-direct-action, #device-panel, #banner-details),
+#settings-dialog[data-guiding] #connect-setup-step:has(#first-setup-link:not([hidden])) > :is(.hint, h4) { display: none; }
+#settings-dialog[data-guiding] #first-connection { margin-top: 0; }
+#settings-dialog[data-finishing] #connection-title,
+#settings-dialog[data-ready] #connection-summary,
+#settings-dialog[data-guiding] #connect-setup-step:has(#first-setup-link:not([hidden])) > :is(details, #connect-path-home),
+#settings-dialog[data-guiding]:has(#connect-setup-step:not([hidden])) #device-panel { display: none; }
+#settings-dialog[data-finishing] #setup-finish-step { margin-top: 0; }
+#settings-dialog[data-ready] #banner-name-form { width: 100%; }
+#settings-dialog[data-ready] #setup-done { order: 1; }
+#settings-dialog[data-ready] #banner-ready { display: none; }
+#settings-dialog[data-ready] #connection-state-label { margin: 0 0 .55rem; }
+#settings-dialog[data-guiding] #setup-check[aria-disabled=true] { opacity: .75; }
+#connect-setup-step details[open] { display: grid; gap: .6rem; }
+#connect-setup-step:has([data-error]) > .hint { display: none; }
+#connect-setup-step #connect-path-home { background: none; border: 0; color: var(--accent); padding-inline: 0; text-align: left; }
+#settings-dialog[data-finishing] #reconnect { background: var(--accent-soft); color: var(--accent-text); border-color: var(--highlight-border); }
+#settings-dialog[data-finishing] #banner-ready { font-weight: 650; color: var(--accent-text); }
 .primary-action {
   border-color: var(--highlight-border);
   background: var(--accent-soft);

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Banner Studio</title>
-  <link rel="stylesheet" href="styles.css?v=5b78225b6374">
+  <link rel="stylesheet" href="styles.css?v=6fe2e9713893">
   <script defer src="font.js?v=b104076d5176"></script>
   <script defer src="device.js?v=e6de34958848"></script>
-  <script defer src="editor.js?v=10cc896b8b4d"></script>
+  <script defer src="editor.js?v=bffc93aa79ac"></script>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <meta name="theme-color" content="#0e120f">
@@ -140,6 +140,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         <h1 id="stage-title" class="sr-only">LED Banner</h1>
         <span id="connection-status-help" class="sr-only">Connection options</span>
         <p id="connection-announcer" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div id="setup-invite" hidden>
+          <span>Preview only</span>
+          <button id="setup-start-guide" class="ghost primary-action" type="button" aria-haspopup="dialog">Set up banner</button>
+          <button id="setup-dismiss" type="button" aria-label="Dismiss setup suggestion">×</button>
+        </div>
         <div id="stage-status" class="stage-status">
           <button id="install-app" class="offline-shortcut stage-action" type="button" hidden>Install on this phone</button>
         </div>
@@ -1133,8 +1138,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       <section id="connection-bar" class="settings-section connection-bar" aria-labelledby="connection-title" data-state="sim" data-settings-section="connection">
         <h3 id="connection-title" tabindex="-1">Banner connection</h3>
         <p id="connection-state-label" class="connection-state-label" data-light="red">Preview only — no banner connected</p>
+        <button id="setup-recover" class="ghost primary-action" type="button" hidden>Set up Wi-Fi again</button>
+        <p class="setup-progress" id="setup-finish-step" hidden>Step 3 of 3 · Banner Studio</p>
         <form id="banner-name-form" class="device-form" hidden>
           <p id="banner-ready" hidden>✓ Ready to control</p>
+          <button id="setup-done" type="button" class="ghost primary-action" hidden>Start creating</button>
           <label class="field" for="banner-name-input">Banner name</label>
           <div class="banner-name-row">
             <input id="banner-name-input" type="text" maxlength="32" placeholder="LED Banner" autocomplete="off" enterkeyhint="done">
@@ -1145,21 +1153,28 @@ document.addEventListener("DOMContentLoaded", async () => {
         <div id="first-connection" class="device-form" hidden>
           <p id="first-connection-error" class="error" role="status" hidden></p>
           <div id="connect-setup-step" class="connect-step">
-            <h4>Join your banner’s setup Wi-Fi</h4>
-            <p class="hint">In your phone’s Wi-Fi settings, join <strong id="connect-hotspot-name">Banner-Setup-XXXX</strong> using the password on your setup card. Come back here to continue.</p>
-            <a id="first-setup-link" class="ghost primary-action" href="http://192.168.77.1/setup" target="_blank" rel="noopener">Open banner setup</a>
+            <p class="setup-progress">Step 1 of 3 · Find your banner</p>
+            <h4>Join the banner’s Wi-Fi</h4>
+            <strong id="connect-hotspot-name">Banner-Setup-XXXX</strong>
+            <p class="hint">Turn on your banner. In Wi-Fi settings, look for <strong>Banner-Setup</strong> followed by four characters. Use the setup password.</p>
+            <p class="hint">If you see “No internet”, choose <strong>Stay connected</strong>. Then come back here.</p>
+            <p id="setup-check-status" role="status" hidden></p>
+            <button id="setup-check" class="ghost primary-action" type="button">I’ve joined · Check connection</button>
+            <a id="first-setup-link" class="ghost primary-action" href="http://192.168.77.1/setup" target="_blank" rel="noopener noreferrer" hidden>Choose home Wi-Fi</a>
             <details id="missing-hotspot-help" class="missing-hotspot-help">
-              <summary>Hotspot missing or phone says no internet?</summary>
-              <p class="hint">Stay connected if your phone says there’s no internet. Use the password on your setup card. If the network is missing, power on the banner and wait up to 20 seconds. You can also hold BOOT for 3 seconds while the banner is running.</p>
+              <summary>Hotspot missing or check failed?</summary>
+              <a id="setup-manual" class="ghost" href="http://192.168.77.1/setup" target="_blank" rel="noopener noreferrer">Open setup manually</a>
+              <p class="hint">Use this after joining the hotspot if the browser or an older banner can’t run the check.</p>
+              <p class="hint">Can’t find the network? Wait 20 seconds after power-on, or hold BOOT for 3 seconds while the banner is running.</p>
             </details>
-            <button id="connect-path-home" class="ghost" type="button">Banner already on home Wi-Fi?</button>
+            <button id="connect-path-home" class="ghost" type="button">Already on home Wi-Fi? Pair a banner</button>
           </div>
           <div id="connect-home-step" class="connect-step" hidden>
             <p id="connect-home-copy" class="hint">Open the banner’s local editor from a device on its home Wi-Fi. Choose Banner settings → Pair the installed app → Open web app.</p>
             <a id="first-local-editor" class="ghost settings-link primary-action" target="_blank" rel="noopener" hidden>Open local editor</a>
             <a id="first-local-hostname" class="ghost settings-link" target="_blank" rel="noopener" hidden>Try the banner’s network name</a>
             <div id="card-discovery">
-              <label class="field">Last four hex characters (0–9, A–F) of Banner-Setup-XXXX
+              <label class="field">Last four characters of Banner-Setup-XXXX
                 <input id="card-suffix" maxlength="4" placeholder="XXXX" autocomplete="off" spellcheck="false">
               </label>
               <a id="card-editor" target="_blank" rel="noopener noreferrer" class="ghost settings-link" hidden>Open banner by name</a>

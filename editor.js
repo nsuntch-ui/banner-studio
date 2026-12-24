@@ -1192,11 +1192,12 @@ function flushDeferredStatusAnnouncement() {
 
 function setConnectPath(path) {
   const home = path !== "setup";
+  if (home) stopSetupCheck();
   if (connectHomeStep) connectHomeStep.hidden = !home;
   if (connectSetupStep) connectSetupStep.hidden = home;
   if (settingsDialog?.open) {
     const nextAction = home && !firstLocalEditor?.hidden ? firstLocalEditor
-      : home ? connectPathSetup : document.querySelector("#first-setup-link");
+      : home ? cardSuffix : document.querySelector("#setup-check");
     nextAction?.focus?.();
   }
 }
@@ -1230,6 +1231,11 @@ function showGuidedConnect() {
   if (switchedOpenDialog) applySettingsView(view);
   if (needsPairing) setConnectPath("home");
   if (!switchedOpenDialog) openSettings(view);
+  if (view === "add" && !needsPairing) {
+    startSetupGuide();
+    if (!switchedOpenDialog) settingsClose.focus();
+  }
+  if (pendingHandoff) finishingSetup = true;
   if (permissionState === "denied" && permissionHelp && !permissionHelp.hidden) {
     permissionHelp.scrollIntoView?.({ block: "nearest" });
     if (reconnect && !reconnect.hidden) reconnect.focus?.({ preventScroll: true });
@@ -1268,6 +1274,194 @@ async function promptInstall() {
     const outcome = await prompt.userChoice;
     if (outcome?.outcome === "accepted") announceConnection("Banner Studio installed");
   } catch {}
+}
+
+;
+"use strict";
+
+// Only remember the step and its expiry. Wi-Fi credentials and setup tokens
+// never leave the hotspot page. Pairing uses the existing one-time handoff.
+function setupProgress() {
+  const [step, deadline] = (preference("setup-progress") || "").split("/");
+  return ["join", "portal"].includes(step) && Number(deadline) > Date.now() ? step : "";
+}
+
+function markSetup(step) {
+  savePreference("setup-progress", step ? step + "/" + (Date.now() + 15 * 60 * 1000) : null);
+}
+
+let guidingSetup = false;
+let finishingSetup = false;
+let setupProbe = null;
+let detectedHotspot = "";
+let setupAway = false;
+
+function updateSetupGuide(canAdd, disconnected) {
+  const invite = document.querySelector("#setup-invite");
+  if (!invite || location.protocol !== "https:") return;
+  const progress = setupProgress();
+  invite.hidden = !canAdd || (!progress && preference("setup-dismissed") === "1");
+  const action = document.querySelector("#setup-start-guide");
+  const label = progress ? "Resume setup" : "Set up banner";
+  if (action.textContent !== label) action.textContent = label;
+  document.querySelector("#setup-recover").hidden = !disconnected || !rememberedDevice ||
+    Boolean(pendingHandoff) || guidingSetup;
+  const complete = Boolean(device && online && !needsPairing);
+  if (complete && (progress || guidingSetup)) {
+    markSetup("");
+    if (guidingSetup && settingsDialog.open) {
+      finishingSetup = true;
+      applySettingsView("banner");
+    }
+    stopSetupCheck();
+    guidingSetup = false;
+  }
+  const inGuide = (guidingSetup || canAdd) && !pendingHandoff && !needsPairing;
+  const wrappingUp = finishingSetup && !needsPairing && Boolean(pendingHandoff || complete);
+  settingsDialog.toggleAttribute("data-guiding", inGuide);
+  settingsDialog.toggleAttribute("data-finishing", wrappingUp);
+  settingsDialog.toggleAttribute("data-ready", wrappingUp && complete);
+  document.querySelector("#setup-finish-step").hidden = !wrappingUp;
+  document.querySelector("#setup-done").hidden = !wrappingUp || !complete;
+  if (wrappingUp && complete) bannerReady.hidden = false;
+  if (finishingSetup && settingsDialog.open && settingsDialog.dataset.view === "banner") {
+    const title = !wrappingUp ? "Banner settings" : complete ? "You’re all set" : "Finish setup";
+    if (settingsTitle.textContent !== title) settingsTitle.textContent = title;
+  }
+}
+
+function stopSetupCheck() {
+  setupProbe?.abort();
+  setupProbe = null;
+  detectedHotspot = "";
+  setupAway = false;
+}
+
+function setupCheckResult(text, error = false) {
+  const status = document.querySelector("#setup-check-status");
+  const button = document.querySelector("#setup-check");
+  const next = document.querySelector("#first-setup-link");
+  const focused = document.activeElement === button || document.activeElement === next;
+  status.textContent = text;
+  status.hidden = !text;
+  status.toggleAttribute("data-error", error);
+  button.hidden = Boolean(detectedHotspot);
+  button.setAttribute("aria-disabled", String(Boolean(setupProbe)));
+  button.textContent = setupProbe ? "Checking…" : error ? "Check again" : "I’ve joined · Check connection";
+  next.hidden = !detectedHotspot;
+  connectHotspotName.textContent = detectedHotspot || bannerHotspotName();
+  if (focused) (next.hidden ? button : next).focus();
+}
+
+function startSetupGuide() {
+  stopSetupCheck();
+  guidingSetup = true;
+  finishingSetup = false;
+  const resume = setupProgress() === "portal";
+  if (!resume && !setupProgress()) markSetup("join");
+  document.querySelector("#missing-hotspot-help").open = false;
+  for (const id of ["first-setup-link", "setup-manual"]) {
+    const palette = document.documentElement.dataset.palette;
+    document.getElementById(id).hash = palette && palette !== "midnight" ? palette : "";
+  }
+  setupCheckResult(resume
+    ? "If the banner joined home Wi-Fi, finish in the setup tab. Otherwise check the connection again." : "");
+  updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
+  setConnectPath("setup");
+}
+
+async function checkSetupNetwork(automatic = false) {
+  if (!guidingSetup || !settingsDialog.open || connectSetupStep.hidden || setupProbe || document.hidden) return;
+  const controller = new AbortController();
+  setupProbe = controller;
+  detectedHotspot = "";
+  setupCheckResult("Looking for the banner on this network…");
+  const timeout = setTimeout(() => controller.abort(), automatic ? 3500 : 12000);
+  let error = "";
+  try {
+    const permission = await bannerDevice.localNetworkPermission();
+    if (setupProbe !== controller) return;
+    if (permission === "denied") {
+      error = "Local access is blocked. Allow it in browser settings or use manual setup below.";
+    } else if (automatic && permission !== "granted") {
+      error = "Back from Wi-Fi settings? Check the connection and allow local access if asked.";
+    } else {
+      const response = await fetch(setupOrigin + "/api/setup/presence", {
+        credentials: "omit", cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
+        signal: controller.signal, targetAddressSpace: "local",
+      });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (setupProbe !== controller || controller.signal.aborted) return;
+      if (typeof data?.hotspot !== "string" || !/^Banner-Setup-[0-9A-F]{4}$/.test(data.hotspot)) throw new Error();
+      const expected = bannerHotspotName();
+      if (expected !== defaultHotspotName && expected !== data.hotspot) {
+        error = "Found a different banner. Join " + expected + " and try again.";
+      } else {
+        detectedHotspot = data.hotspot;
+      }
+    }
+  } catch {
+    error = "Can’t reach the banner. Stay on its Wi-Fi, then try again. If local access is blocked, open setup manually below.";
+  } finally {
+    clearTimeout(timeout);
+    if (setupProbe === controller) {
+      setupProbe = null;
+      setupCheckResult(error || (detectedHotspot ? "✓ Banner found. The next step opens in a new tab." : "Check the connection again."), Boolean(error));
+      if (error && !automatic) document.querySelector("#missing-hotspot-help").open = true;
+      if (detectedHotspot) document.querySelector("#missing-hotspot-help").open = false;
+    }
+  }
+}
+
+function bindSetupGuide() {
+  if (location.protocol !== "https:" || !document.querySelector("#setup-invite")) return;
+  finishingSetup = Boolean(pendingHandoff);
+  document.querySelector("#setup-start-guide").addEventListener("click", openGuidedConnect);
+  document.querySelector("#setup-dismiss").addEventListener("click", () => {
+    markSetup("");
+    savePreference("setup-dismissed", "1");
+    document.querySelector("#setup-invite").hidden = true;
+    addBannerOpen.focus();
+  });
+  document.querySelector("#setup-recover").addEventListener("click", () => {
+    startSetupGuide();
+    document.querySelector("#setup-check").focus();
+  });
+  document.querySelector("#setup-check").addEventListener("click", () => checkSetupNetwork());
+  document.querySelector("#setup-done").addEventListener("click", () => {
+    settingsDialog.close();
+    settingsOpener = previewCanvasPanel.hidden ? message : previewCanvasPanel;
+    settingsOpener.focus();
+  });
+  for (const id of ["first-setup-link", "setup-manual"]) {
+    document.getElementById(id).addEventListener("click", () => markSetup("portal"));
+  }
+  settingsDialog.addEventListener("close", () => {
+    if (settingsDialog.open) return;
+    if (guidingSetup) markSetup("");
+    stopSetupCheck();
+    guidingSetup = false;
+    finishingSetup = false;
+    updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!guidingSetup || connectSetupStep.hidden) return;
+    if (document.hidden) {
+      stopSetupCheck();
+      setupAway = true;
+    } else if (setupAway) {
+      setupAway = false;
+      if (setupProgress() === "portal") {
+        setupCheckResult("Finish in the setup tab. If you closed it, recheck the banner’s Wi-Fi or choose “Banner already on home Wi-Fi?”");
+      } else checkSetupNetwork(true);
+    }
+  });
+  if (setupProgress() && !pendingHandoff && !needsPairing) {
+    openSettings(rememberedDevice ? "banner" : "add");
+    startSetupGuide();
+    if (setupProgress() === "join") checkSetupNetwork(true);
+  }
 }
 
 ;
@@ -2471,8 +2665,9 @@ function updateStatus(valid, dirty) {
   const target = pendingHandoff ?? rememberedDevice;
   const hosted = location.protocol === "https:";
   const disconnected = !device || !online;
-  const showFirst = hosted && (needsPairing || !Boolean(device || target));
   const canAdd = hosted && !device && !target;
+  updateSetupGuide(canAdd, disconnected);
+  const showFirst = hosted && (guidingSetup || needsPairing || !Boolean(device || target));
   const knownBanner = Boolean(device || rememberedDevice || localOrigin);
   const pendingOfflineDraft = Boolean(device && !online && dirty);
   const confirmHandoff = handoffNeedsConfirmation();
@@ -2841,7 +3036,7 @@ function updateStatus(valid, dirty) {
     firstConnection.hidden = !showFirst;
     if (connectionSummary) connectionSummary.hidden = showFirst;
     if (wifiSettings) wifiSettings.hidden = showFirst;
-    if (connectHotspotName && showFirst) connectHotspotName.textContent = bannerHotspotName();
+    if (connectHotspotName && showFirst) connectHotspotName.textContent = detectedHotspot || bannerHotspotName();
     if (firstConnectionError) {
       const pairingNotice = showFirst && (claimError || needsPairing)
         ? (claimError || "Pairing expired or was reset. Open the banner’s local editor to create a new link.")
@@ -2855,7 +3050,7 @@ function updateStatus(valid, dirty) {
         : "Open the banner’s local editor from a device on its home Wi-Fi. Choose Banner settings → Pair the installed app → Open web app.";
     }
   }
-  if (permissionHelp) permissionHelp.hidden = Boolean(localOrigin || permissionState !== "denied" || connectedOnline);
+  if (permissionHelp) permissionHelp.hidden = Boolean(localOrigin || permissionState !== "denied" || connectedOnline || guidingSetup);
   if (deviceForm && !localOrigin && needsPairing) deviceForm.hidden = false;
   if (wifiRecovery) {
     wifiRecovery.hidden = !online || !deviceState?.features?.includes("wifi-recovery");
@@ -5749,13 +5944,15 @@ settingsUseBanner?.addEventListener("click", useBannerSettings);
 previewRetrySave?.addEventListener("click", () => deviceState?.saveRecovery === "exhausted"
   ? applyDeviceDraft(true) : readDevice());
 connectPathHome?.addEventListener("click", () => setConnectPath("home"));
-connectPathSetup?.addEventListener("click", () => setConnectPath("setup"));
+connectPathSetup?.addEventListener("click", startSetupGuide);
 reconnect?.addEventListener("click", async () => {
   const restoreFocus = typeof document.activeElement !== "undefined" && document.activeElement === reconnect;
   await connectKnownBanner(true);
   if (!restoreFocus || !settingsDialog?.open ||
       (document.activeElement !== document.body && document.activeElement !== reconnect)) return;
-  const next = !reconnect.hidden ? reconnect : !retry.hidden && !retry.disabled ? retry : connectionTitle;
+  const done = document.querySelector("#setup-done");
+  const next = !reconnect.hidden ? reconnect : !retry.hidden && !retry.disabled ? retry :
+    done && !done.hidden ? done : connectionTitle;
   next?.focus?.();
 });
 cancelHandoff?.addEventListener("click", () => {
@@ -5766,6 +5963,8 @@ cancelHandoff?.addEventListener("click", () => {
   nextRetry = 0;
   deviceFeedback.textContent = "";
   clearHandoff();
+  finishingSetup = false;
+  if (settingsDialog.open) applySettingsView("banner");
   claimError = "";
   connectError = "";
   updateEditor();
@@ -6077,8 +6276,12 @@ if (localOrigin) {
   connectDevice(localOrigin);
 } else if (location.protocol === "https:") {
   devicePanel.hidden = false;
+  bindSetupGuide();
   pollConnection();
-  if (pendingHandoff) openGuidedConnect();
+  if (pendingHandoff) {
+    openGuidedConnect();
+    updateStatus(validMessage(draft.message), !sameConfig(applied, draft));
+  }
 }
 setInterval(pollConnection, 2500);
 window.addEventListener?.("online", pollConnection);
